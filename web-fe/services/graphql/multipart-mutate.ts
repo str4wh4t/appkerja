@@ -1,5 +1,6 @@
 import type { DocumentNode } from "@apollo/client/core";
 import { print } from "graphql";
+import { isAppPolling } from "@/composables/useAppPolling";
 import { normalizeGraphQLError } from "./error-handler";
 
 /**
@@ -17,6 +18,9 @@ export async function gqlMultipartMutate<TData = unknown>(params: {
   fileMapPaths?: string[];
 }): Promise<{ data?: TData }> {
   const { endpoint, accessToken, query, variables } = params;
+  const skipLoading = isAppPolling();
+  const { start, stop } = useGraphqlLoading();
+  if (!skipLoading) start();
   const files = params.files ?? (params.file ? [params.file] : []);
   const fileMapPaths =
     params.fileMapPaths ?? (params.fileMapPath ? [params.fileMapPath] : []);
@@ -37,29 +41,33 @@ export async function gqlMultipartMutate<TData = unknown>(params: {
     form.append(String(index), file, file.name);
   });
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
-    body: form,
-  });
-
-  let json: {
-    data?: TData;
-    errors?: { message: string; extensions?: Record<string, unknown> }[];
-  };
   try {
-    json = (await res.json()) as typeof json;
-  } catch {
-    throw normalizeGraphQLError(new Error(`Invalid JSON response (HTTP ${res.status})`));
-  }
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: form,
+    });
 
-  if (json.errors?.length) {
-    throw normalizeGraphQLError({ errors: json.errors });
+    let json: {
+      data?: TData;
+      errors?: { message: string; extensions?: Record<string, unknown> }[];
+    };
+    try {
+      json = (await res.json()) as typeof json;
+    } catch {
+      throw normalizeGraphQLError(new Error(`Invalid JSON response (HTTP ${res.status})`));
+    }
+
+    if (json.errors?.length) {
+      throw normalizeGraphQLError({ errors: json.errors });
+    }
+    if (!res.ok) {
+      throw normalizeGraphQLError(new Error(`HTTP ${res.status}`));
+    }
+    return { data: json.data };
+  } finally {
+    if (!skipLoading) stop();
   }
-  if (!res.ok) {
-    throw normalizeGraphQLError(new Error(`HTTP ${res.status}`));
-  }
-  return { data: json.data };
 }

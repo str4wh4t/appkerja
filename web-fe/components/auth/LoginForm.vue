@@ -16,6 +16,8 @@ const password = ref('');
 const username = ref('');
 const loginError = ref('');
 const isSsoProcessing = ref(false);
+const signingIn = ref(false);
+const googleLoading = ref(false);
 const passwordRules = ref([
   (v: string) => !!String(v || '').trim() || 'Password is required',
   (v: string) =>
@@ -77,7 +79,8 @@ const navigateAfterLogin = (activeRoleCode?: string | null) => {
 };
 
 const handleSsoLogin = () => {
-    if (!ssoLoginUrl.value || !import.meta.client) return;
+    if (!ssoLoginUrl.value || !import.meta.client || googleLoading.value) return;
+    googleLoading.value = true;
     window.location.href = ssoLoginUrl.value;
 };
 
@@ -98,6 +101,7 @@ async function validate() {
     if (!valid) return;
   }
 
+  signingIn.value = true;
   try {
     const response = await loginWithCredentials(username.value.trim(), password.value);
     const accessToken = response.data?.authLogin?.access_token;
@@ -111,6 +115,8 @@ async function validate() {
     navigateAfterLogin(response.data?.authLogin?.activeRoleCode);
   } catch (error: any) {
     loginError.value = error?.message || 'Login failed. Please try again.';
+  } finally {
+    signingIn.value = false;
   }
 }
 
@@ -175,7 +181,8 @@ onMounted(async () => {
             <v-btn
                 variant="outlined"
                 class="border text-gray200 font-weight-semibold google-btn"
-                :disabled="!ssoLoginUrl"
+                :disabled="!ssoLoginUrl || signingIn"
+                :loading="googleLoading || isSsoProcessing"
                 @click="handleSsoLogin"
                 block
             >
@@ -244,7 +251,7 @@ onMounted(async () => {
                 >
             </div> -->
         </div>
-        <v-btn class="mt-8" size="large" rounded="pill" color="primary" block type="submit" flat>
+        <v-btn class="mt-8" size="large" rounded="pill" color="primary" block type="submit" flat :loading="signingIn" :disabled="googleLoading || isSsoProcessing">
             Sign In
         </v-btn>
         <div class="text-center mt-4">

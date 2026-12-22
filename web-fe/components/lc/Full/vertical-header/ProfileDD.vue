@@ -17,7 +17,6 @@ const {
   activeUnitLabel,
   roles,
   tenantName,
-  tenantAddress,
   isImpersonating,
   canSwitchRole,
   refresh,
@@ -34,6 +33,7 @@ const roleDialogOpen = ref(false);
 const roleDialogFromOnboarding = ref(false);
 const switchRoleLoading = ref(false);
 const switchRoleError = ref("");
+const logoutLoading = ref(false);
 const exitImpersonateLoading = ref(false);
 const exitImpersonateError = ref("");
 const avatarImageFailed = ref(false);
@@ -113,7 +113,12 @@ const handlePrimaryAction = async () => {
     await handleExitImpersonate();
     return;
   }
-  await handleLogout();
+  logoutLoading.value = true;
+  try {
+    await handleLogout();
+  } finally {
+    logoutLoading.value = false;
+  }
 };
 
 const handleSwitchRole = async (option: {
@@ -213,7 +218,6 @@ onMounted(async () => {
               </div>
               <div class="profile-summary__tenant">
                 <span>{{ tenantName }}</span>
-                <span>{{ tenantAddress }}</span>
               </div>
             </div>
           </div>
@@ -264,7 +268,7 @@ onMounted(async () => {
           size="large"
           rounded="pill"
           block
-          :disabled="exitImpersonateLoading || switchRoleLoading"
+          :disabled="exitImpersonateLoading || switchRoleLoading || logoutLoading"
           @click="openRoleDialog"
         >
           <v-icon start icon="mdi-account-switch-outline" />
@@ -276,7 +280,7 @@ onMounted(async () => {
           size="large"
           rounded="pill"
           block
-          :loading="exitImpersonateLoading"
+          :loading="exitImpersonateLoading || logoutLoading"
           :disabled="switchRoleLoading"
           @click="handlePrimaryAction"
         >
@@ -340,39 +344,30 @@ onMounted(async () => {
           {{ switchRoleError }}
         </v-alert>
 
-        <div class="role-grid">
-          <button
+        <v-list class="role-list py-0" density="comfortable">
+          <v-list-item
             v-for="roleOption in roles"
             :key="roleOption.key"
-            type="button"
-            class="role-item"
-            :class="{ 'role-item--active': isActiveOption(roleOption) }"
+            :active="isActiveOption(roleOption)"
             :disabled="switchRoleLoading"
+            rounded="lg"
+            class="role-list-item mb-2"
             @click="handleSwitchRole(roleOption)"
           >
-            <span class="role-item__text">
-              <span class="role-item__name text-truncate">{{ roleOption.name }}</span>
-              <span v-if="roleOption.unitLabel" class="role-item__unit text-truncate">
-                {{ roleOption.unitLabel }}
-              </span>
-            </span>
-            <v-icon
-              v-if="isActiveOption(roleOption)"
-              icon="mdi-check-circle"
-              color="primary"
-              size="20"
-              class="flex-shrink-0"
-            />
-            <v-progress-circular
-              v-else-if="switchRoleLoading"
-              indeterminate
-              size="16"
-              width="2"
-              color="primary"
-              class="flex-shrink-0"
-            />
-          </button>
-        </div>
+            <v-list-item-title>{{ roleOption.name }}</v-list-item-title>
+            <v-list-item-subtitle v-if="roleOption.unitLabel">
+              {{ roleOption.unitLabel }}
+            </v-list-item-subtitle>
+            <template #append>
+              <v-icon
+                v-if="isActiveOption(roleOption)"
+                icon="mdi-check-circle"
+                color="primary"
+                size="20"
+              />
+            </template>
+          </v-list-item>
+        </v-list>
       </v-card-text>
       <v-card-actions class="pa-5 border-t">
         <v-spacer />
@@ -396,10 +391,8 @@ onMounted(async () => {
   max-width: calc(100vw - 24px);
 }
 
-.role-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
+.role-list-item {
+  border: 1.5px solid rgba(var(--v-theme-on-surface), 0.28);
 }
 
 .profile-summary {
@@ -502,58 +495,6 @@ onMounted(async () => {
   font-size: 0.75rem;
 }
 
-.role-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  margin: 0;
-  padding: 12px 14px;
-  border: 1.5px solid rgba(var(--v-theme-on-surface), 0.28);
-  border-radius: 10px;
-  background: rgb(var(--v-theme-surface));
-  color: inherit;
-  cursor: pointer;
-  min-height: 52px;
-  text-align: left;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.role-item:hover:not(:disabled) {
-  border-color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.04);
-  box-shadow: 0 0 0 1px rgba(var(--v-theme-primary), 0.2);
-}
-
-.role-item:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.role-item--active {
-  border-color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.06);
-  box-shadow: 0 0 0 1px rgba(var(--v-theme-primary), 0.18);
-}
-
-.role-item__text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.role-item__name {
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.role-item__unit,
 .profile-summary__unit {
   display: block;
   max-width: 100%;

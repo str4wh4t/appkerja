@@ -44,27 +44,33 @@ const requestTokenRefresh = async (endpoint: string): Promise<string | null> => 
   const refreshToken = getRefreshToken();
   if (!refreshToken) return null;
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({
-      query: REFRESH_TOKEN_MUTATION,
-      variables: {
-        authRefreshTokenInput: {
-          refresh_token: refreshToken,
+  const { start: startGraphqlLoading, stop: stopGraphqlLoading } = useGraphqlLoading();
+  startGraphqlLoading();
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        query: REFRESH_TOKEN_MUTATION,
+        variables: {
+          authRefreshTokenInput: {
+            refresh_token: refreshToken,
+          },
         },
-      },
-    }),
-  });
+      }),
+    });
 
-  const payload = await response.json();
-  const refreshed = payload?.data?.authRefreshToken;
-  const newAccessToken = refreshed?.access_token;
-  if (!newAccessToken) return null;
+    const payload = await response.json();
+    const refreshed = payload?.data?.authRefreshToken;
+    const newAccessToken = refreshed?.access_token;
+    if (!newAccessToken) return null;
 
-  saveTokens(newAccessToken, refreshed?.refresh_token);
-  return newAccessToken;
+    saveTokens(newAccessToken, refreshed?.refresh_token);
+    return newAccessToken;
+  } finally {
+    stopGraphqlLoading();
+  }
 };
 
 export default defineNuxtPlugin(() => {

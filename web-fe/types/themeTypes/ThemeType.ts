@@ -11,6 +11,7 @@ export type ThemeTypes = {
         warning?: string;
         error?: string;
         indigo?: string;
+        purple?: string;
         lightprimary?: string;
         lightsecondary?: string;
         lightsuccess?: string;

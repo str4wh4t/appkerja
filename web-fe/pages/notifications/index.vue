@@ -21,6 +21,7 @@ const page = ref(1);
 const hasNextPage = ref(false);
 const unreadCount = ref(0);
 const loading = ref(false);
+const filterLoading = ref(false);
 const loadingMore = ref(false);
 const actionLoading = ref(false);
 const readLoadingId = ref<string | null>(null);
@@ -119,8 +120,13 @@ const openNotification = async (item: NotificationRow) => {
   }
 };
 
-watch(filter, () => {
-  void loadPage(false);
+watch(filter, async () => {
+  filterLoading.value = true;
+  try {
+    await loadPage(false);
+  } finally {
+    filterLoading.value = false;
+  }
 });
 
 onMounted(() => {
@@ -142,6 +148,7 @@ onMounted(() => {
         <v-btn
           :variant="filter === 'all' ? 'tonal' : 'text'"
           color="primary"
+          :loading="filterLoading && filter === 'all'"
           @click="filter = 'all'"
         >
           All
@@ -149,6 +156,7 @@ onMounted(() => {
         <v-btn
           :variant="filter === 'unread' ? 'tonal' : 'text'"
           color="primary"
+          :loading="filterLoading && filter === 'unread'"
           @click="filter = 'unread'"
         >
           Unread

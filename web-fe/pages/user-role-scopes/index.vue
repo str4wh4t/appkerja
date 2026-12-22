@@ -60,6 +60,7 @@ const route = useRoute();
 const router = useRouter();
 
 const actionLoading = ref(false);
+const createOpening = ref(false);
 const scopeFormError = ref("");
 const successSnackbar = ref(false);
 const successMessage = ref("");
@@ -366,6 +367,7 @@ const onTableOptionsUpdate = async (options: {
 };
 
 const openCreateDialog = async () => {
+  createOpening.value = true;
   scopeFormError.value = "";
   createForm.value = {
     userRoleId: null,
@@ -373,7 +375,11 @@ const openCreateDialog = async () => {
     scopeId: "",
   };
   createDialog.value = true;
-  await loadSelectOptions();
+  try {
+    await loadSelectOptions();
+  } finally {
+    createOpening.value = false;
+  }
 };
 
 watch(
@@ -464,8 +470,8 @@ const goView = async (id: number) => {
 const goUpdateFromView = async () => {
   const id = Number(viewRecord.value?.id);
   if (!Number.isFinite(id) || id <= 0 || !canUpdate.value) return;
-  viewDialog.value = false;
   await handleEdit(id);
+  viewDialog.value = false;
 };
 
 const handleEdit = async (id: number) => {
@@ -673,6 +679,7 @@ onBeforeUnmount(() => {
                   density="compact"
                   height="40"
                   aria-label="Create Record"
+                  :loading="createOpening"
                   @click="openCreateDialog"
                 >
                   Create Record
@@ -756,6 +763,7 @@ onBeforeUnmount(() => {
                   variant="tonal"
                   class="px-4 rounded-pill"
                   prepend-icon="mdi-pencil"
+                  :loading="actionLoading"
                   :disabled="viewLoading"
                   @click="goUpdateFromView"
                 >

@@ -18,6 +18,7 @@ definePageMeta({
 });
 
 const isLoading = ref(false);
+const scopeLoading = ref(false);
 const errorMessage = ref("");
 const rows = ref<TenantRow[]>([]);
 const actionLoading = ref(false);
@@ -123,7 +124,12 @@ watch(tenantListScope, async () => {
     skipScopeReload.value = false;
     return;
   }
-  await loadTenants();
+  scopeLoading.value = true;
+  try {
+    await loadTenants();
+  } finally {
+    scopeLoading.value = false;
+  }
 });
 
 const goView = (id: string) => {
@@ -246,8 +252,14 @@ onMounted(async () => {
               variant="outlined"
               color="primary"
             >
-              <v-btn value="active"> All </v-btn>
-              <v-btn value="deleted" prepend-icon="mdi-delete-outline"> Trashed </v-btn>
+              <v-btn value="active" :loading="scopeLoading && tenantListScope === 'active'"> All </v-btn>
+              <v-btn
+                value="deleted"
+                prepend-icon="mdi-delete-outline"
+                :loading="scopeLoading && tenantListScope === 'deleted'"
+              >
+                Trashed
+              </v-btn>
             </v-btn-toggle>
           </div>
 

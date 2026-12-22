@@ -8,6 +8,7 @@ const customizer = useCustomizerStore();
   
   <v-locale-provider v-if="customizer.setRTLLayout" rtl>
     <v-app class="authpage" >
+      <CommonAppLoadingChrome />
       <NuxtPage />
     </v-app>
   </v-locale-provider>
@@ -15,9 +16,9 @@ const customizer = useCustomizerStore();
   <!-----LTR LAYOUT------->
   <v-locale-provider v-else>
     <v-app class="authpage" >
+      <CommonAppLoadingChrome />
       <NuxtPage />
     </v-app>
   </v-locale-provider>
 
 </template>
-

@@ -21,6 +21,7 @@ const fullname = ref("");
 const email = ref("");
 const avatarUrl = ref<string | null>(null);
 const loading = ref(false);
+const exitLoading = ref(false);
 const profileLoaded = ref(false);
 const loadError = ref("");
 const usernameExternalError = ref("");
@@ -204,6 +205,16 @@ const submit = async () => {
   }
 };
 
+const handleExitOnboarding = async () => {
+  if (exitLoading.value || loading.value) return;
+  exitLoading.value = true;
+  try {
+    await exitOnboarding();
+  } finally {
+    exitLoading.value = false;
+  }
+};
+
 onMounted(() => {
   void load();
 });
@@ -352,7 +363,9 @@ onMounted(() => {
                                         class="pl-0 text-primary text-body-1 opacity-1 pl-2"
                                         height="auto"
                                         variant="plain"
-                                        @click="exitOnboarding"
+                                        :loading="exitLoading"
+                                        :disabled="loading"
+                                        @click="handleExitOnboarding"
                                     >
                                         Exit
                                     </v-btn>

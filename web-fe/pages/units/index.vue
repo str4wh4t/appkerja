@@ -19,6 +19,7 @@ definePageMeta({
 });
 
 const isLoading = ref(false);
+const scopeLoading = ref(false);
 const errorMessage = ref("");
 const rows = ref<UnitRow[]>([]);
 const page = ref(1);
@@ -232,7 +233,12 @@ watch(unitListScope, async () => {
     return;
   }
   page.value = 1;
-  await loadUnits();
+  scopeLoading.value = true;
+  try {
+    await loadUnits();
+  } finally {
+    scopeLoading.value = false;
+  }
 });
 
 const goView = (id: string) => {
@@ -364,8 +370,14 @@ onBeforeUnmount(() => {
               variant="outlined"
               color="primary"
             >
-              <v-btn value="active"> All </v-btn>
-              <v-btn value="deleted" prepend-icon="mdi-delete-outline"> Trashed </v-btn>
+              <v-btn value="active" :loading="scopeLoading && unitListScope === 'active'"> All </v-btn>
+              <v-btn
+                value="deleted"
+                prepend-icon="mdi-delete-outline"
+                :loading="scopeLoading && unitListScope === 'deleted'"
+              >
+                Trashed
+              </v-btn>
             </v-btn-toggle>
           </div>
 

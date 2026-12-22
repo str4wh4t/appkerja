@@ -203,6 +203,10 @@
             background-color: rgba(var(--v-theme-indigo), 12%);
         }
 
+        .bg-hover-purple::before {
+            background-color: rgba(var(--v-theme-purple), 12%);
+        }
+
         .bg-hover-error::before {
             background-color: rgba(var(--v-theme-error), 12%);
         }
@@ -231,6 +235,10 @@
             background-color: rgba(var(--v-theme-indigo), 12%);
         }
 
+        .bgicn-hover-purple {
+            background-color: rgba(var(--v-theme-purple), 12%);
+        }
+
         .bgicn-hover-error {
             background-color: rgba(var(--v-theme-error), 12%);
         }
@@ -240,6 +248,7 @@
         }
 
         .bgicn-hover-indigo,
+        .bgicn-hover-purple,
         .bgicn-hover-success,
         .bgicn-hover-warning,
         .bgicn-hover-primary,
@@ -315,6 +324,10 @@
                         background-color: rgba(var(--v-theme-indigo), 0%);
                     }
 
+                    .bgicn-hover-purple {
+                        background-color: rgba(var(--v-theme-purple), 0%);
+                    }
+
                     .bgicn-hover-error {
                         background-color: rgba(var(--v-theme-error), 0%);
                     }
@@ -345,6 +358,9 @@
                     .texthover-indigo{
                         color: rgb(var(--v-theme-indigo));
                     }
+                    .texthover-purple{
+                        color: rgb(var(--v-theme-purple));
+                    }
                     .texthover-success{
                         color: rgb(var(--v-theme-success));
                     }
@@ -373,6 +389,10 @@
 
                     .bgicn-hover-indigo {
                         background-color: rgba(var(--v-theme-indigo), 0%);
+                    }
+
+                    .bgicn-hover-purple {
+                        background-color: rgba(var(--v-theme-purple), 0%);
                     }
 
                     .bgicn-hover-error {

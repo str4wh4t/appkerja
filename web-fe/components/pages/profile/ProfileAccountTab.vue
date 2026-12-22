@@ -22,6 +22,7 @@ const isSsoAccount = ref(false);
 
 const avatarFileInput = ref<HTMLInputElement | null>(null);
 const avatarLoading = ref(false);
+const avatarRemoving = ref(false);
 const avatarError = ref("");
 
 const currentPassword = ref("");
@@ -52,6 +53,7 @@ const confirmPasswordRules = computed(() => [
 ]);
 
 const profileLoading = ref(false);
+const reloadLoading = ref(false);
 const loadError = ref("");
 const profileSaveError = ref("");
 const profileDetailsFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
@@ -141,6 +143,15 @@ const phoneRules = [
     "Invalid phone number",
 ];
 
+const reloadProfile = async () => {
+  reloadLoading.value = true;
+  try {
+    await load();
+  } finally {
+    reloadLoading.value = false;
+  }
+};
+
 const saveProfile = async () => {
   profileSaveError.value = "";
   const form = profileDetailsFormRef.value;
@@ -211,7 +222,7 @@ const onAvatarSelected = async (event: Event) => {
 
 const resetAvatar = async () => {
   avatarError.value = "";
-  avatarLoading.value = true;
+  avatarRemoving.value = true;
   try {
     await deleteOwnAvatar();
     await load();
@@ -223,7 +234,7 @@ const resetAvatar = async () => {
         ? String((e as { message?: string }).message)
         : "Failed to remove photo.";
   } finally {
-    avatarLoading.value = false;
+    avatarRemoving.value = false;
   }
 };
 
@@ -307,6 +318,7 @@ onMounted(() => {
                   color="primary"
                   class="px-4 rounded-pill"
                   :loading="avatarLoading"
+                  :disabled="avatarRemoving"
                   @click="openAvatarPicker"
                 >
                   Upload
@@ -315,7 +327,8 @@ onMounted(() => {
                   color="error"
                   variant="outlined"
                   class="px-4 rounded-pill"
-                  :disabled="avatarLoading || profileLoading"
+                  :loading="avatarRemoving"
+                  :disabled="avatarLoading || profileLoading || reloadLoading"
                   @click="resetAvatar"
                 >
                   Remove photo
@@ -530,6 +543,7 @@ onMounted(() => {
                 variant="tonal"
                 class="px-4 rounded-pill"
                 :loading="profileLoading"
+                :disabled="reloadLoading"
               >
                 Save
               </v-btn>
@@ -537,8 +551,9 @@ onMounted(() => {
                 color="secondary"
                 variant="tonal"
                 class="px-4 rounded-pill"
+                :loading="reloadLoading"
                 :disabled="profileLoading"
-                @click="load"
+                @click="reloadProfile"
               >
                 Reload
               </v-btn>

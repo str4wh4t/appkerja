@@ -41,6 +41,7 @@ type UserRow = {
 };
 
 const isLoading = ref(false);
+const scopeLoading = ref(false);
 const errorMessage = ref("");
 const rows = ref<UserRow[]>([]);
 const page = ref(1);
@@ -324,7 +325,12 @@ watch(userListScope, async () => {
     return;
   }
   page.value = 1;
-  await loadUsers();
+  scopeLoading.value = true;
+  try {
+    await loadUsers();
+  } finally {
+    scopeLoading.value = false;
+  }
 });
 
 const handleRestoreUser = async (id: string) => {
@@ -487,8 +493,14 @@ onBeforeUnmount(() => {
               variant="outlined"
               color="primary"
             >
-              <v-btn value="active"> All </v-btn>
-              <v-btn value="deleted" prepend-icon="mdi-delete-outline"> Trashed </v-btn>
+              <v-btn value="active" :loading="scopeLoading && userListScope === 'active'"> All </v-btn>
+              <v-btn
+                value="deleted"
+                prepend-icon="mdi-delete-outline"
+                :loading="scopeLoading && userListScope === 'deleted'"
+              >
+                Trashed
+              </v-btn>
             </v-btn-toggle>
           </div>
 

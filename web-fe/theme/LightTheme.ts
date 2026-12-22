@@ -16,6 +16,7 @@ const BLUE_THEME: ThemeTypes = {
     warning: "#f8c076",
     error: "#fb977d",
     indigo: "#8763da",
+    purple: "#9c6ade",
     lightprimary: "#e5f3fb",
     lightinfo: "#e1f5fa",
     lightsecondary: "#e7ecf0",

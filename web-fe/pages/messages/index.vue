@@ -33,6 +33,9 @@ const search = ref("");
 const rows = ref<MessageThreadListItem[]>([]);
 const selected = ref<MessageThreadDetail | null>(null);
 const loadingList = ref(false);
+const folderLoading = ref(false);
+const composeOpening = ref(false);
+const draftDeleting = ref(false);
 const loadingMore = ref(false);
 const loadingThread = ref(false);
 const successSnackbar = ref(false);
@@ -371,6 +374,7 @@ const loadRecipients = async (term = "") => {
 };
 
 const openCompose = async (draft?: MessageThreadListItem) => {
+  composeOpening.value = true;
   composeFiles.value = [];
   recipientSearch.value = "";
   composeDraftId.value = draft?.draftId || undefined;
@@ -378,30 +382,34 @@ const openCompose = async (draft?: MessageThreadListItem) => {
   pinnedRecipient.value = draft?.counterpart ?? null;
   composeSubject.value = draft?.subject === "(No subject)" ? "" : draft?.subject || "";
   composeBody.value = "";
-  if (draft?.id) {
-    try {
-      const result = await getMessageThread(draft.id);
-      const detail = result.data?.messagesFindThread;
-      const draftMessage = detail?.messages.find((item) => item.status === "draft");
-      if (draftMessage) {
-        composeDraftId.value = draftMessage.id;
-        composeRecipientId.value = draftMessage.recipientId;
-        if (detail?.counterpart?.id === draftMessage.recipientId) {
-          pinnedRecipient.value = detail.counterpart;
+  try {
+    if (draft?.id) {
+      try {
+        const result = await getMessageThread(draft.id);
+        const detail = result.data?.messagesFindThread;
+        const draftMessage = detail?.messages.find((item) => item.status === "draft");
+        if (draftMessage) {
+          composeDraftId.value = draftMessage.id;
+          composeRecipientId.value = draftMessage.recipientId;
+          if (detail?.counterpart?.id === draftMessage.recipientId) {
+            pinnedRecipient.value = detail.counterpart;
+          }
+          composeSubject.value =
+            draftMessage.subject === "(No subject)" ? "" : draftMessage.subject;
+          composeBody.value = draftMessage.body;
         }
-        composeSubject.value =
-          draftMessage.subject === "(No subject)" ? "" : draftMessage.subject;
-        composeBody.value = draftMessage.body;
+      } catch (error: any) {
+        showErrorSnack("Failed to open the draft", error?.message);
+        return;
       }
-    } catch (error: any) {
-      showErrorSnack("Failed to open the draft", error?.message);
-      return;
     }
+    composeOpen.value = true;
+    await nextTick();
+    composeFormRef.value?.resetValidation();
+    await loadRecipients();
+  } finally {
+    composeOpening.value = false;
   }
-  composeOpen.value = true;
-  await nextTick();
-  composeFormRef.value?.resetValidation();
-  await loadRecipients();
 };
 
 const validateCompose = async () => {
@@ -498,6 +506,7 @@ const sendReply = async () => {
 };
 
 const removeDraft = async (draftId: string) => {
+  draftDeleting.value = true;
   try {
     await deleteMessageDraft(draftId);
     successMessage.value = "Draft has been deleted.";
@@ -507,6 +516,8 @@ const removeDraft = async (draftId: string) => {
     await resetThreads(false);
   } catch (error: any) {
     showErrorSnack("Failed to delete the draft", error?.message);
+  } finally {
+    draftDeleting.value = false;
   }
 };
 
@@ -519,7 +530,12 @@ const onSearch = () => {
 
 watch(folder, async () => {
   selected.value = null;
-  await resetThreads(false);
+  folderLoading.value = true;
+  try {
+    await resetThreads(false);
+  } finally {
+    folderLoading.value = false;
+  }
 });
 
 watch(composeRecipientId, (id) => {
@@ -607,6 +623,7 @@ const sentMessages = computed(
             density="compact"
             height="40"
             aria-label="Compose"
+            :loading="composeOpening"
             @click="openCompose()"
           >
             Compose
@@ -622,6 +639,7 @@ const sentMessages = computed(
               <v-btn
                 :variant="folder === 'all' ? 'tonal' : 'text'"
                 color="primary"
+                :loading="folderLoading && folder === 'all'"
                 @click="folder = 'all'"
               >
                 Mail
@@ -629,6 +647,7 @@ const sentMessages = computed(
               <v-btn
                 :variant="folder === 'draft' ? 'tonal' : 'text'"
                 color="primary"
+                :loading="folderLoading && folder === 'draft'"
                 @click="folder = 'draft'"
               >
                 Draft
@@ -963,6 +982,8 @@ const sentMessages = computed(
           color="error"
           variant="tonal"
           class="rounded-pill"
+          :loading="draftDeleting"
+          :disabled="composeSaving"
           @click="removeDraft(composeDraftId)"
         >
           Delete draft
@@ -992,6 +1013,7 @@ const sentMessages = computed(
           variant="tonal"
           class="rounded-pill"
           :loading="composeSaving"
+          :disabled="draftDeleting"
         >
           <template #prepend>
             <BrandTelegramIcon size="18" stroke-width="1.5" />
@@ -1004,6 +1026,7 @@ const sentMessages = computed(
           variant="tonal"
           class="rounded-pill"
           :loading="composeSaving"
+          :disabled="draftDeleting"
           @click="saveDraft"
         >
           Save draft

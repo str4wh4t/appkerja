@@ -12,9 +12,15 @@ const { logoutClient } = useClientAuthLogout();
 
 const appName = computed(() => String(config.public.appName || "AppKerja"));
 const checking = ref(true);
+const backLoading = ref(false);
 
 const goBackToLogin = async () => {
-  await logoutClient();
+  backLoading.value = true;
+  try {
+    await logoutClient();
+  } finally {
+    backLoading.value = false;
+  }
 };
 
 onMounted(async () => {
@@ -111,6 +117,7 @@ onMounted(async () => {
                       rounded="pill"
                       size="large"
                       block
+                      :loading="backLoading"
                       @click="goBackToLogin"
                     >
                       Back to Login

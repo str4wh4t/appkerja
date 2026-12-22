@@ -4,12 +4,11 @@ import { useTheme } from "vuetify";
 import { useCustomizerStore } from "@/stores/customizer";
 import { BLUE_THEME } from "@/theme/LightTheme";
 import { pl, zhHans } from "vuetify/locale";
-import bookLoadingAnimation from "@/assets/lottie/book-loading.json";
 const customizer = useCustomizerStore();
 const title = ref(
   "Spikeadmin - Nuxt3 Typescript based Admin Dashboard Template"
 );
-const { isLoading: isGraphqlLoading } = useGraphqlLoading();
+const { isPageOverlay } = useGraphqlLoading();
 
 useHead({
   meta: [{ content: title }],
@@ -31,18 +30,10 @@ useHead({
         customizer.mini_sidebar ? 'mini-sidebar' : '',
         customizer.setHorizontalLayout ? 'horizontalLayout' : 'verticalLayout',
         customizer.setBorderCard ? 'cardBordered' : '',
-        isGraphqlLoading ? 'post-login-overlay-active' : '',
+        isPageOverlay ? 'post-login-overlay-active' : '',
       ]"
     >
-      <v-overlay
-        :model-value="isGraphqlLoading"
-        persistent
-        class="align-center justify-center post-login-lottie-overlay"
-      >
-        <!-- <v-sheet rounded="0" class="pa-2 text-center overlay-card overlay-full-width"> -->
-          <Vue3Lottie :animationData="bookLoadingAnimation" :height="250" class="pb-6" />
-        <!-- </v-sheet> -->
-      </v-overlay>
+      <CommonAppLoadingChrome />
       <!---Customizer location left side--->
       <ClientOnly>
         <v-navigation-drawer
@@ -102,18 +93,10 @@ useHead({
         customizer.mini_sidebar ? 'mini-sidebar' : '',
         customizer.setHorizontalLayout ? 'horizontalLayout' : 'verticalLayout',
         customizer.setBorderCard ? 'cardBordered' : '',
-        isGraphqlLoading ? 'post-login-overlay-active' : '',
+        isPageOverlay ? 'post-login-overlay-active' : '',
       ]"
     >
-      <v-overlay
-        :model-value="isGraphqlLoading"
-        persistent
-        class="align-center justify-center post-login-lottie-overlay"
-      >
-        <v-sheet rounded="0" class="pa-2 text-center overlay-card overlay-full-width">
-          <Vue3Lottie :animationData="bookLoadingAnimation" :height="250" class="pb-6" />
-        </v-sheet>
-      </v-overlay>
+      <CommonAppLoadingChrome />
       <!---Customizer location right side--->
       <ClientOnly>
         <v-navigation-drawer
@@ -172,18 +155,5 @@ useHead({
 .post-login-overlay-active .v-main {
   filter: blur(3px);
   /* transition: filter 180ms ease; */
-}
-
-.post-login-lottie-overlay .v-overlay__scrim {
-  background: rgba(24, 40, 64, 0.38) !important;
-}
-
-.overlay-card {
-  background: rgba(var(--v-theme-surface), 0.96);
-}
-
-.overlay-full-width {
-  width: 100vw;
-  max-width: 100vw;
 }
 </style>
