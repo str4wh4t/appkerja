@@ -6,14 +6,16 @@ import {
   UpdateDateColumn,
   DeleteDateColumn,
   Index,
-  ManyToMany,
+  OneToMany,
   type Relation,
 } from 'typeorm';
 import { ObjectType, Field, ID } from '@nestjs/graphql';
 import { User } from '../../users/entities/user.entity.js';
+import type { UserTenant } from './user-tenant.entity.js';
+import { SHARED_DB_SCHEMA } from '../../../common/tenancy/schema-name.js';
 
 @ObjectType()
-@Entity('tenants')
+@Entity({ name: 'tenants', schema: SHARED_DB_SCHEMA })
 @Index(['code'], { unique: true })
 export class Tenant {
   @Field(() => ID)
@@ -22,7 +24,6 @@ export class Tenant {
 
   @Field()
   @Column({ type: 'varchar', length: 100, nullable: false, unique: true })
-  @Index()
   code: string;
 
   @Field()
@@ -37,23 +38,21 @@ export class Tenant {
   @Column({ type: 'varchar', length: 255, nullable: true })
   description: string | null;
 
+  @OneToMany('UserTenant', 'tenant')
+  memberships?: Relation<UserTenant[]>;
+
   @Field(() => [User])
-  @ManyToMany(() => User, (user) => user.tenants)
-  users: Relation<User[]>;
+  users?: User[];
 
   @Field()
-  @CreateDateColumn({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
   @Field()
-  @UpdateDateColumn({
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    onUpdate: 'CURRENT_TIMESTAMP',
-  })
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 
   @Field(() => Date, { nullable: true })
-  @DeleteDateColumn({ type: 'timestamp', nullable: true })
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true })
   deletedAt: Date | null;
 }

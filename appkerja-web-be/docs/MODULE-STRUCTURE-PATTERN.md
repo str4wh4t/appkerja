@@ -463,7 +463,7 @@ src/resources/auth/
 
 **Catatan:** Modul auth memiliki struktur khusus (decorators, guards, strategies, integrasi SSO/API). Tetap berada di `src/resources/auth/` agar sejajar dengan modul domain lain; import ke `UsersModule` memakai path relatif `../users/...`.
 
-**Role aktif UI (`activeRoleCode` di JWT):** lihat **[AUTH-ACTIVE-ROLE.md](./AUTH-ACTIVE-ROLE.md)** — claim opsional untuk menu frontend; **tidak** mengubah perilaku `PermissionsGuard` (permission tetap gabungan semua role).
+**Sesi role (`activeRoleCode` di JWT):** lihat **[AUTH-ACTIVE-ROLE.md](./AUTH-ACTIVE-ROLE.md)**. `PermissionsGuard` memakai izin role sesi itu saja.
 
 ### 8. Tenant Context
 
@@ -570,8 +570,8 @@ async {module}Restore(
 - Gunakan `@Public()` decorator untuk endpoint yang tidak memerlukan auth
 - Gunakan `@Permissions('{module}.{action}')` untuk authorization
 - Format permission: `{module}.{action}` (contoh: `users.create`, `users.read`, `users.update`, `users.delete`)
-- **`PermissionsGuard`:** User dengan role **`superadmin`** **selalu lolos** (bypass pengecekan permission DB), selaras dengan **[FORCE-DELETE-POLICY.md](./FORCE-DELETE-POLICY.md)** / seed admin.
-- **`RolesGuard` + `@Roles(...)`:** Pengecekan berdasarkan **kode role** pada JWT. User dengan role **`superadmin` juga selalu lolos** (bypass), agar perilaku konsisten dengan `PermissionsGuard` dan endpoint seperti `usersResetPassword` cukup dekorasi `@Roles('admin')` tanpa menyebut `superadmin` di decorator.
+- **`PermissionsGuard`:** Role sesi **`superadmin`** **selalu lolos** (bypass pengecekan permission DB), selaras dengan **[FORCE-DELETE-POLICY.md](./FORCE-DELETE-POLICY.md)** / seed admin. Role lain pada akun yang sama tidak melewati guard selama sesi memakai role itu.
+- **`RolesGuard` + `@Roles(...)`:** Pengecekan berdasarkan **`activeRoleCode`**. Role sesi **`superadmin` juga selalu lolos** (bypass), agar perilaku konsisten dengan `PermissionsGuard`.
 
 ### 3. Import Paths
 - Gunakan **relative path** untuk import dalam satu modul dengan extension `.js` (`../dto/index.js`, `../entities/index.js`, dll.)

@@ -75,7 +75,7 @@ const USER_ROLES_PAGINATED_QUERY = gql`
   }
 `;
 
-/** Max `limit` per request is 100 (backend `UserRolePaginationInput` @Max(100)). */
+/** Callers that omit `limit` get 100. The backend accepts at most 250. */
 export const getUserRolesPaginated = async (
   page = 1,
   limit = 100,

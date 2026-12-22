@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import InfoList, { type InfoListItem } from "@/components/common/InfoList.vue";
 import {
   createUserRoleScope,
   getUserRoleScopeById,
@@ -9,12 +10,13 @@ import {
   type UserRoleScopeRow,
 } from "@/services/graphql/user-role-scopes.service";
 import { getUserRolesPaginated, type UserRoleRow } from "@/services/graphql/user-roles.service";
-import { getUnitsPaginated, type UnitRow } from "@/services/graphql/units.service";
+import { getUnitById, getUnitsPaginated, type UnitRow } from "@/services/graphql/units.service";
 import {
   getCurrentUserPermissionCodes,
   hasAnyPermission,
   hasPermission,
 } from "@/services/graphql/user-permissions.service";
+import { isAllowedPageSize } from "@/utils/page-size";
 
 definePageMeta({
   middleware: ["auth"],
@@ -22,7 +24,7 @@ definePageMeta({
 
 const SCOPE_UNITS = "units";
 
-/** Backend caps pagination `limit` at 100; fetch all pages for selects. */
+/** First page of select results. Typing sends `search` to the server. */
 const SELECT_PAGE_SIZE = 100;
 
 const scopeTypeOptions = [{ title: "Units", value: SCOPE_UNITS }];
@@ -54,6 +56,9 @@ const sortBy = ref("id");
 const descending = ref(true);
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
+const route = useRoute();
+const router = useRouter();
+
 const actionLoading = ref(false);
 const scopeFormError = ref("");
 const successSnackbar = ref(false);
@@ -68,36 +73,24 @@ const showErrorSnack = (title: string, description?: string | null) => {
   errorSnackbar.value = true;
 };
 
-const userRolesList = ref<UserRoleRow[]>([]);
-const unitsList = ref<UnitRow[]>([]);
-const unitLabelById = computed(() => {
-  const m: Record<string, string> = {};
-  for (const u of unitsList.value) {
-    if (u?.id) {
-      m[String(u.id)] = `${u.code} — ${u.name}`;
-    }
-  }
-  return m;
-});
-
-const userRoleSelectItems = computed(() =>
-  userRolesList.value.map((ur) => ({
-    title: pairLabelFromUserRole(ur),
-    value: ur.id,
-  })),
-);
-
-const unitSelectItems = computed(() =>
-  unitsList.value.map((u) => ({
-    title: `${u.code} — ${u.name}`,
-    value: String(u.id),
-  })),
-);
+const userRoleSelectItems = ref<Array<{ title: string; value: number }>>([]);
+const unitSelectItems = ref<Array<{ title: string; value: string }>>([]);
+const userRoleSearchQuery = ref("");
+const unitSearchQuery = ref("");
+const userRoleSearchLoading = ref(false);
+const unitSearchLoading = ref(false);
+const selectSearchReady = ref(false);
+let userRoleSearchTimer: ReturnType<typeof setTimeout> | null = null;
+let unitSearchTimer: ReturnType<typeof setTimeout> | null = null;
 
 const createDialog = ref(false);
-const viewDialog = ref(false);
 const editDialog = ref(false);
 const deleteDialog = ref(false);
+const viewDialog = ref(false);
+const viewLoading = ref(false);
+const viewError = ref("");
+const viewRecord = ref<UserRoleScopeRow | null>(null);
+const viewScopeLabel = ref("—");
 const selectedScope = ref<UserRoleScopeRow | null>(null);
 const permissionCodes = ref<Set<string>>(new Set());
 const canCreate = computed(() =>
@@ -160,11 +153,11 @@ const scopeIdRulesEdit = computed(() => [
 ]);
 
 const headers = ref([
+  { title: "Actions", key: "actions", sortable: false, align: "center" as const, width: 72 },
   { title: "User — Role", key: "pairLabel", sortable: false },
   { title: "Scope type", key: "scopeType" },
   { title: "Scope", key: "scopeLabel", sortable: false },
   { title: "Created", key: "createdAt" },
-  { title: "Actions", key: "actions", sortable: false, align: "center" as const },
 ]);
 
 const tableRows = computed(() =>
@@ -200,19 +193,64 @@ const loadScopes = async () => {
   }
 };
 
-const loadUserRolesForSelect = async () => {
+const activeUserRoleId = computed(() =>
+  editDialog.value ? editForm.value.userRoleId : createForm.value.userRoleId,
+);
+
+const activeUnitId = computed(() =>
+  editDialog.value ? editForm.value.scopeId : createForm.value.scopeId,
+);
+
+const unitOptionTitle = (unit: Pick<UnitRow, "code" | "name">) =>
+  `${unit.code} — ${unit.name}`;
+
+const effectiveUserRoleApiSearch = (raw: string) => {
+  const query = String(raw ?? "").trim();
+  const selectedId = activeUserRoleId.value;
+  if (!query || selectedId == null) return query;
+  const known = userRoleSelectItems.value.find((item) => item.value === selectedId)?.title;
+  if (known && query === known) return "";
+  return query;
+};
+
+const effectiveUnitApiSearch = (raw: string) => {
+  const query = String(raw ?? "").trim();
+  const selectedId = String(activeUnitId.value || "").trim();
+  if (!query || !selectedId) return query;
+  const known = unitSelectItems.value.find((item) => item.value === selectedId)?.title;
+  if (known && query === known) return "";
+  return query;
+};
+
+const refreshUserRoleItems = async (search: string) => {
+  userRoleSearchLoading.value = true;
+  const query = String(search ?? "").trim();
+  const preserve = activeUserRoleId.value;
   try {
-    const all: UserRoleRow[] = [];
-    let pageNum = 1;
-    for (;;) {
-      const res = await getUserRolesPaginated(pageNum, SELECT_PAGE_SIZE, undefined, "id", false);
-      const p = res.data?.userRolesFindAllPaginated;
-      if (!p?.data?.length) break;
-      all.push(...p.data);
-      if (!p.hasNextPage) break;
-      pageNum += 1;
+    const res = await getUserRolesPaginated(
+      1,
+      SELECT_PAGE_SIZE,
+      query || undefined,
+      "id",
+      false,
+    );
+    const fromApi = res.data?.userRolesFindAllPaginated?.data ?? [];
+    const items = fromApi.map((ur) => ({
+      title: pairLabelFromUserRole(ur),
+      value: ur.id,
+    }));
+    if (preserve != null && !items.some((item) => item.value === preserve)) {
+      const existing = userRoleSelectItems.value.find((item) => item.value === preserve);
+      if (existing) {
+        items.unshift(existing);
+      } else if (selectedScope.value?.userRole?.id === preserve) {
+        items.unshift({
+          title: pairLabelFromUserRole(selectedScope.value.userRole),
+          value: preserve,
+        });
+      }
     }
-    userRolesList.value = all;
+    userRoleSelectItems.value = items;
   } catch (error: unknown) {
     showErrorSnack(
       "Failed to load user–role list",
@@ -220,29 +258,48 @@ const loadUserRolesForSelect = async () => {
         ? String((error as { message?: string }).message)
         : "",
     );
+    userRoleSelectItems.value = [];
+  } finally {
+    userRoleSearchLoading.value = false;
   }
 };
 
-const loadUnitsForSelect = async () => {
+const refreshUnitItems = async (search: string) => {
+  unitSearchLoading.value = true;
+  const query = String(search ?? "").trim();
+  const preserve = String(activeUnitId.value || "").trim();
   try {
-    const all: UnitRow[] = [];
-    let pageNum = 1;
-    for (;;) {
-      const res = await getUnitsPaginated(
-        pageNum,
-        SELECT_PAGE_SIZE,
-        undefined,
-        "code",
-        true,
-        false,
-      );
-      const p = res.data?.unitsFindAllPaginated;
-      if (!p?.data?.length) break;
-      all.push(...p.data);
-      if (!p.hasNextPage) break;
-      pageNum += 1;
+    const res = await getUnitsPaginated(
+      1,
+      SELECT_PAGE_SIZE,
+      query || undefined,
+      "code",
+      false,
+      false,
+    );
+    const fromApi = (res.data?.unitsFindAllPaginated?.data ?? []) as UnitRow[];
+    const items = fromApi
+      .filter((unit) => unit?.id)
+      .map((unit) => ({
+        title: unitOptionTitle(unit),
+        value: String(unit.id),
+      }));
+    if (preserve && !items.some((item) => item.value === preserve)) {
+      try {
+        const one = await getUnitById(preserve);
+        const unit = one.data?.unitsFindOne;
+        if (unit?.id) {
+          items.unshift({
+            title: unitOptionTitle(unit),
+            value: String(unit.id),
+          });
+        }
+      } catch {
+        const existing = unitSelectItems.value.find((item) => item.value === preserve);
+        if (existing) items.unshift(existing);
+      }
     }
-    unitsList.value = all;
+    unitSelectItems.value = items;
   } catch (error: unknown) {
     showErrorSnack(
       "Failed to load units",
@@ -250,7 +307,18 @@ const loadUnitsForSelect = async () => {
         ? String((error as { message?: string }).message)
         : "",
     );
+    unitSelectItems.value = [];
+  } finally {
+    unitSearchLoading.value = false;
   }
+};
+
+const loadSelectOptions = async () => {
+  selectSearchReady.value = false;
+  userRoleSearchQuery.value = "";
+  unitSearchQuery.value = "";
+  await Promise.all([refreshUserRoleItems(""), refreshUnitItems("")]);
+  selectSearchReady.value = true;
 };
 
 const triggerServerSearch = () => {
@@ -277,7 +345,7 @@ const onTableOptionsUpdate = async (options: {
   }
 
   const nextLimit = Number(options.itemsPerPage || limit.value);
-  if (nextLimit !== limit.value) {
+  if (isAllowedPageSize(nextLimit) && nextLimit !== limit.value) {
     limit.value = nextLimit;
     page.value = 1;
     shouldReload = true;
@@ -305,7 +373,7 @@ const openCreateDialog = async () => {
     scopeId: "",
   };
   createDialog.value = true;
-  await Promise.all([loadUserRolesForSelect(), loadUnitsForSelect()]);
+  await loadSelectOptions();
 };
 
 watch(
@@ -322,16 +390,88 @@ watch(
   },
 );
 
-const handleView = (row: UserRoleScopeRow) => {
-  selectedScope.value = row;
+watch(userRoleSearchQuery, () => {
+  if (!selectSearchReady.value) return;
+  if (!createDialog.value && !editDialog.value) return;
+  if (userRoleSearchTimer) clearTimeout(userRoleSearchTimer);
+  userRoleSearchTimer = setTimeout(() => {
+    void refreshUserRoleItems(effectiveUserRoleApiSearch(userRoleSearchQuery.value));
+  }, 350);
+});
+
+watch(unitSearchQuery, () => {
+  if (!selectSearchReady.value) return;
+  if (!createDialog.value && !editDialog.value) return;
+  if (unitSearchTimer) clearTimeout(unitSearchTimer);
+  unitSearchTimer = setTimeout(() => {
+    void refreshUnitItems(effectiveUnitApiSearch(unitSearchQuery.value));
+  }, 350);
+});
+
+const formatWhen = (value?: string | null) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+};
+
+const viewItems = computed<InfoListItem[]>(() => [
+  { label: "User — role", value: viewRecord.value ? pairLabelFromUserRole(viewRecord.value.userRole) : "—" },
+  { label: "Scope type", value: viewRecord.value?.scopeType?.trim() || "—" },
+  { label: "Scope", value: viewScopeLabel.value },
+  { label: "Created", value: formatWhen(viewRecord.value?.createdAt) },
+]);
+
+const resolveViewScopeLabel = async (detail: UserRoleScopeRow) => {
+  if (detail.scopeType === SCOPE_UNITS && detail.scopeId) {
+    try {
+      const unit = await getUnitById(String(detail.scopeId));
+      const row = unit.data?.unitsFindOne;
+      viewScopeLabel.value = row ? `${row.code} — ${row.name}` : String(detail.scopeId);
+    } catch {
+      viewScopeLabel.value = String(detail.scopeId);
+    }
+    return;
+  }
+  viewScopeLabel.value = detail.scope?.trim() || String(detail.scopeId || "—");
+};
+
+const goView = async (id: number) => {
+  if (!Number.isFinite(id) || id <= 0) return;
+  if (!hasPermission(permissionCodes.value, "user_role_scopes.read")) return;
+  viewError.value = "";
+  viewRecord.value = null;
+  viewScopeLabel.value = "—";
   viewDialog.value = true;
+  viewLoading.value = true;
+  try {
+    const res = await getUserRoleScopeById(id);
+    const detail = res.data?.userRoleScopesFindOne;
+    if (!detail) {
+      throw new Error("Record not found.");
+    }
+    viewRecord.value = detail;
+    await resolveViewScopeLabel(detail);
+  } catch (error: unknown) {
+    viewError.value =
+      error && typeof error === "object" && "message" in error
+        ? String((error as { message?: string }).message)
+        : "Failed to load user role scope.";
+  } finally {
+    viewLoading.value = false;
+  }
+};
+
+const goUpdateFromView = async () => {
+  const id = Number(viewRecord.value?.id);
+  if (!Number.isFinite(id) || id <= 0 || !canUpdate.value) return;
+  viewDialog.value = false;
+  await handleEdit(id);
 };
 
 const handleEdit = async (id: number) => {
   scopeFormError.value = "";
   actionLoading.value = true;
   try {
-    await Promise.all([loadUserRolesForSelect(), loadUnitsForSelect()]);
     const res = await getUserRoleScopeById(id);
     const detail = res.data?.userRoleScopesFindOne;
     if (!detail) {
@@ -345,6 +485,7 @@ const handleEdit = async (id: number) => {
         detail.scopeType === SCOPE_UNITS ? String(detail.scopeId) : String(detail.scopeId ?? ""),
     };
     editDialog.value = true;
+    await loadSelectOptions();
   } catch (error: unknown) {
     showErrorSnack(
       "Failed to load record",
@@ -456,11 +597,29 @@ const confirmDelete = async () => {
 onMounted(async () => {
   permissionCodes.value = await getCurrentUserPermissionCodes();
   await loadScopes();
+  const viewId = Number(route.query.view);
+  const editId = Number(route.query.edit);
+  if (route.query.view || route.query.edit) {
+    await router.replace({ path: "/user-role-scopes" });
+  }
+  if (Number.isFinite(viewId) && viewId > 0) {
+    await goView(viewId);
+    return;
+  }
+  if (Number.isFinite(editId) && editId > 0 && canUpdate.value) {
+    await handleEdit(editId);
+  }
 });
 
 onBeforeUnmount(() => {
   if (searchDebounceTimer) {
     clearTimeout(searchDebounceTimer);
+  }
+  if (userRoleSearchTimer) {
+    clearTimeout(userRoleSearchTimer);
+  }
+  if (unitSearchTimer) {
+    clearTimeout(unitSearchTimer);
   }
 });
 </script>
@@ -469,12 +628,13 @@ onBeforeUnmount(() => {
   <v-row>
     <v-col cols="12">
       <v-card elevation="10">
-        <v-card-text class="py-6 px-6">
-          <h3 class="text-h4 font-weight-bold mb-2">User role scopes</h3>
-          <p class="text-subtitle-1 text-medium-emphasis mb-4">
+        <div class="pa-6 border-b">
+          <h3 class="text-h4 font-weight-bold mb-1">User role scopes</h3>
+          <p class="text-subtitle-1 text-medium-emphasis mb-0">
             Pair a user–role assignment with a scope (e.g. a unit). Scoped access uses the active tenant.
           </p>
-
+        </div>
+        <v-card-text class="py-6 px-6">
           <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
             {{ errorMessage }}
           </v-alert>
@@ -491,9 +651,7 @@ onBeforeUnmount(() => {
             @update:options="onTableOptionsUpdate"
           >
             <template #top>
-              <v-toolbar flat elevation="0" class="border-bottom px-2">
-                <v-toolbar-title></v-toolbar-title>
-                <v-spacer />
+              <v-toolbar flat elevation="0" class="border-bottom px-2 list-toolbar">
                 <v-text-field
                   v-model="tableSearch"
                   prepend-inner-icon="mdi-magnify"
@@ -502,23 +660,35 @@ onBeforeUnmount(() => {
                   hide-details
                   density="compact"
                   variant="outlined"
-                  style="max-width: 300px"
+                  class="list-search-field"
                   clearable
                   @update:model-value="triggerServerSearch"
                 />
                 <v-btn
                   v-if="canCreate"
                   color="success"
-                  class="ml-3"
+                  class="mobile-icon-btn"
                   prepend-icon="mdi-plus"
                   variant="tonal"
                   density="compact"
                   height="40"
+                  aria-label="Create Record"
                   @click="openCreateDialog"
                 >
                   Create Record
                 </v-btn>
               </v-toolbar>
+            </template>
+
+            <template #item.pairLabel="{ item }">
+              <span
+                v-if="hasPermission(permissionCodes, 'user_role_scopes.read')"
+                class="list-record-link"
+                @click="goView(Number(item.id))"
+              >
+                {{ item.pairLabel || "—" }}
+              </span>
+              <span v-else>{{ item.pairLabel || "—" }}</span>
             </template>
 
             <template #item.createdAt="{ item }">
@@ -538,7 +708,7 @@ onBeforeUnmount(() => {
                       v-if="hasPermission(permissionCodes, 'user_role_scopes.read')"
                       density="compact"
                       min-height="30"
-                      @click="handleView(item as UserRoleScopeRow)"
+                      @click="goView(Number(item.id))"
                     >
                       <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                       <v-list-item-title>View</v-list-item-title>
@@ -561,6 +731,48 @@ onBeforeUnmount(() => {
             </template>
           </v-data-table-server>
 
+          <v-dialog v-model="viewDialog" max-width="560">
+            <v-card>
+              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">View user role scope</v-card-title>
+              <v-card-text class="pa-5">
+                <v-alert
+                  v-if="viewError"
+                  type="error"
+                  variant="tonal"
+                  density="compact"
+                  class="mb-4"
+                  rounded="md"
+                >
+                  {{ viewError }}
+                </v-alert>
+                <v-skeleton-loader v-if="viewLoading" type="article" />
+                <InfoList v-else-if="viewRecord" :items="viewItems" :columns="1" />
+              </v-card-text>
+              <v-card-actions class="pa-5 border-t">
+                <v-spacer />
+                <v-btn
+                  v-if="canUpdate && viewRecord"
+                  color="warning"
+                  variant="tonal"
+                  class="px-4 rounded-pill"
+                  prepend-icon="mdi-pencil"
+                  :disabled="viewLoading"
+                  @click="goUpdateFromView"
+                >
+                  Update
+                </v-btn>
+                <v-btn
+                  color="secondary"
+                  variant="tonal"
+                  class="px-4 rounded-pill"
+                  @click="viewDialog = false"
+                >
+                  Close
+                </v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
+
           <v-dialog v-model="createDialog" max-width="560">
             <v-card>
               <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Create user role scope</v-card-title>
@@ -582,18 +794,23 @@ onBeforeUnmount(() => {
                   @submit.prevent="submitCreate"
                 >
                   <div class="mb-3">
-                    <v-select
+                    <v-autocomplete
                       v-model="createForm.userRoleId"
+                      v-model:search="userRoleSearchQuery"
                       label="User — role"
                       :items="userRoleSelectItems"
                       item-title="title"
                       item-value="value"
+                      placeholder="Search username, email, or role…"
                       color="primary"
                       variant="outlined"
                       density="compact"
                       hide-details="auto"
+                      hide-no-data
+                      no-filter
                       hint="Assignment from user_roles (user paired with role)"
                       persistent-hint
+                      :loading="userRoleSearchLoading"
                       :rules="userRoleIdRules"
                     />
                   </div>
@@ -612,18 +829,23 @@ onBeforeUnmount(() => {
                     />
                   </div>
                   <div v-if="createForm.scopeType === SCOPE_UNITS" class="mb-3">
-                    <v-select
+                    <v-autocomplete
                       v-model="createForm.scopeId"
+                      v-model:search="unitSearchQuery"
                       label="Unit"
                       :items="unitSelectItems"
                       item-title="title"
                       item-value="value"
+                      placeholder="Search code, name, or description…"
                       color="primary"
                       variant="outlined"
                       density="compact"
                       hide-details="auto"
+                      hide-no-data
+                      no-filter
                       hint="Scope target when type is Units"
                       persistent-hint
+                      :loading="unitSearchLoading"
                       :rules="scopeIdRules"
                     />
                   </div>
@@ -654,46 +876,6 @@ onBeforeUnmount(() => {
             </v-card>
           </v-dialog>
 
-          <v-dialog v-model="viewDialog" max-width="520">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">User role scope</v-card-title>
-              <v-card-text class="pa-5">
-                <v-row dense>
-                  <v-col cols="5" class="text-body-1 text-medium-emphasis">User — role</v-col>
-                  <v-col cols="7" class="text-body-1 font-weight-medium">
-                    {{ selectedScope ? pairLabelFromUserRole(selectedScope.userRole) : "—" }}
-                  </v-col>
-                  <v-col cols="5" class="text-body-1 text-medium-emphasis">Scope type</v-col>
-                  <v-col cols="7" class="text-body-1 font-weight-medium">
-                    {{ selectedScope?.scopeType || "—" }}
-                  </v-col>
-                  <v-col cols="5" class="text-body-1 text-medium-emphasis">Scope</v-col>
-                  <v-col cols="7" class="text-body-1 font-weight-medium">
-                    {{
-                      selectedScope?.scopeType === SCOPE_UNITS
-                        ? unitLabelById[String(selectedScope.scopeId)] || selectedScope?.scopeId
-                        : selectedScope?.scopeId || "—"
-                    }}
-                  </v-col>
-                  <v-col cols="5" class="text-body-1 text-medium-emphasis">Created</v-col>
-                  <v-col cols="7" class="text-body-1 font-weight-medium">
-                    {{
-                      selectedScope?.createdAt
-                        ? new Date(selectedScope.createdAt).toLocaleString()
-                        : "—"
-                    }}
-                  </v-col>
-                </v-row>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn color="secondary" variant="tonal" class="px-4 rounded-pill" @click="viewDialog = false">
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
-
           <v-dialog v-model="editDialog" max-width="560">
             <v-card>
               <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Update user role scope</v-card-title>
@@ -715,16 +897,21 @@ onBeforeUnmount(() => {
                   @submit.prevent="submitEdit"
                 >
                   <div class="mb-3">
-                    <v-select
+                    <v-autocomplete
                       v-model="editForm.userRoleId"
+                      v-model:search="userRoleSearchQuery"
                       label="User — role"
                       :items="userRoleSelectItems"
                       item-title="title"
                       item-value="value"
+                      placeholder="Search username, email, or role…"
                       color="primary"
                       variant="outlined"
                       density="compact"
                       hide-details="auto"
+                      hide-no-data
+                      no-filter
+                      :loading="userRoleSearchLoading"
                       :rules="userRoleIdRules"
                     />
                   </div>
@@ -743,16 +930,21 @@ onBeforeUnmount(() => {
                     />
                   </div>
                   <div v-if="editForm.scopeType === SCOPE_UNITS" class="mb-3">
-                    <v-select
+                    <v-autocomplete
                       v-model="editForm.scopeId"
+                      v-model:search="unitSearchQuery"
                       label="Unit"
                       :items="unitSelectItems"
                       item-title="title"
                       item-value="value"
+                      placeholder="Search code, name, or description…"
                       color="primary"
                       variant="outlined"
                       density="compact"
                       hide-details="auto"
+                      hide-no-data
+                      no-filter
+                      :loading="unitSearchLoading"
                       :rules="scopeIdRulesEdit"
                     />
                   </div>

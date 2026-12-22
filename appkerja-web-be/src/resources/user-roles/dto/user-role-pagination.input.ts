@@ -11,7 +11,7 @@ export class UserRolePaginationInput {
   @Field(() => Int, { nullable: true, defaultValue: 10 })
   @IsOptional()
   @Min(1)
-  @Max(100)
+  @Max(250)
   limit?: number = 10;
 
   @Field({

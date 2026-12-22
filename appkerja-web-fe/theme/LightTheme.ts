@@ -12,6 +12,7 @@ const BLUE_THEME: ThemeTypes = {
     secondary: "#707a82",
     info: "#46caeb",
     success: "#4bd08b",
+    darkgreen: "#1B6B3A",
     warning: "#f8c076",
     error: "#fb977d",
     indigo: "#8763da",

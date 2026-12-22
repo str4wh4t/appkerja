@@ -8,7 +8,7 @@ import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
 import { User } from '../../users/entities/user.entity.js';
-import { SUPERADMIN_ROLE_CODE } from '../../roles/entities/role.entity.js';
+import { isActiveSuperadmin } from '../session-access.js';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -35,14 +35,12 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException('User not authenticated');
     }
 
-    // Selaras dengan PermissionsGuard: superadmin melewati pengecekan role (lihat docs/MODULE-STRUCTURE-PATTERN.md).
-    if (user.roles?.some((r) => r.code === SUPERADMIN_ROLE_CODE)) {
+    if (isActiveSuperadmin(user)) {
       return true;
     }
 
-    // Check if user has any of the required roles
-    const userRoles = user.roles?.map((role) => role.code) || [];
-    const hasRole = requiredRoles.some((role) => userRoles.includes(role));
+    const activeRole = user.activeRoleCode?.trim() || '';
+    const hasRole = Boolean(activeRole) && requiredRoles.includes(activeRole);
 
     if (!hasRole) {
       throw new ForbiddenException(

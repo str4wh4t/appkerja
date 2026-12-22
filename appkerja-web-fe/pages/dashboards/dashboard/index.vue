@@ -5,11 +5,7 @@ definePageMeta({
   middleware: ["auth"],
 });
 
-import TextCards from "@/components/dashboards/dashboard2/TextCards.vue";
-import ProfitExpanse from "@/components/dashboards/dashboard2/ProfitExpanse.vue";
-import TraficDistribution from "@/components/dashboards/dashboard2/TrafficDistribution.vue";
-import PayingTable from "@/components/dashboards/dashboard2/PayingTable.vue";
-import UpcommingSchedule from "@/components/dashboards/dashboard2/UpcommingSchedule.vue";
+import DashboardContextCards from "@/components/dashboards/DashboardContextCards.vue";
 
 const isDev = import.meta.dev;
 const accessToken = ref("");
@@ -85,14 +81,7 @@ onMounted(() => {
 <template>
   <v-row>
     <v-col cols="12">
-      <v-card elevation="10">
-        <v-card-text class="py-6 px-6">
-          <h3 class="text-h4 font-weight-bold mb-2">Dashboard</h3>
-          <p class="text-subtitle-1 text-medium-emphasis mb-0">
-            Monitor key metrics, review team performance, and follow up on upcoming tasks from one place.
-          </p>
-        </v-card-text>
-      </v-card>
+      <DashboardContextCards />
     </v-col>
 
     <v-col v-if="isDev" cols="12">
@@ -189,24 +178,6 @@ onMounted(() => {
           </v-row>
         </v-card-text>
       </v-card>
-    </v-col>
-
-    <v-col cols="12">
-      <TextCards />
-    </v-col>
-
-    <v-col cols="12" lg="8">
-      <ProfitExpanse />
-    </v-col>
-    <v-col cols="12" lg="4">
-      <TraficDistribution />
-    </v-col>
-
-    <v-col cols="12" lg="8">
-      <PayingTable />
-    </v-col>
-    <v-col cols="12" lg="4">
-      <UpcommingSchedule />
     </v-col>
   </v-row>
 </template>

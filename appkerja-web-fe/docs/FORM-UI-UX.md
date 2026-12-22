@@ -1,6 +1,6 @@
 # Form UI/UX conventions (Vuetify 3)
 
-This document describes how **create** and **update** dialogs should be built so they stay consistent with **`pages/users/index.vue`**, **`pages/units/index.vue`**, and **`pages/tenants/index.vue`**. The same **when to validate** rules apply to **profile / onboarding** forms (`components/pages/profile/ProfileAccountTab.vue`, `pages/auth/complete-google-profile.vue`). General dialog chrome (titles, footers, snackbars, copy language) remains in **[`UI-CONVENTIONS.md`](./UI-CONVENTIONS.md)**.
+This document describes field labels, validation, and submit behavior for create and update forms. Users, units, tenants, and role permissions use dedicated pages ([`UI-CONVENTIONS.md`](./UI-CONVENTIONS.md) §0c). Create, update, and view for the same resource use the same surface: a create dialog keeps update and view as dialogs, and a create page keeps update and view as pages. Record detail for users, units, and tenants is an infolist page, not a form. User role scope detail is a dialog on the list, with **`InfoList`** in one column. Dialogs that still edit a record (user role scopes) and profile / onboarding forms (`components/pages/profile/ProfileAccountTab.vue`, `pages/auth/complete-google-profile.vue`) follow the same validation rules. General dialog chrome (titles, footers, snackbars, copy language) remains in **[`UI-CONVENTIONS.md`](./UI-CONVENTIONS.md)**.
 
 **Label placement:** use the **`label`** prop on **`v-text-field`**, **`v-textarea`**, **`v-select`**, and **`v-autocomplete`** (outlined floating label). Do **not** use a separate **`v-label`** above the control for these fields — see **§2** and **`components/forms/form-elements/custominput/InputRules.vue`** for the minimal pattern.
 
@@ -9,8 +9,8 @@ This document describes how **create** and **update** dialogs should be built so
 ## 1. Goals
 
 - **One obvious submit path:** Enter in a field can submit when the UX allows it; primary action is **Save** as a real **form submit**.
-- **No errors on first paint:** empty dialog fields must **not** show rule errors until the user has interacted or submitted (see §5 **`validate-on`** on **`v-form`**). After that, validation follows input (`input lazy` on the form).
-- **Server errors next to the form:** failed mutations show inside the dialog so context is not lost.
+- **No errors on first paint:** empty dialog fields must **not** show rule errors until the user has interacted or submitted (see §5 **`validate-on`** on **`v-form`**). After that, validation follows input and blur (`input lazy` on the form). Losing focus on a field shows that field's rule error.
+- **Server errors next to the form:** failed mutations on a dialog or a create page show next to the form so context is not lost. A failed **Save** on an update page opens a dialog with an error-colored header and shows the server message as returned.
 - **No duplicate “required” UX:** avoid `:disabled="!field.trim()"` on Save; use **rules** + **`validate()`** instead.
 
 ---
@@ -33,21 +33,41 @@ Field blocks use **`mb-3`**. Each labeled control:
 
 | Area | File(s) |
 |------|---------|
-| Users (create/update dialogs + filter menu selects) | `pages/users/index.vue` |
-| Units (create/update) | `pages/units/index.vue` |
-| Tenants (create/update) | `pages/tenants/index.vue` |
-| User role scopes (create/update) | `pages/user-role-scopes/index.vue` |
+| Users create/update page | `pages/users/create.vue`, `pages/users/[id]/edit.vue`, `components/users/UserForm.vue` |
+| Users move tenant page | `pages/users/[id]/move-tenant.vue`, `components/users/UserMoveTenantForm.vue` |
+| Users list filter (label above the select; applies on change) | `pages/users/index.vue` |
+| Units create/update page | `pages/units/create.vue`, `pages/units/[id]/edit.vue`, `components/units/UnitForm.vue` |
+| Tenants create/update page | `pages/tenants/create.vue`, `pages/tenants/[id]/edit.vue`, `components/tenants/TenantForm.vue` |
+| Role permissions page | `pages/roles/[id]/permissions.vue`, `components/roles/RolePermissionsForm.vue` |
+| User role scopes (create/update) | `pages/user-role-scopes/index.vue` — **User — role** and **Unit** use `v-autocomplete` with server `search` |
+| Messages compose / draft | `pages/messages/index.vue` — **To** is `v-autocomplete` with server `search`; **Subject** and **Message** use outlined labels; attachments use a paperclip icon |
+| Messages reply | `pages/messages/index.vue` — **Reply** uses an outlined label and a required rule; attachments use a paperclip icon; there is no subject field |
 | Profile — password + personal details | `components/pages/profile/ProfileAccountTab.vue` |
 | Google SSO — complete profile | `pages/auth/complete-google-profile.vue` |
+| Login | `components/auth/LoginForm.vue` |
 
-**Roles** (`pages/roles/index.vue`): the assign-permissions dialog uses **`v-checkbox`** with **`:label`** only; no separate **`v-label`** + field pattern there.
+**Role permissions** (`components/roles/RolePermissionsForm.vue`): checkboxes use **`v-checkbox`** with **`:label`** only; no separate **`v-label`**. **Save** writes the active tenant. **Save for all tenants** asks for confirmation before writing every tenant. A successful save stays on the page and shows the success snackbar. A failed **Save** opens the error-header dialog. A failed **Save for all tenants** keeps the confirmation dialog open. A failed permission import shows the server message in the **Import permissions** dialog. A session with **`permissions.read`** and without superadmin sees the same checkboxes disabled and cannot save.
+
+**Update pages** (`/users/:id/edit`, `/units/:id/edit`, `/tenants/:id/edit`): a successful **Save** stays on the page, reloads the record, updates the **Cancel** baseline, and shows the success snackbar. A failed **Save** opens a dialog with an error-colored header; the body is the server message as returned. Field validation errors stay on the fields. Create pages still return to the list after a successful **Save**, and a failed create **Save** still uses the page alert.
+
+**Messages compose** (`pages/messages/index.vue`): the dialog uses form id **`message-compose-form`** and **`validate-on="input lazy"`**. **To**, **Subject**, and **Message** use **`color="primary"`**, outlined, compact, and **`hide-details="auto"`**. **To** keeps the selected recipient in the list. When the field text is that recipient's name, the recipient search stays empty so the list does not collapse. A typed full name still matches first and last name together. Empty **To** is rejected on the field with **Recipient is required**. Empty **Subject** shows **Subject is required**, and empty **Message** shows **Message is required**. Those errors appear when the field loses focus, while typing after that, and on **Send**. They stay on the fields. Subject longer than 200 characters shows **Subject must be at most 200 characters**. Message longer than 10000 characters shows **Message must be at most 10000 characters**. A new letter with a different subject opens a separate conversation. The same subject to the same recipient stays in the existing conversation. A successful **Save draft** or **Send** shows the standard top-right success snackbar. The compose dialog does not use `v-alert`. **Save draft** may keep an empty subject or body. **Send** is **`type="submit"`** with **`form="message-compose-form"`**, requires both subject and body, and uses `BrandTelegramIcon` (`tabler:brand-telegram`). **Save draft** stays a separate button and does not submit the form. Attachments are PDF, JPEG, or PNG, chosen from the paperclip icon.
+
+**Messages reply** (`pages/messages/index.vue`): the reply form uses **`validate-on="input lazy"`**. **Reply** uses **`color="primary"`**, outlined, compact, and **`hide-details="auto"`**. Empty **Reply** is rejected on the field with **Reply is required** before the mutation. Reply longer than 10000 characters shows **Reply must be at most 10000 characters**. The form sends the thread id, recipient, body, and attachments. It does not send a subject. **Send** uses the same success tonal style as Compose **Send**, and `BrandTelegramIcon` (`tabler:brand-telegram`). Attachments are PDF, JPEG, or PNG, chosen from the paperclip icon.
+
+**Login** (`components/auth/LoginForm.vue`): the form uses **`validate-on="input lazy"`**. Empty username or e-mail shows **Username or E-mail is required**. Empty password shows **Password is required**. Password shorter than 6 characters shows **Password must be at least 6 characters**, matching the backend login input.
+
+**User create email** (`components/users/UserForm.vue`): email longer than 255 characters shows **Email must be at most 255 characters**.
+
+**Unit description** (`components/units/UnitForm.vue`): description is optional and has no frontend max length, matching the backend text column.
+
+**Personal details** (`components/pages/profile/ProfileAccountTab.vue`): the form id is **`profile-personal-details-form`**. **Save** is **`type="submit"`** with that form id. Phone required state comes from rules only.
 
 ---
 
 ## 3. `v-form` wiring
 
 - Give the form a **stable `id`**, e.g. `create-user-form`, `edit-unit-form` (unique per page).
-- Set **`validate-on="input lazy"`** on **`v-form`** so child inputs inherit it (Vuetify 3 `useValidation`): **lazy** skips the initial `validate()` on mount, while **input** re-validates as the user types once the field is no longer pristine. Do **not** rely on the legacy **`lazy-validation`** attribute on `v-form` alone — prefer this explicit prop (see §5).
+- Set **`validate-on="input lazy"`** on **`v-form`** so child inputs inherit it (Vuetify 3 `useValidation`): **lazy** skips the initial `validate()` on mount, while **input** re-validates as the user types once the field is no longer pristine. In Vuetify 3, **input** also validates when the field loses focus. Do **not** rely on the legacy **`lazy-validation`** attribute on `v-form` alone — prefer this explicit prop (see §5).
 - **`ref`** on the form for programmatic validation (TypeScript-friendly shape used in the codebase):
 
 ```ts
@@ -102,7 +122,7 @@ Example opening tag:
 
 ### When validation runs (`validate-on`)
 
-- **On the `v-form`:** use **`validate-on="input lazy"`** once per form. Fields inside the form **inherit** this unless they set their own `validate-on`.
+- **On the `v-form`:** use **`validate-on="input lazy"`** once per form. Fields inside the form **inherit** this unless they set their own `validate-on`. **lazy** keeps the first paint free of rule errors. After the user focuses a field and leaves it, that field validates. Typing then re-validates the same field. Submit still validates the whole form.
 - **Do not** put **`validate-on="input eager"`** on individual fields in these dialogs. In Vuetify 3, **eager** causes **`validate()` to run on mount** when combined with the default non-lazy behavior, so users see “required” / rule errors as soon as the dialog opens.
 - **Do not** add **`validate-on`** on each field when the form already has **`input lazy`** — inheritance keeps markup short and behavior consistent.
 - **`hide-details="auto"`** so rule messages and hints share the details slot cleanly.
@@ -110,6 +130,7 @@ Example opening tag:
 ### Profile / password forms
 
 - Same pattern: **`validate-on="input lazy"`** on the `v-form` (e.g. change password block in **`ProfileAccountTab.vue`**, **`complete-google-profile.vue`**). Avoid **`input eager`** on password policy fields for the same mount-validation reason.
+- On **Personal details**, Username and Email are **`disabled`**, matching username and email on **`/users/:id/edit`**. Save still sends only first name, last name, and phone. **Save** submits **`profile-personal-details-form`**. Onboarding on **`complete-google-profile.vue`** still edits username.
 
 ### Hints
 
@@ -119,6 +140,8 @@ Example opening tag:
 ### `required` attribute
 
 - Prefer **rules** for required state; avoid redundant **`required`** on inputs if rules already express it (keeps a single source of truth).
+- On **`/users/create`** and **`/users/:id/edit`**, Roles may be left empty. On **`/users/:id/move-tenant`**, Roles cannot be empty. The field hint is “Select at least one role.” Save stops until at least one role is selected. Layout details stay in **`UI-CONVENTIONS.md`**.
+- On **`/users/:id/move-tenant`**, Destination tenant lists only tenants the selected user does not already belong to.
 
 ---
 
@@ -196,8 +219,8 @@ const submitCreate = async () => {
 | Pattern | File |
 |--------|------|
 | Shared `actionError`, list + dialogs, outlined **`label`** on fields | `pages/users/index.vue` |
-| Dedicated `*FormError`, parent autocomplete hints | `pages/units/index.vue` |
-| Dedicated `*FormError`, optional varchar fields | `pages/tenants/index.vue` |
+| Dedicated form error, parent autocomplete hints | `components/units/UnitForm.vue` |
+| Dedicated form error, optional varchar fields | `components/tenants/TenantForm.vue` |
 | User role scope dialogs | `pages/user-role-scopes/index.vue` |
 | `validate-on="input lazy"` on form (password + personal details), **`label`** on fields | `components/pages/profile/ProfileAccountTab.vue` |
 | Onboarding form (`validate-on="input lazy"`), **`label`** on fields | `pages/auth/complete-google-profile.vue` |
@@ -205,4 +228,4 @@ const submitCreate = async () => {
 
 ---
 
-*Last aligned: CRUD dialogs (Users / Units / Tenants / User role scopes) and profile/onboarding use **`validate-on="input lazy"`** on `v-form`, **no per-field `input eager`**, and **field `label` instead of separate `v-label`**. For dialog footers and snackbars, use **`UI-CONVENTIONS.md`**.*
+*Last aligned: users, units, tenants, and role permissions are pages. User role scope dialogs, profile/onboarding, login, and Messages compose/reply use **`validate-on="input lazy"`** on `v-form`, **no per-field `input eager`**, and **field `label` instead of separate `v-label`**. Compose **Send** and Personal details **Save** submit their forms. For page layout and dialog footers, use **`UI-CONVENTIONS.md`**.*

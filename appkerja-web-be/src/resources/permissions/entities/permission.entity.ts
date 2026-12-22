@@ -5,14 +5,12 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
-  ManyToMany,
-  type Relation,
 } from 'typeorm';
 import { ObjectType, Field, Int } from '@nestjs/graphql';
-import { Role } from '../../roles/entities/role.entity.js';
+import { SHARED_DB_SCHEMA } from '../../../common/tenancy/schema-name.js';
 
 @ObjectType()
-@Entity('permissions')
+@Entity({ name: 'permissions', schema: SHARED_DB_SCHEMA })
 @Index(['code'], { unique: true })
 export class Permission {
   @Field(() => Int)
@@ -21,12 +19,11 @@ export class Permission {
 
   @Field()
   @Column({ type: 'varchar', length: 100, nullable: false, unique: true })
-  @Index()
-  code: string; // 'users.create', 'users.read', 'units.update', dll
+  code: string;
 
   @Field()
   @Column({ type: 'varchar', length: 100, nullable: false })
-  name: string; // 'Create User', 'Read User', 'Update Unit', dll
+  name: string;
 
   @Field(() => String, { nullable: true })
   @Column({ type: 'text', nullable: true })
@@ -35,26 +32,18 @@ export class Permission {
   @Field()
   @Column({ type: 'varchar', length: 50, nullable: false })
   @Index()
-  resource: string; // 'users', 'units', 'roles', 'permissions'
+  resource: string;
 
   @Field()
   @Column({ type: 'varchar', length: 50, nullable: false })
   @Index()
-  action: string; // 'create', 'read', 'update', 'delete'
-
-  @Field(() => [Role])
-  @ManyToMany(() => Role, (role) => role.permissions)
-  roles: Relation<Role[]>;
+  action: string;
 
   @Field()
-  @CreateDateColumn({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
   @Field()
-  @UpdateDateColumn({
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    onUpdate: 'CURRENT_TIMESTAMP',
-  })
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

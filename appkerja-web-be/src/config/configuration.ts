@@ -39,12 +39,7 @@ export default registerAs('app', () => ({
       10,
     ),
   },
-  // Rate Limiting Configuration
-  rateLimit: {
-    max: parseInt(process.env.RATE_LIMIT_MAX || '100', 10),
-    timeWindow: process.env.RATE_LIMIT_WINDOW_MS || '60000', // 1 minute in ms
-  },
-  // Redis (optional: untuk rate limiting shared + cache permission/config)
+  // Redis (cache permission/session; antrian BullMQ memakai koneksi yang sama)
   redis: {
     host: process.env.REDIS_HOST || 'localhost',
     port: parseInt(process.env.REDIS_PORT || '6379', 10),

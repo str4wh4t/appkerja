@@ -11,6 +11,7 @@ const DARK_BLUE_THEME: ThemeTypes = {
         primary: '#0085db', 
         secondary: '#7C8FAC',
         
+        darkgreen: '#3D9B62',
         indigo:'#8763DA',  
         lightprimary: '#1b394f',
         lightinfo:'#1a3247', 
@@ -46,6 +47,7 @@ const DARK_AQUA_THEME: ThemeTypes = {
         primary: '#0074BA',
         secondary: '#47D7BC',
         
+        darkgreen: '#3D9B62',
         indigo:'#8763DA',  
         lightprimary: '#1b394f',
         lightinfo:'#1a3247', 
@@ -81,6 +83,7 @@ const DARK_PURPLE_THEME: ThemeTypes = {
         primary: '#763EBD',
         secondary: '#95CFD5',
         
+        darkgreen: '#3D9B62',
         indigo:'#8763DA',  
         lightprimary: '#1b394f',
         lightinfo:'#1a3247', 
@@ -116,6 +119,7 @@ const DARK_GREEN_THEME: ThemeTypes = {
         primary: '#0A7EA4',
         secondary: '#CCDA4E',
         
+        darkgreen: '#3D9B62',
         indigo:'#8763DA',  
         lightprimary: '#1b394f',
         lightinfo:'#1a3247', 
@@ -151,6 +155,7 @@ const DARK_CYAN_THEME: ThemeTypes = {
         primary: '#01C0C8',
         secondary: '#FB9678',
         
+        darkgreen: '#3D9B62',
         indigo:'#8763DA',  
         lightprimary: '#1b394f',
         lightinfo:'#1a3247', 
@@ -186,6 +191,7 @@ const DARK_ORANGE_THEME: ThemeTypes = {
         primary: '#FA896B',
         secondary: '#0074BA',
         
+        darkgreen: '#3D9B62',
         indigo:'#8763DA',  
         lightprimary: '#1b394f',
         lightinfo:'#1a3247', 

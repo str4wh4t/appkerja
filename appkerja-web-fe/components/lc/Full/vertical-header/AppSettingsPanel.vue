@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed } from "vue";
 import { useCustomizerStore, type ThemeMode } from "@/stores/customizer";
-import {
-  getAuthMyTenants,
-  getUserMe,
-  setActiveTenant,
-} from "@/services/graphql/auth.service";
 
 const customizer = useCustomizerStore();
 const runtimeConfig = useRuntimeConfig();
@@ -15,100 +10,11 @@ const themeModeModel = computed({
   set: (v: ThemeMode) => customizer.SET_THEME_MODE(v),
 });
 
-const tenantItems = ref<Array<{ id: string; code: string; name: string }>>([]);
-const selectedTenantId = ref<string | null>(null);
-const suppressTenantUpdate = ref(false);
-const tenantsLoading = ref(false);
-const tenantSwitchLoading = ref(false);
-const loadError = ref<string | null>(null);
-const snackbar = ref(false);
-const snackbarText = ref("");
-
-const appName = computed(() => String(runtimeConfig.public.appName ?? "App"));
 const appVersion = computed(() => String(runtimeConfig.public.appVersion ?? "-"));
 const buildCommit = computed(() => String(runtimeConfig.public.buildCommit ?? "-"));
 
-const tenantSelectItems = computed(() =>
-  tenantItems.value.map((t) => ({
-    title: `${t.name} (${t.code})`,
-    value: t.id,
-  })),
-);
-
-const showTenantSection = computed(() => {
-  if (!import.meta.client) return false;
-  return Boolean(localStorage.getItem("accessToken"));
-});
-
 const closeDrawer = () => {
   customizer.SET_APP_SETTINGS_DRAWER(false);
-};
-
-const loadDrawerData = async () => {
-  loadError.value = null;
-  if (!import.meta.client || !showTenantSection.value) return;
-  tenantsLoading.value = true;
-  suppressTenantUpdate.value = true;
-  try {
-    const [tenantsRes, meRes] = await Promise.all([getAuthMyTenants(), getUserMe()]);
-    tenantItems.value = (tenantsRes.data?.authMyTenants ?? [])
-      .filter(
-        (
-          tenant,
-        ): tenant is {
-          id: string;
-          code: string;
-          name: string;
-        } => Boolean(tenant?.id && tenant?.code && tenant?.name),
-      )
-      .map((tenant) => ({
-        id: String(tenant.id),
-        code: String(tenant.code),
-        name: String(tenant.name),
-      }));
-    const meId = meRes.data?.usersMe?.activeTenantId;
-    selectedTenantId.value = meId != null && meId !== "" ? String(meId) : null;
-  } catch {
-    loadError.value = "Failed to load tenant list.";
-    tenantItems.value = [];
-  } finally {
-    await nextTick();
-    await new Promise<void>((r) => setTimeout(r, 0));
-    suppressTenantUpdate.value = false;
-    tenantsLoading.value = false;
-  }
-};
-
-watch(
-  () => customizer.appSettingsDrawer,
-  (open) => {
-    if (open) {
-      void loadDrawerData();
-    }
-  },
-);
-
-const onTenantUpdate = async (id: string | null) => {
-  if (suppressTenantUpdate.value || id == null || id === "") return;
-  if (tenantSwitchLoading.value) return;
-  tenantSwitchLoading.value = true;
-  try {
-    const res = await setActiveTenant(id);
-    const auth = res.data?.authSetActiveTenant;
-    if (!auth?.access_token || !auth?.refresh_token) {
-      throw new Error("Invalid token response.");
-    }
-    localStorage.setItem("accessToken", auth.access_token);
-    localStorage.setItem("refreshToken", auth.refresh_token);
-    window.location.reload();
-  } catch (e) {
-    snackbarText.value =
-      e instanceof Error ? e.message : "Failed to switch active tenant.";
-    snackbar.value = true;
-    await loadDrawerData();
-  } finally {
-    tenantSwitchLoading.value = false;
-  }
 };
 </script>
 
@@ -152,30 +58,6 @@ const onTenantUpdate = async (id: string | null) => {
           </template>
         </v-radio>
       </v-radio-group>
-
-      <template v-if="showTenantSection">
-        <v-divider class="my-6" />
-        <div class="text-subtitle-2 text-medium-emphasis mb-1">Active tenant</div>
-        <p class="text-body-2 text-medium-emphasis mb-3">
-          Data context follows the selected tenant.
-        </p>
-        <v-alert v-if="loadError" type="error" variant="tonal" density="compact" class="mb-3">
-          {{ loadError }}
-        </v-alert>
-        <v-select
-          v-model="selectedTenantId"
-          :items="tenantSelectItems"
-          item-title="title"
-          item-value="value"
-          :loading="tenantsLoading || tenantSwitchLoading"
-          :disabled="tenantSwitchLoading"
-          density="comfortable"
-          variant="outlined"
-          hide-details
-          placeholder="Select tenant"
-          @update:model-value="onTenantUpdate"
-        />
-      </template>
     </div>
 
     <div class="drawer-footer pa-4">
@@ -197,10 +79,6 @@ const onTenantUpdate = async (id: string | null) => {
         </div>
       </v-sheet>
     </div>
-
-    <v-snackbar v-model="snackbar" color="error" location="bottom">
-      {{ snackbarText }}
-    </v-snackbar>
   </div>
 </template>
 

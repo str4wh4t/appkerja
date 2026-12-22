@@ -44,11 +44,16 @@ type AuthSessionType {
 }
 
 """
-Role code yang dipilih untuk konteks UI (menu). Harus salah satu dari user.roles[].code. Tidak mengubah union permission.
+Role dan unit sesi pada tenant aktif. activeRoleCode wajib. activeUnitId kosong memakai scope unit pertama, atau ditolak bila role tidak berscope.
 """
 input AuthSetActiveRoleInput {
-  """Kode role yang dimiliki user, mis. operator, admin, mhs."""
+  """Kode role yang dimiliki user pada tenant aktif."""
   activeRoleCode: String!
+
+  """
+  Unit scope untuk role yang dipilih. Kosongkan untuk scope pertama. Role tanpa scope tidak menerima unit.
+  """
+  activeUnitId: ID
 }
 
 """
@@ -63,16 +68,63 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+type JobQueueHistoryItemType {
+  failedReason: String
+  finishedAt: DateTime
+  id: String!
+  name: String!
+  processedAt: DateTime
+  state: String!
+}
+
+type JobQueueMonitorType {
+  activeCount: Int!
+  completedCount: Int!
+  failedCount: Int!
+  history: [JobQueueHistoryItemType!]!
+  queueName: String!
+  schedules: [JobQueueScheduleType!]!
+  waitingCount: Int!
+}
+
+type JobQueueScheduleType {
+  key: String!
+  name: String!
+  nextRunAt: DateTime
+  pattern: String
+  timezone: String
+}
+
+type LogEntryType {
+  context: String
+  id: String!
+  level: String!
+  message: String!
+  stack: String
+  timestamp: String!
+}
+
+type LogFileType {
+  date: String!
+  filename: String!
+  kind: String!
+  modifiedAt: DateTime!
+  sizeBytes: Int!
+}
+
 type LoginResponse {
   access_token: String!
 
   """
-  Sama dengan claim activeRoleCode di access token (konteks UI). Null jika tidak dipilih.
+  Role sesi pada access token. Izin API mengikuti role ini. Null bila user tidak punya role pada tenant aktif.
   """
   activeRoleCode: String
 
   """Sama dengan claim activeTenantId di access token (konteks tenancy)."""
   activeTenantId: String
+
+  """Unit sesi bila role aktif punya scope. Null bila role tidak berscope."""
+  activeUnitId: String
   expires_in: String!
   refresh_token: String!
 
@@ -80,6 +132,138 @@ type LoginResponse {
   sessionId: String
   token_type: String!
   user: User!
+}
+
+input LogsPaginationInput {
+  descending: Boolean = true
+  filename: String!
+  level: String
+  limit: Int = 10
+  page: Int = 1
+  search: String
+}
+
+type LogsPaginationResponse {
+  data: [LogEntryType!]!
+  filename: String!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type MessageAttachment {
+  createdAt: DateTime!
+  fileName: String!
+  id: ID!
+  messageId: ID!
+  mimeType: String!
+  sizeBytes: Int!
+  url: String
+}
+
+type MessageDetail {
+  attachments: [MessageAttachment!]!
+  body: String!
+  createdAt: DateTime!
+  id: ID!
+  readAt: DateTime
+  recipient: MessageParty!
+  recipientId: ID!
+  sender: MessageParty!
+  senderId: ID!
+  sentAt: DateTime
+  status: String!
+  subject: String!
+  tenantId: ID!
+  threadId: ID!
+  updatedAt: DateTime!
+}
+
+type MessageParty {
+  avatarUrl: String
+  firstName: String
+  fullname: String
+  id: ID!
+  lastName: String
+  username: String!
+}
+
+input MessageRecipientPaginationInput {
+  limit: Int = 100
+  page: Int = 1
+  search: String
+}
+
+type MessageRecipientPaginationResponse {
+  data: [MessageParty!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+input MessageSaveDraftInput {
+  attachments: [Upload!]
+  body: String!
+  id: ID
+  recipientId: ID!
+  subject: String!
+}
+
+input MessageSendInput {
+  attachments: [Upload!]
+  body: String
+  draftId: ID
+  recipientId: ID
+  subject: String
+  threadId: ID
+}
+
+type MessageThreadDetail {
+  canReply: Boolean!
+  counterpart: MessageParty!
+  id: ID!
+  messages: [MessageDetail!]!
+  subject: String!
+  tenantCode: String
+  tenantId: ID!
+  tenantName: String
+}
+
+type MessageThreadListItem {
+  canReply: Boolean!
+  counterpart: MessageParty!
+  draftId: ID
+  id: ID!
+  preview: String
+  subject: String!
+  tenantCode: String
+  tenantId: ID!
+  tenantName: String
+  unreadCount: Int!
+  updatedAt: DateTime!
+}
+
+input MessageThreadPaginationInput {
+  folder: String = "inbox"
+  limit: Int = 10
+  page: Int = 1
+  search: String
+}
+
+type MessageThreadPaginationResponse {
+  data: [MessageThreadListItem!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
 }
 
 type Mhs {
@@ -128,15 +312,28 @@ type Mutation {
   authRevokeSession(authRevokeSessionInput: AuthRevokeSessionInput!): Boolean!
 
   """
-  Menerbitkan token baru dengan claim activeRoleCode untuk konteks UI menu. activeRoleCode harus salah satu user.roles[].code. Permission tetap union semua role.
+  Menerbitkan token baru untuk role dan unit yang dipilih pada tenant aktif. Izin API mengikuti role itu saja.
   """
   authSetActiveRole(authSetActiveRoleInput: AuthSetActiveRoleInput!): LoginResponse!
 
   """
-  Menerbitkan token baru dengan claim activeTenantId untuk konteks tenancy.
+  Menerbitkan token baru untuk tenant yang dipilih. Role dan unit sesi memakai kombinasi pertama pada tenant itu.
   """
   authSetActiveTenant(authSetActiveTenantInput: AuthSetActiveTenantInput!): LoginResponse!
+
+  """Hapus riwayat completed/failed pada queue yang dipilih (whitelist)."""
+  jobQueueClearHistory(queueName: String!): Int!
+  messagesDeleteDraft(id: ID!): Boolean!
+  messagesDeleteDraftAttachment(id: ID!): Boolean!
+  messagesMarkAsRead(id: ID!): MessageDetail!
+  messagesSaveDraft(messageSaveDraftInput: MessageSaveDraftInput!): MessageDetail!
+  messagesSend(messageSendInput: MessageSendInput!): MessageDetail!
+  notificationsMarkAllAsRead: Boolean!
+  notificationsMarkAsRead(id: ID!): Notification!
   rolesAssignPermissions(roleAssignPermissionsInput: RoleAssignPermissionsInput!): Role
+  rolesAssignPermissionsForAllTenants(roleAssignPermissionsInput: RoleAssignPermissionsInput!): Role
+  rolesImportPermissions(payload: String!): Boolean!
+  rolesImportRolePermissions(payload: String!, roleId: Int!): Boolean!
   tenantsCreate(tenantCreateInput: TenantCreateInput!): Tenant!
   tenantsDelete(tenantDeleteInput: TenantDeleteInput!): Boolean!
   tenantsForceDelete(id: ID!): Boolean!
@@ -150,20 +347,35 @@ type Mutation {
   userRoleScopesCreate(userRoleScopeCreateInput: UserRoleScopeCreateInput!): UserRoleScope!
   userRoleScopesRemove(id: Int!): Boolean!
   userRoleScopesUpdate(id: Int!, userRoleScopeUpdateInput: UserRoleScopeUpdateInput!): UserRoleScope
+
+  """
+  Tetapkan role user lain di tenant aktif. Role diri sendiri ditolak. Role admin hanya boleh ditetapkan oleh superadmin.
+  """
   usersAssignRoles(userAssignRolesInput: UserAssignRolesInput!): User
   usersCreate(userCreateInput: UserCreateInput!): User!
+
+  """Soft-delete user lain. Record diri sendiri ditolak."""
   usersDelete(id: ID!): Boolean!
 
   """
   Keluar dari mode impersonate dan kembali ke user asli (berdasarkan token impersonate aktif).
   """
   usersExitImpersonate: LoginResponse!
+
+  """
+  Hapus permanen user lain yang sudah soft-delete. Record diri sendiri ditolak.
+  """
   usersForceDelete(id: ID!): Boolean!
 
   """
-  Membuat token login baru sebagai user target (impersonate). Membutuhkan permission users.impersonate.
+  Membuat token login baru sebagai user target (impersonate). Membutuhkan permission users.impersonate. Ditolak bila sesi sudah dalam mode impersonate.
   """
   usersImpersonate(targetUserId: String!): LoginResponse!
+
+  """
+  Pindahkan user lain dari tenant aktif ke tenant tujuan. Hanya role sesi superadmin. Tenant sumber adalah activeTenantId pemanggil. Tenant tujuan harus tenant yang belum dimiliki user. Role tujuan diisi oleh roleIds. removeSourceTenant default true menghapus keanggotaan, role, dan scope unit tenant sumber. Record diri sendiri dan akun superadmin ditolak.
+  """
+  usersMoveTenant(userMoveTenantInput: UserMoveTenantInput!): User
 
   """Hapus avatar user yang sedang login. JWT wajib."""
   usersOwnAvatarDelete: User
@@ -187,8 +399,44 @@ type Mutation {
   Reset password user lain di tenant aktif ke nilai `USER_PASSWORD_DEFAULT`. `@Roles(admin)`: hanya role admin; superadmin tetap boleh (bypass RolesGuard, sama seperti PermissionsGuard). Target dalam tenant yang sama; bukan diri sendiri (pakai `usersOwnResetPassword`).
   """
   usersResetPassword(id: ID!): User
+
+  """Pulihkan user lain. Record diri sendiri ditolak."""
   usersRestore(id: ID!): User
+
+  """
+  Update user lain. Record diri sendiri ditolak; profil sendiri memakai usersOwnUpdateProfile.
+  """
   usersUpdate(id: ID!, userUpdateInput: UserUpdateInput!): User
+}
+
+type Notification {
+  actionPath: String
+  body: String
+  createdAt: DateTime!
+  id: ID!
+  readAt: DateTime
+  sourceId: ID!
+  sourceType: String!
+  tenantId: ID
+  title: String!
+  type: String!
+  userId: ID!
+}
+
+input NotificationFindAllPaginationInput {
+  limit: Int = 10
+  page: Int = 1
+  unreadOnly: Boolean = false
+}
+
+type NotificationPaginationResponse {
+  data: [Notification!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
 }
 
 type Pegawai {
@@ -221,7 +469,6 @@ type Permission {
   id: Int!
   name: String!
   resource: String!
-  roles: [Role!]!
   updatedAt: DateTime!
 }
 
@@ -233,25 +480,54 @@ type Query {
   authMySessions: [AuthSessionType!]!
 
   """
-  Mengambil daftar tenant yang bisa diakses user saat ini (superadmin: semua tenant).
+  Mengambil daftar tenant yang bisa dipilih user saat ini. Superadmin: semua tenant. Non-superadmin: keanggotaan yang sudah punya role.
   """
   authMyTenants: [Tenant!]!
+
+  """
+  Statistik, jadwal repeat/cron, dan riwayat job completed/failed untuk satu queue.
+  """
+  jobQueueMonitor(queueName: String!): JobQueueMonitorType!
+
+  """
+  Daftar nama queue BullMQ yang boleh dimonitor (whitelist). Operasional / admin.
+  """
+  jobQueueNames: [String!]!
+
+  """Isi satu file log aplikasi secara paginated."""
+  logsFindEntriesPaginated(paginationInput: LogsPaginationInput): LogsPaginationResponse!
+
+  """Daftar file log aplikasi yang boleh dibaca superadmin."""
+  logsFindFiles: [LogFileType!]!
+  messageRecipientsFindAllPaginated(paginationInput: MessageRecipientPaginationInput): MessageRecipientPaginationResponse!
+  messagesFindAllPaginated(paginationInput: MessageThreadPaginationInput): MessageThreadPaginationResponse!
+  messagesFindThread(threadId: ID!): MessageThreadDetail!
+  notificationsCountUnread: Int!
+  notificationsFindAllPaginated(paginationInput: NotificationFindAllPaginationInput): NotificationPaginationResponse!
   permissionsFindAll: [Permission!]!
   permissionsFindByAction(action: String!): [Permission!]!
   permissionsFindByResource(resource: String!): [Permission!]!
   permissionsFindOne(code: String, id: Int): Permission
+
+  """Cadangan JSON izin role pada tenant aktif. Hanya role sesi superadmin."""
+  rolesExportPermissions: String!
+
+  """
+  Cadangan JSON izin satu role pada tenant aktif. Hanya role sesi superadmin.
+  """
+  rolesExportRolePermissions(roleId: Int!): String!
 
   """
   Daftar role untuk UI permission / matrix; role superadmin tidak disertakan (ditangani terpisah).
   """
   rolesFindAll: [Role!]!
   rolesFindOne(code: String, id: Int): Role
-  tenantsFindAll(withDeleted: Boolean = false): [Tenant!]!
-  tenantsFindOne(code: String, id: ID, withDeleted: Boolean = false): Tenant
+  tenantsFindAll(isDeleted: Boolean = false): [Tenant!]!
+  tenantsFindOne(code: String, id: ID, isDeleted: Boolean = false): Tenant
   unitsFindAllPaginated(paginationInput: UnitPaginationInput): UnitPaginationResponse!
-  unitsFindAncestors(id: ID!, withDeleted: Boolean = false): Unit
-  unitsFindDescendants(id: ID!, withDeleted: Boolean = false): [Unit!]!
-  unitsFindOne(code: String, id: ID, withDeleted: Boolean = false): Unit
+  unitsFindAncestors(id: ID!, isDeleted: Boolean = false): Unit
+  unitsFindDescendants(id: ID!, isDeleted: Boolean = false): [Unit!]!
+  unitsFindOne(code: String, id: ID, isDeleted: Boolean = false): Unit
 
   """
   Mengambil data user_role_scopes secara paginated beserta relasi userRole, user, dan role.
@@ -268,7 +544,7 @@ type Query {
   """
   userRolesFindAllPaginated(paginationInput: UserRolePaginationInput): UserRolePaginationResponse!
   usersFindAllPaginated(paginationInput: UserPaginationInput): UserPaginationResponse!
-  usersFindOne(email: String, id: ID, withDeleted: Boolean = false): User
+  usersFindOne(email: String, id: ID, isDeleted: Boolean = false): User
   usersMe: User
   usersStatusesFindAll: [UserStatus!]!
 }
@@ -276,11 +552,16 @@ type Query {
 type RefreshTokenResponse {
   access_token: String!
 
-  """Dipertahankan dari refresh token sebelumnya (konteks UI)."""
+  """Role sesi yang dipertahankan dari refresh token sebelumnya."""
   activeRoleCode: String
 
   """Dipertahankan dari refresh token sebelumnya (konteks tenancy)."""
   activeTenantId: String
+
+  """
+  Unit sesi yang dipertahankan. Null bila role tidak berscope, atau scope pertama bila unit lama sudah tidak ada.
+  """
+  activeUnitId: String
   expires_in: String!
   refresh_token: String!
 
@@ -296,13 +577,19 @@ type Role {
   id: Int!
   isActive: Boolean!
   name: String!
-  permissions: [Permission!]!
+  permissions: [Permission!]
+  unitScopes: [RoleUnitScope!]
   updatedAt: DateTime!
 }
 
 input RoleAssignPermissionsInput {
   permissionIds: [Int!]!
   roleId: Int!
+}
+
+type RoleUnitScope {
+  label: String!
+  unitId: ID!
 }
 
 type Tenant {
@@ -347,7 +634,7 @@ type Unit {
   isActive: Boolean!
   name: String!
   parentId: ID
-  tenantId: String!
+  tenantId: ID!
   updatedAt: DateTime!
 }
 
@@ -361,11 +648,11 @@ input UnitCreateInput {
 
 input UnitPaginationInput {
   descending: Boolean = true
+  isDeleted: Boolean = false
   limit: Int = 10
   page: Int = 1
   search: String
   sortBy: String = "createdAt"
-  withDeleted: Boolean = false
 }
 
 type UnitPaginationResponse {
@@ -390,13 +677,16 @@ input UnitUpdateInput {
 scalar Upload
 
 type User {
-  """
-  Role code aktif untuk tampilan menu (dari JWT). Tidak mengubah union permission.
-  """
+  """Role sesi dari JWT. Izin API mengikuti role ini pada tenant aktif."""
   activeRoleCode: String
 
   """Tenant aktif dari claim JWT untuk konteks data tenancy."""
   activeTenantId: String
+
+  """
+  Unit sesi dari JWT bila role aktif punya scope. Null bila role itu mengakses semua unit di tenant.
+  """
+  activeUnitId: String
   avatarUrl: String
 
   """
@@ -441,15 +731,22 @@ input UserCreateInput {
   username: String!
 }
 
+input UserMoveTenantInput {
+  destinationTenantId: ID!
+  removeSourceTenant: Boolean = true
+  roleIds: [Int!]!
+  userId: ID!
+}
+
 input UserPaginationInput {
   descending: Boolean = true
+  isDeleted: Boolean = false
   limit: Int = 10
   page: Int = 1
   roleIds: [Int!]
   search: String
   sortBy: String = "createdAt"
   userStatusIds: [Int!]
-  withDeleted: Boolean = false
 }
 
 type UserPaginationResponse {
@@ -467,9 +764,9 @@ type UserRole {
   id: Int!
   role: Role
   roleId: Int!
-  tenantId: String!
+  tenantId: ID!
   user: User
-  userId: String!
+  userId: ID!
   userRoleScopes: [UserRoleScope!]
 }
 
@@ -505,7 +802,7 @@ type UserRoleScope {
   scope: String
   scopeId: String!
   scopeType: String!
-  tenantId: String!
+  tenantId: ID!
   updatedAt: DateTime!
   userRole: UserRole!
   userRoleId: Int!

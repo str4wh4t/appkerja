@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Logger,
+  Param,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service.js';
@@ -6,10 +15,18 @@ import { Public } from './decorators/index.js';
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
   ) {}
+
+  private logAuthFailure(action: string, error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    const stack = error instanceof Error ? error.stack : undefined;
+    this.logger.error(`${action}: ${message}`, stack);
+  }
 
   @Public()
   @Get(':tenantId/google')
@@ -45,13 +62,11 @@ export class AuthController {
         throw new Error('Authorization code not provided');
       }
 
-      const { user, tenantId } = await this.authService.handleGoogleCallback(
-        code,
-        state,
-      );
+      const { user, tenantId, sessionTenantId } =
+        await this.authService.handleGoogleCallback(code, state);
       const oneTimeCode = await this.authService.createGoogleLoginExchangeCode(
         user,
-        tenantId,
+        sessionTenantId,
       );
 
       const frontendUrl = this.configService.get<string>('FRONTEND_URL_LOGIN');
@@ -65,6 +80,7 @@ export class AuthController {
       redirectUrl.searchParams.set('tenantId', tenantId);
       return res.redirect(redirectUrl.toString(), 302);
     } catch (err: any) {
+      this.logAuthFailure('Google login callback failed', err);
       const frontendUrl = this.configService.get<string>('FRONTEND_URL_LOGIN');
       if (frontendUrl) {
         const redirectUrl = new URL(frontendUrl);
@@ -92,4 +108,3 @@ export class AuthController {
     return this.authService.exchangeGoogleLoginCode(code);
   }
 }
-

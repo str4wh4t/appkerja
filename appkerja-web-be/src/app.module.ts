@@ -1,11 +1,10 @@
-import { HttpException, Module } from '@nestjs/common';
+import { HttpException, Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ThrottlerModule } from '@nestjs/throttler';
 import {
-  GraphqlThrottlerGuard,
   JwtAuthGuard,
   SsoOnboardingGuard,
 } from './resources/auth/guards/index.js';
@@ -13,11 +12,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { GraphQLError } from 'graphql';
 import { join } from 'path';
 import depthLimit from 'graphql-depth-limit';
-import {
-  createComplexityRule,
-  fieldExtensionsEstimator,
-  simpleEstimator,
-} from 'graphql-query-complexity';
+import { createQueryComplexityPlugins } from './common/graphql/query-complexity.js';
+import { readAuthRateLimits } from './resources/auth/auth-rate-limit.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import databaseConfig from './config/database.config.js';
@@ -29,9 +25,13 @@ import { RolesModule } from './resources/roles/roles.module.js';
 import { PermissionsModule } from './resources/permissions/permissions.module.js';
 import { UserRolesModule } from './resources/user-roles/user-roles.module.js';
 import { TenantsModule } from './resources/tenants/tenants.module.js';
+import { MessagesModule } from './resources/messages/messages.module.js';
+import { NotificationsModule } from './resources/notifications/notifications.module.js';
+import { LogsModule } from './logs/logs.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { GraphQLUpload } from 'graphql-upload-ts';
+import { BullModule } from '@nestjs/bullmq';
 
 @Module({
   imports: [
@@ -43,19 +43,12 @@ import { GraphQLUpload } from 'graphql-upload-ts';
       expandVariables: true, // Support variable expansion di .env
       cache: true, // Cache config untuk performa lebih baik
     }),
-    // ThrottlerModule untuk rate limiting di GraphQL
+    // Throttler hanya dipakai mutation auth (login, refresh, ganti password).
     ThrottlerModule.forRootAsync({
-      imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => {
-        const rateLimitConfig = configService.get<any>('app.rateLimit');
-        return [
-          {
-            ttl: parseInt(rateLimitConfig?.timeWindow || '60000', 10),
-            limit: rateLimitConfig?.max || 100,
-          },
-        ];
+      useFactory: () => {
+        const limits = readAuthRateLimits();
+        return [{ ttl: limits.windowMs, limit: limits.loginMax }];
       },
-      inject: [ConfigService],
     }),
     // GraphQL Module - Code First approach
     GraphQLModule.forRootAsync<ApolloDriverConfig>({
@@ -93,18 +86,7 @@ import { GraphQLUpload } from 'graphql-upload-ts';
           // Path configuration
           path: graphqlPath,
 
-          validationRules: isDevelopment
-            ? []
-            : [
-                depthLimit(maxQueryDepth),
-                createComplexityRule({
-                  maximumComplexity: maxQueryComplexity,
-                  estimators: [
-                    fieldExtensionsEstimator(),
-                    simpleEstimator({ defaultComplexity: 1 }),
-                  ],
-                }),
-              ],
+          validationRules: isDevelopment ? [] : [depthLimit(maxQueryDepth)],
 
           // Context untuk request dengan JWT token extraction
           context: (integrationContext: any) => {
@@ -131,12 +113,16 @@ import { GraphQLUpload } from 'graphql-upload-ts';
             };
           },
 
-          // Format error
+          // Format error — selalu log ke Nest Logger (file logs/ + console)
           formatError: (error: GraphQLError) => {
-            // Log error untuk debugging
-            if (isDevelopment) {
-              console.error('GraphQL Error:', error);
-            }
+            const gqlLogger = new Logger('GraphQL');
+            const stack =
+              typeof error.stack === 'string'
+                ? error.stack
+                : error.extensions?.stacktrace
+                  ? String(error.extensions.stacktrace)
+                  : undefined;
+            gqlLogger.error(error.message, stack);
 
             // Return sanitized error
             const formattedError: any = {
@@ -160,6 +146,11 @@ import { GraphQLUpload } from 'graphql-upload-ts';
             'graphql-ws': true,
             // 'subscriptions-transport-ws': false,
           },
+
+          plugins: createQueryComplexityPlugins(
+            isDevelopment,
+            maxQueryComplexity,
+          ),
         };
       },
       inject: [ConfigService],
@@ -176,6 +167,24 @@ import { GraphQLUpload } from 'graphql-upload-ts';
       },
       inject: [ConfigService],
     }),
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => {
+        const redisConfig = configService.get<{
+          host?: string;
+          port?: number;
+          password?: string;
+        }>('app.redis');
+        return {
+          connection: {
+            host: redisConfig?.host || 'localhost',
+            port: redisConfig?.port ?? 6379,
+            password: redisConfig?.password || undefined,
+          },
+        };
+      },
+      inject: [ConfigService],
+    }),
     RedisModule,
     StorageModule,
     // Import AuthModule
@@ -189,14 +198,13 @@ import { GraphQLUpload } from 'graphql-upload-ts';
     PermissionsModule,
     UserRolesModule,
     TenantsModule,
+    MessagesModule,
+    NotificationsModule,
+    LogsModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
-    {
-      provide: APP_GUARD,
-      useClass: GraphqlThrottlerGuard,
-    },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,

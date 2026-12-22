@@ -1,7 +1,13 @@
+import { NO_ROLE_PATH, sessionHasActiveRole } from "@/utils/session-role";
+
 const USER_ME_CHECK_QUERY = `
   query UserMeAuthGuard {
     usersMe {
       id
+      activeRoleCode
+      roles {
+        code
+      }
     }
   }
 `;
@@ -38,6 +44,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
     if (hasSessionError || !payload?.data?.usersMe?.id) {
       throw new Error(graphQLErrorMessage || "Invalid session");
     }
+
+    if (!sessionHasActiveRole(payload.data.usersMe)) {
+      return navigateTo(NO_ROLE_PATH);
+    }
   } catch {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");
@@ -47,5 +57,4 @@ export default defineNuxtRouteMiddleware(async (to) => {
       query: { redirect: to.fullPath },
     });
   }
-
 });

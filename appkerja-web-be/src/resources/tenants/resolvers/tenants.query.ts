@@ -13,10 +13,10 @@ export class TenantsQuery {
   @UseGuards(PermissionsGuard)
   @Permissions('tenants.read')
   async findAll(
-    @Args('withDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
-    withDeleted?: boolean,
+    @Args('isDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
+    isDeleted?: boolean,
   ): Promise<Tenant[]> {
-    return this.tenantsService.findAll(Boolean(withDeleted));
+    return this.tenantsService.findAll(Boolean(isDeleted));
   }
 
   @Query(() => Tenant, { name: 'tenantsFindOne', nullable: true })
@@ -25,10 +25,10 @@ export class TenantsQuery {
   async findOne(
     @Args('id', { type: () => ID, nullable: true }) id?: string,
     @Args('code', { type: () => String, nullable: true }) code?: string,
-    @Args('withDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
-    withDeleted?: boolean,
+    @Args('isDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
+    isDeleted?: boolean,
   ): Promise<Tenant | null> {
-    const includeDeleted = Boolean(withDeleted);
+    const includeDeleted = Boolean(isDeleted);
     if (id != null) {
       return this.tenantsService.findOne(id, includeDeleted);
     }

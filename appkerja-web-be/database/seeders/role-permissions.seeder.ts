@@ -1,37 +1,40 @@
-import { DataSource, Repository } from 'typeorm';
 import dataSource from '../data-source.js';
 import { Role } from '../../src/resources/roles/entities/role.entity.js';
 import { Permission } from '../../src/resources/permissions/entities/permission.entity.js';
 import { Tenant } from '../../src/resources/tenants/entities/tenant.entity.js';
+import { RolePermission } from '../../src/resources/permissions/entities/role-permission.entity.js';
 
-async function ensureRoleHasDefaultPermissions(
-  roleRepository: Repository<Role>,
+async function ensureRolePermissions(
+  rolePermissionRepository: ReturnType<typeof dataSource.getRepository<RolePermission>>,
   role: Role,
-  defaultPermissionCodes: string[],
+  codes: string[],
   permissionsMap: Map<string, Permission>,
+  tenantId: string,
 ): Promise<void> {
-  const permissionByCode = new Map(
-    (role.permissions ?? []).map((permission) => [permission.code, permission]),
-  );
   let addedCount = 0;
-
-  for (const code of defaultPermissionCodes) {
+  for (const code of codes) {
     const permission = permissionsMap.get(code);
     if (!permission) {
       console.log(`- Skip missing permission in DB: ${code}`);
       continue;
     }
-    if (permissionByCode.has(code)) {
+    const existing = await rolePermissionRepository.findOne({
+      where: { roleId: role.id, permissionId: permission.id, tenantId },
+    });
+    if (existing) {
       continue;
     }
-    permissionByCode.set(code, permission);
-    addedCount++;
+    await rolePermissionRepository.save(
+      rolePermissionRepository.create({
+        roleId: role.id,
+        permissionId: permission.id,
+        tenantId,
+      }),
+    );
+    addedCount += 1;
   }
-
-  role.permissions = Array.from(permissionByCode.values());
-  await roleRepository.save(role);
   console.log(
-    `✓ Ensured default permissions for ${role.code} role (added ${addedCount}, preserved manual assignments)`,
+    `✓ Ensured default permissions for ${role.code} role (added ${addedCount})`,
   );
 }
 
@@ -39,7 +42,6 @@ export async function seedRolePermissions(): Promise<void> {
   let shouldCloseConnection = false;
 
   try {
-    // Initialize connection if not already initialized
     if (!dataSource.isInitialized) {
       await dataSource.initialize();
       shouldCloseConnection = true;
@@ -49,41 +51,38 @@ export async function seedRolePermissions(): Promise<void> {
     const roleRepository = dataSource.getRepository(Role);
     const permissionRepository = dataSource.getRepository(Permission);
     const tenantRepository = dataSource.getRepository(Tenant);
+    const rolePermissionRepository = dataSource.getRepository(RolePermission);
 
-    // Get all roles
     const superadminRole = await roleRepository.findOne({
       where: { code: 'superadmin' },
-      relations: ['permissions'],
     });
-    const adminRole = await roleRepository.findOne({
-      where: { code: 'admin' },
-      relations: ['permissions'],
-    });
+    const adminRole = await roleRepository.findOne({ where: { code: 'admin' } });
     const operatorRole = await roleRepository.findOne({
       where: { code: 'operator' },
-      relations: ['permissions'],
     });
-
     if (!superadminRole || !adminRole || !operatorRole) {
       throw new Error('Roles not found. Please run roles seeder first.');
     }
 
-    // Get all permissions
-    const allPermissions = await permissionRepository.find();
-    const permissionsMap = new Map(
-      allPermissions.map((p) => [p.code, p]),
-    );
+    const defaultTenant = await tenantRepository.findOne({
+      where: { code: process.env.DEFAULT_TENANT_CODE || 'default' },
+    });
+    if (!defaultTenant) {
+      throw new Error('Default tenant not found. Please run tenants seeder first.');
+    }
 
-    // Superadmin: tanpa baris role_permissions; akses umum lewat bypass di PermissionsGuard
-    superadminRole.permissions = [];
-    await roleRepository.save(superadminRole);
+    const allPermissions = await permissionRepository.find();
+    const permissionsMap = new Map(allPermissions.map((row) => [row.code, row]));
+
+    await rolePermissionRepository.delete({ roleId: superadminRole.id });
     console.log(
       '✓ Superadmin role: no permissions in DB (handled by PermissionsGuard bypass)',
     );
 
-    // Admin: CRUD resources (bukan `permissions.*`; daftar permission hanya untuk superadmin lewat RolesGuard)
-    if (adminRole) {
-      const adminPermissionCodes = [
+    await ensureRolePermissions(
+      rolePermissionRepository,
+      adminRole,
+      [
         'users.create',
         'users.read',
         'users.update',
@@ -105,75 +104,31 @@ export async function seedRolePermissions(): Promise<void> {
         'tenants.restore',
         'tenants.force_delete',
         'user_roles.read',
-        'user_roles.create',
-        'user_roles.update',
-        'user_roles.delete',
         'user_role_scopes.read',
         'user_role_scopes.create',
         'user_role_scopes.update',
         'user_role_scopes.delete',
-      ];
-      await ensureRoleHasDefaultPermissions(
-        roleRepository,
-        adminRole,
-        adminPermissionCodes,
-        permissionsMap,
-      );
-    }
+      ],
+      permissionsMap,
+      defaultTenant.id,
+    );
 
-    // Operator: units.create, units.read, units.update, units.delete
-    if (operatorRole) {
-      const operatorPermissionCodes = [
-        'users.read',
-        'units.read',
-      ];
-      await ensureRoleHasDefaultPermissions(
-        roleRepository,
-        operatorRole,
-        operatorPermissionCodes,
-        permissionsMap,
-      );
-    }
-
-    const defaultTenant = await tenantRepository.findOne({
-      where: { code: process.env.DEFAULT_TENANT_CODE || 'default' },
-    });
-    if (defaultTenant) {
-      await dataSource.query(
-        `UPDATE \`role_permissions\`
-         SET \`tenantId\` = ?
-         WHERE \`tenantId\` IS NULL`,
-        [defaultTenant.id],
-      );
-      console.log('✓ Updated role_permissions tenantId with default tenant');
-    } else {
-      console.log(
-        '⚠️  Default tenant not found. Skip role_permissions tenantId backfill.',
-      );
-    }
+    await ensureRolePermissions(
+      rolePermissionRepository,
+      operatorRole,
+      ['users.read', 'units.read'],
+      permissionsMap,
+      defaultTenant.id,
+    );
 
     console.log('✓ Role-permissions seeding completed');
   } catch (error) {
     console.error('✗ Error seeding role-permissions:', error);
     throw error;
   } finally {
-    // Close connection if we opened it
     if (shouldCloseConnection && dataSource.isInitialized) {
       await dataSource.destroy();
       console.log('✓ Database connection closed');
     }
   }
-}
-
-// Run seeder if executed directly
-if (require.main === module) {
-  seedRolePermissions()
-    .then(() => {
-      console.log('Seeder completed successfully');
-      process.exit(0);
-    })
-    .catch((error) => {
-      console.error('Seeder failed:', error);
-      process.exit(1);
-    });
 }

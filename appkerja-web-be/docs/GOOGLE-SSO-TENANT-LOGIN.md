@@ -36,8 +36,9 @@ Dokumen ini menjelaskan implementasi login Google SSO pada backend dengan kontek
    - membaca profil user dari Google userinfo endpoint,
    - menolak login jika `email_verified !== true`,
    - sinkronisasi user lokal (`syncFromGoogle`),
-   - memastikan membership `user_tenants` ke tenant aktif,
-   - memastikan role `guest` di `user_roles` untuk tenant aktif.
+   - akun yang baru dibuat mendapat membership `user_tenants` dan role `guest` pada tenant OAuth,
+   - akun yang sudah terdaftar tidak mendapat membership atau role `guest` baru. Sesinya memakai keanggotaan terawal yang sudah punya role, lalu role paling awal di tenant itu. Pemilihan ini sama dengan login password.
+   - akun non-superadmin tanpa tenant aktif yang valid ditolak dengan `We can't sign in to your account`.
 6. Backend membuat one-time login code (single-use, TTL pendek).
 7. Backend redirect ke frontend URL login dengan query:
    - `success=true`

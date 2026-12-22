@@ -17,22 +17,15 @@ import {
   AuthRevokeAllSessionsInput,
 } from '../dto/index.js';
 import { PermissionsGuard } from '../guards/permissions.guard.js';
+import { GraphqlThrottlerGuard } from '../guards/graphql-throttler.guard.js';
+import { readAuthRateLimits } from '../auth-rate-limit.js';
 import { User } from '../../users/entities/user.entity.js';
 
-const AUTH_LOGIN_RATE_LIMIT_MAX = parseInt(
-  process.env.AUTH_LOGIN_RATE_LIMIT_MAX || process.env.RATE_LIMIT_MAX || '5',
-  10,
-);
-const AUTH_REFRESH_RATE_LIMIT_MAX = parseInt(
-  process.env.AUTH_REFRESH_RATE_LIMIT_MAX || process.env.RATE_LIMIT_MAX || '10',
-  10,
-);
-const AUTH_RATE_LIMIT_WINDOW_MS = parseInt(
-  process.env.AUTH_RATE_LIMIT_WINDOW_MS ||
-    process.env.RATE_LIMIT_WINDOW_MS ||
-    '60000',
-  10,
-);
+const {
+  loginMax: AUTH_LOGIN_RATE_LIMIT_MAX,
+  refreshMax: AUTH_REFRESH_RATE_LIMIT_MAX,
+  windowMs: AUTH_RATE_LIMIT_WINDOW_MS,
+} = readAuthRateLimits();
 
 @Resolver()
 export class AuthMutation {
@@ -62,6 +55,7 @@ export class AuthMutation {
 
   @Mutation(() => LoginResponse)
   @Public() // Tandai sebagai public endpoint
+  @UseGuards(GraphqlThrottlerGuard)
   @Throttle({
     default: {
       limit: AUTH_LOGIN_RATE_LIMIT_MAX,
@@ -82,8 +76,8 @@ export class AuthMutation {
   @Mutation(() => LoginResponse, {
     name: 'authSetActiveRole',
     description:
-      'Menerbitkan token baru dengan claim activeRoleCode untuk konteks UI menu. ' +
-      'activeRoleCode harus salah satu user.roles[].code. Permission tetap union semua role.',
+      'Menerbitkan token baru untuk role dan unit yang dipilih pada tenant aktif. ' +
+      'Izin API mengikuti role itu saja.',
   })
   async authSetActiveRole(
     @CurrentUser() currentUser: User,
@@ -96,13 +90,14 @@ export class AuthMutation {
         jwtSessionId?: string | null;
       },
       authSetActiveRoleInput.activeRoleCode,
+      authSetActiveRoleInput.activeUnitId,
     );
   }
 
   @Mutation(() => LoginResponse, {
     name: 'authSetActiveTenant',
     description:
-      'Menerbitkan token baru dengan claim activeTenantId untuk konteks tenancy.',
+      'Menerbitkan token baru untuk tenant yang dipilih. Role dan unit sesi memakai kombinasi pertama pada tenant itu.',
   })
   async authSetActiveTenant(
     @CurrentUser() currentUser: User,
@@ -123,6 +118,7 @@ export class AuthMutation {
     description:
       'Change password for the signed-in user. Requires current password. JWT only; no permission code.',
   })
+  @UseGuards(GraphqlThrottlerGuard)
   @Throttle({
     default: {
       limit: 10,
@@ -164,6 +160,7 @@ export class AuthMutation {
 
   @Mutation(() => RefreshTokenResponse)
   @Public() // Tandai sebagai public endpoint
+  @UseGuards(GraphqlThrottlerGuard)
   @Throttle({
     default: {
       limit: AUTH_REFRESH_RATE_LIMIT_MAX,
@@ -179,7 +176,7 @@ export class AuthMutation {
   @Mutation(() => LoginResponse, {
     name: 'usersImpersonate',
     description:
-      'Membuat token login baru sebagai user target (impersonate). Membutuhkan permission users.impersonate.',
+      'Membuat token login baru sebagai user target (impersonate). Membutuhkan permission users.impersonate. Ditolak bila sesi sudah dalam mode impersonate.',
   })
   @UseGuards(PermissionsGuard)
   @Permissions('users.impersonate')
@@ -234,4 +231,5 @@ export class AuthMutation {
       input.keepCurrentSession !== false,
     );
   }
+
 }

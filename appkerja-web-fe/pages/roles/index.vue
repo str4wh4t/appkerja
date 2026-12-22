@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { getUserMe } from "@/services/graphql/auth.service";
-import { getPermissionsFindAll, type PermissionRow } from "@/services/graphql/permissions.service";
-import { assignRolePermissions, getRoleById, getRoles } from "@/services/graphql/roles.service";
+import { onMounted, ref } from "vue";
+import {
+  exportOneRolePermissions,
+  exportRolePermissions,
+  getRoles,
+  importOneRolePermissions,
+  importRolePermissions,
+} from "@/services/graphql/roles.service";
+import {
+  getCurrentUserPermissionCodes,
+  hasPermission,
+  isSuperAdminPermissionSet,
+} from "@/services/graphql/user-permissions.service";
 
-/** Matches backend `SUPERADMIN_ROLE_CODE`. */
-const SUPERADMIN_ROLE_CODE = "superadmin";
+const ROLES_LIST_NOTICE_KEY = "appkerja:roles-notice";
 
 definePageMeta({
   middleware: ["auth"],
@@ -19,131 +27,30 @@ type RoleRow = {
   isActive?: boolean;
 };
 
+const router = useRouter();
 const isLoading = ref(false);
 const isSuperAdmin = ref(false);
+const canViewPermissions = ref(false);
+const isExporting = ref(false);
+const isImporting = ref(false);
+const importDialog = ref(false);
+const pendingImportPayload = ref("");
+const pendingImportRole = ref<RoleRow | null>(null);
+const importError = ref("");
+const importFileInput = ref<HTMLInputElement | null>(null);
 const errorMessage = ref("");
 const rows = ref<RoleRow[]>([]);
 /** Plain table headers: sorting disabled (`rolesFindAll` is not paginated). */
 const headers = ref([
-  { title: "ID", key: "id", sortable: false },
+  { title: "Actions", key: "actions", sortable: false, align: "center" as const, width: 72 },
   { title: "Code", key: "code", sortable: false },
   { title: "Name", key: "name", sortable: false },
   { title: "Description", key: "description", sortable: false },
   { title: "Status", key: "status", sortable: false },
-  { title: "Actions", key: "actions", sortable: false, align: "center" as const },
 ]);
 
-const assignDialog = ref(false);
-const assignLoading = ref(false);
-const assignSaving = ref(false);
-const assignLoadError = ref("");
-const assignSaveError = ref("");
-const selectedRole = ref<RoleRow | null>(null);
-const allPermissions = ref<PermissionRow[]>([]);
-const selectedIds = ref<number[]>([]);
-const assignTab = ref<"resources" | "pages" | "widgets" | "other">("resources");
 const successSnackbar = ref(false);
 const successMessage = ref("");
-
-const ACTION_ORDER = ["create", "read", "update", "delete", "restore"];
-
-const isPagePermission = (p: PermissionRow) =>
-  p.resource === "pages" || /^page[_-]/i.test(p.resource);
-
-const isWidgetPermission = (p: PermissionRow) => /widget/i.test(p.resource);
-
-const isOtherPermission = (p: PermissionRow) =>
-  p.action === "impersonate" || p.code.includes(".impersonate");
-
-const actionSortIndex = (action: string) => {
-  const i = ACTION_ORDER.indexOf(action);
-  return i >= 0 ? i : 100 + action.localeCompare("");
-};
-
-/** Count of distinct resources per tab (not permission row count). */
-const countDistinctResources = (predicate: (p: PermissionRow) => boolean) => {
-  const keys = new Set<string>();
-  for (const p of allPermissions.value) {
-    if (predicate(p)) keys.add(p.resource);
-  }
-  return keys.size;
-};
-
-const tabCounts = computed(() => {
-  const inResources = (p: PermissionRow) =>
-    !isPagePermission(p) && !isWidgetPermission(p) && !isOtherPermission(p);
-  return {
-    resources: countDistinctResources(inResources),
-    pages: countDistinctResources(isPagePermission),
-    widgets: countDistinctResources(isWidgetPermission),
-    other: countDistinctResources(isOtherPermission),
-  };
-});
-
-const permissionsForActiveTab = computed(() => {
-  const all = allPermissions.value;
-  if (assignTab.value === "pages") return all.filter(isPagePermission);
-  if (assignTab.value === "widgets") return all.filter(isWidgetPermission);
-  if (assignTab.value === "other") return all.filter(isOtherPermission);
-  return all.filter(
-    (p) => !isPagePermission(p) && !isWidgetPermission(p) && !isOtherPermission(p),
-  );
-});
-
-const groupedByResource = computed(() => {
-  const map = new Map<string, PermissionRow[]>();
-  for (const p of permissionsForActiveTab.value) {
-    const list = map.get(p.resource) ?? [];
-    list.push(p);
-    map.set(p.resource, list);
-  }
-  for (const list of map.values()) {
-    list.sort((a, b) => actionSortIndex(a.action) - actionSortIndex(b.action));
-  }
-  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
-});
-
-const resourceTitle = (resource: string) =>
-  resource
-    .split(/[_-]/g)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(" ");
-
-const actionLabel = (action: string) =>
-  action
-    .split(/[_-]/g)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(" ");
-
-const isSelected = (id: number) => selectedIds.value.includes(id);
-
-const togglePermission = (id: number, checked: boolean | null) => {
-  const on = Boolean(checked);
-  const set = new Set(selectedIds.value);
-  if (on) set.add(id);
-  else set.delete(id);
-  selectedIds.value = [...set];
-};
-
-const allIdsForResource = (list: PermissionRow[]) => list.map((p) => p.id);
-
-const allSelectedForResource = (list: PermissionRow[]) => {
-  const ids = allIdsForResource(list);
-  return ids.length > 0 && ids.every((id) => selectedIds.value.includes(id));
-};
-
-const toggleSelectAllResource = (list: PermissionRow[]) => {
-  const ids = allIdsForResource(list);
-  const allOn = allSelectedForResource(list);
-  const set = new Set(selectedIds.value);
-  if (allOn) {
-    for (const id of ids) set.delete(id);
-  } else {
-    for (const id of ids) set.add(id);
-  }
-  selectedIds.value = [...set];
-};
 
 const loadRoles = async () => {
   isLoading.value = true;
@@ -158,80 +65,157 @@ const loadRoles = async () => {
   }
 };
 
-const openAssignDialog = async (row: RoleRow) => {
+const goAssign = (row: RoleRow) => {
   const id = Number(row.id);
-  if (!Number.isFinite(id)) return;
-  selectedRole.value = row;
-  assignDialog.value = true;
-  assignLoading.value = true;
-  assignLoadError.value = "";
-  assignSaveError.value = "";
-  allPermissions.value = [];
-  selectedIds.value = [];
-  assignTab.value = "resources";
+  if (!Number.isFinite(id) || !canViewPermissions.value) return;
+  router.push(`/roles/${id}/permissions`);
+};
+
+const downloadJson = (filename: string, payload: string) => {
+  const blob = new Blob([payload], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+const exportPermissions = async () => {
+  if (!isSuperAdmin.value) return;
+  isExporting.value = true;
+  errorMessage.value = "";
   try {
-    const [permRes, roleRes] = await Promise.all([
-      getPermissionsFindAll(),
-      getRoleById(id),
-    ]);
-    allPermissions.value = (permRes.data?.permissionsFindAll ?? []) as PermissionRow[];
-    const detail = roleRes.data?.rolesFindOne;
-    if (!detail) {
-      throw new Error("Role not found.");
+    const response = await exportRolePermissions();
+    const payload = response.data?.rolesExportPermissions;
+    if (!payload) {
+      throw new Error("Failed to export role permissions.");
     }
-    selectedRole.value = { ...row, ...detail };
-    selectedIds.value = [
-      ...new Set(
-        (detail.permissions ?? [])
-          .map((p) => p.id)
-          .filter((id): id is number => typeof id === "number"),
-      ),
-    ];
+    let tenantCode = "tenant";
+    try {
+      const parsed = JSON.parse(payload) as { tenantCode?: string };
+      if (parsed.tenantCode?.trim()) tenantCode = parsed.tenantCode.trim();
+    } catch {
+      tenantCode = "tenant";
+    }
+    downloadJson(`role-permissions-${tenantCode}.json`, payload);
+    successMessage.value = "Role permissions have been exported.";
+    successSnackbar.value = true;
   } catch (error: any) {
-    assignLoadError.value = error?.message || "Failed to load permissions.";
+    errorMessage.value = error?.message || "Failed to export role permissions.";
   } finally {
-    assignLoading.value = false;
+    isExporting.value = false;
   }
 };
 
-const closeAssignDialog = () => {
-  assignDialog.value = false;
-  selectedRole.value = null;
-  assignLoadError.value = "";
-  assignSaveError.value = "";
+const openImportPicker = () => {
+  if (!isSuperAdmin.value || isImporting.value) return;
+  pendingImportRole.value = null;
+  importFileInput.value?.click();
 };
 
-const saveAssignPermissions = async () => {
-  const id = Number(selectedRole.value?.id);
-  if (!Number.isFinite(id)) return;
-  assignSaving.value = true;
-  assignSaveError.value = "";
+const openRoleImportPicker = (row: RoleRow) => {
+  const id = Number(row.id);
+  if (!Number.isFinite(id) || !isSuperAdmin.value || isImporting.value) return;
+  pendingImportRole.value = row;
+  importFileInput.value?.click();
+};
+
+const exportRoleRow = async (row: RoleRow) => {
+  const id = Number(row.id);
+  if (!Number.isFinite(id) || !isSuperAdmin.value) return;
+  isExporting.value = true;
+  errorMessage.value = "";
   try {
-    const res = await assignRolePermissions(id, selectedIds.value);
-    if (!res.data?.rolesAssignPermissions?.id) {
-      throw new Error("Failed to save role permissions.");
+    const response = await exportOneRolePermissions(id);
+    const payload = response.data?.rolesExportRolePermissions;
+    if (!payload) {
+      throw new Error("Failed to export role permissions.");
     }
-    successMessage.value = "Role permissions have been updated.";
+    let tenantCode = "tenant";
+    let roleCode = String(row.code || "role");
+    try {
+      const parsed = JSON.parse(payload) as { tenantCode?: string; roleCode?: string };
+      if (parsed.tenantCode?.trim()) tenantCode = parsed.tenantCode.trim();
+      if (parsed.roleCode?.trim()) roleCode = parsed.roleCode.trim();
+    } catch {
+      tenantCode = "tenant";
+    }
+    downloadJson(`role-permissions-${tenantCode}-${roleCode}.json`, payload);
+    successMessage.value = "Role permissions have been exported.";
     successSnackbar.value = true;
-    closeAssignDialog();
+  } catch (error: any) {
+    errorMessage.value = error?.message || "Failed to export role permissions.";
+  } finally {
+    isExporting.value = false;
+  }
+};
+
+const onImportFile = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  try {
+    pendingImportPayload.value = await file.text();
+    importError.value = "";
+    importDialog.value = true;
+  } catch {
+    errorMessage.value = "Failed to read the permission backup file.";
+  }
+};
+
+const confirmImport = async () => {
+  if (!pendingImportPayload.value) {
+    importError.value = "Failed to import role permissions.";
+    return;
+  }
+  isImporting.value = true;
+  importError.value = "";
+  try {
+    const roleId = Number(pendingImportRole.value?.id);
+    if (Number.isFinite(roleId)) {
+      const response = await importOneRolePermissions(roleId, pendingImportPayload.value);
+      if (!response.data?.rolesImportRolePermissions) {
+        throw new Error("Failed to import role permissions.");
+      }
+      successMessage.value = "Role permissions have been imported for the active tenant.";
+    } else {
+      const response = await importRolePermissions(pendingImportPayload.value);
+      if (!response.data?.rolesImportPermissions) {
+        throw new Error("Failed to import role permissions.");
+      }
+      successMessage.value = "Role permissions have been imported for the active tenant.";
+    }
+    importDialog.value = false;
+    pendingImportPayload.value = "";
+    pendingImportRole.value = null;
+    importError.value = "";
+    successSnackbar.value = true;
     await loadRoles();
   } catch (error: any) {
-    assignSaveError.value = error?.message || "Failed to save permissions.";
+    importError.value = error?.message || "Failed to import role permissions.";
   } finally {
-    assignSaving.value = false;
+    isImporting.value = false;
   }
 };
 
 onMounted(async () => {
+  if (import.meta.client) {
+    const notice = sessionStorage.getItem(ROLES_LIST_NOTICE_KEY);
+    if (notice) {
+      sessionStorage.removeItem(ROLES_LIST_NOTICE_KEY);
+      successMessage.value = notice;
+      successSnackbar.value = true;
+    }
+  }
   try {
-    const me = await getUserMe();
-    const codes = (me.data?.usersMe?.roles ?? []).map((r) =>
-      String(r?.code ?? "").toLowerCase(),
-    );
-    /** Same as backend: membership in `superadmin` role, not `activeRoleCode` (UI context). */
-    isSuperAdmin.value = codes.includes(SUPERADMIN_ROLE_CODE);
+    const codes = await getCurrentUserPermissionCodes();
+    isSuperAdmin.value = isSuperAdminPermissionSet(codes);
+    canViewPermissions.value = isSuperAdmin.value || hasPermission(codes, "permissions.read");
   } catch {
     isSuperAdmin.value = false;
+    canViewPermissions.value = false;
   }
   await loadRoles();
 });
@@ -241,22 +225,33 @@ onMounted(async () => {
   <v-row>
     <v-col cols="12">
       <v-card elevation="10">
-        <v-card-text class="py-6 px-6">
-          <h3 class="text-h4 font-weight-bold mb-2">Roles</h3>
-          <p class="text-subtitle-1 text-medium-emphasis mb-4">
+        <div class="pa-6 border-b">
+          <h3 class="text-h4 font-weight-bold mb-1">Roles</h3>
+          <p class="text-subtitle-1 text-medium-emphasis mb-0">
             Global roles list.
             <template v-if="isSuperAdmin">
-              Manage permissions per role via Assign permissions (superadmin only).
+              Manage permissions per role via Assign permissions. Save updates the active tenant. Save for all tenants updates every tenant. Export and Import use the active tenant, for every role or for one role.
+            </template>
+            <template v-else-if="canViewPermissions">
+              View permissions per role. Only a superadmin can change them.
             </template>
             <template v-else>
-              Role permissions can only be managed when your active membership includes superadmin.
+              Role permissions can be viewed with the permissions.read permission.
             </template>
           </p>
-
+        </div>
+        <v-card-text class="py-6 px-6">
           <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
             {{ errorMessage }}
           </v-alert>
 
+          <input
+            ref="importFileInput"
+            type="file"
+            accept="application/json,.json"
+            class="d-none"
+            @change="onImportFile"
+          />
           <v-data-table
             class="border rounded-md crud-tbl"
             :headers="headers"
@@ -266,6 +261,37 @@ onMounted(async () => {
             hide-default-footer
             disable-sort
           >
+            <template v-if="isSuperAdmin" #top>
+              <v-toolbar flat elevation="0" class="border-bottom px-2 list-toolbar">
+                <v-btn
+                  color="primary"
+                  class="mobile-icon-btn"
+                  prepend-icon="mdi-download"
+                  variant="tonal"
+                  density="compact"
+                  height="40"
+                  aria-label="Export"
+                  :loading="isExporting"
+                  :disabled="isImporting"
+                  @click="exportPermissions"
+                >
+                  Export
+                </v-btn>
+                <v-btn
+                  color="primary"
+                  class="mobile-icon-btn"
+                  prepend-icon="mdi-upload"
+                  variant="tonal"
+                  density="compact"
+                  height="40"
+                  aria-label="Import"
+                  :disabled="isExporting || isImporting"
+                  @click="openImportPicker"
+                >
+                  Import
+                </v-btn>
+              </v-toolbar>
+            </template>
             <template #item.description="{ item }">
               {{ item.description || "-" }}
             </template>
@@ -281,14 +307,45 @@ onMounted(async () => {
             </template>
             <template #item.actions="{ item }">
               <div class="d-flex align-center justify-center">
+                <v-menu v-if="canViewPermissions && item.id" location="bottom end">
+                  <template #activator="{ props }">
+                    <v-btn icon size="small" variant="text" color="error" v-bind="props">
+                      <v-icon size="18">mdi-dots-vertical</v-icon>
+                    </v-btn>
+                  </template>
+                  <v-list density="compact" min-width="168" class="action-menu-compact">
+                    <v-list-item density="compact" min-height="30" @click="goAssign(item as RoleRow)">
+                      <template #prepend><v-icon size="16" color="primary">mdi-account-details</v-icon></template>
+                      <v-list-item-title>{{ isSuperAdmin ? "Assign permissions" : "View permissions" }}</v-list-item-title>
+                    </v-list-item>
+                    <v-list-item
+                      v-if="isSuperAdmin"
+                      density="compact"
+                      min-height="30"
+                      @click="exportRoleRow(item as RoleRow)"
+                    >
+                      <template #prepend><v-icon size="16" color="primary">mdi-download</v-icon></template>
+                      <v-list-item-title>Export</v-list-item-title>
+                    </v-list-item>
+                    <v-list-item
+                      v-if="isSuperAdmin"
+                      density="compact"
+                      min-height="30"
+                      @click="openRoleImportPicker(item as RoleRow)"
+                    >
+                      <template #prepend><v-icon size="16" color="primary">mdi-upload</v-icon></template>
+                      <v-list-item-title>Import</v-list-item-title>
+                    </v-list-item>
+                  </v-list>
+                </v-menu>
                 <v-btn
+                  v-else
                   icon
                   size="small"
                   variant="text"
                   color="primary"
-                  :disabled="!item.id || !isSuperAdmin"
-                  :title="isSuperAdmin ? 'Assign permissions' : 'Only users with the superadmin role'"
-                  @click="openAssignDialog(item as RoleRow)"
+                  disabled
+                  title="You do not have permission to view role permissions"
                 >
                   <v-icon size="20">mdi-account-details</v-icon>
                 </v-btn>
@@ -298,6 +355,56 @@ onMounted(async () => {
               <div class="text-medium-emphasis py-4">No roles to display.</div>
             </template>
           </v-data-table>
+
+          <v-dialog v-model="importDialog" max-width="520">
+            <v-card>
+              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">
+                Import permissions
+              </v-card-title>
+              <v-card-text class="pa-5">
+                <v-alert
+                  v-if="importError"
+                  type="error"
+                  variant="tonal"
+                  density="compact"
+                  class="mb-4"
+                  rounded="md"
+                >
+                  {{ importError }}
+                </v-alert>
+                <template v-if="pendingImportRole">
+                  This replaces permissions for
+                  <strong>{{ pendingImportRole.name || pendingImportRole.code || "this role" }}</strong>
+                  on the active tenant.
+                </template>
+                <template v-else>
+                  This replaces permissions for the roles listed in the file on the active tenant.
+                  Roles that are not in the file stay unchanged.
+                </template>
+              </v-card-text>
+              <v-card-actions class="pa-5 border-t">
+                <v-spacer />
+                <v-btn
+                  color="warning"
+                  variant="tonal"
+                  class="px-4 rounded-pill"
+                  :loading="isImporting"
+                  @click="confirmImport"
+                >
+                  Import
+                </v-btn>
+                <v-btn
+                  color="secondary"
+                  variant="tonal"
+                  class="px-4 rounded-pill"
+                  :disabled="isImporting"
+                  @click="importDialog = false"
+                >
+                  Close
+                </v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
 
           <v-snackbar
             v-model="successSnackbar"
@@ -315,239 +422,4 @@ onMounted(async () => {
       </v-card>
     </v-col>
   </v-row>
-
-  <v-dialog
-    v-model="assignDialog"
-    max-width="1120"
-    scrollable
-    @update:model-value="(v: boolean) => !v && closeAssignDialog()"
-  >
-    <v-card rounded="lg">
-      <v-card-title
-        class="d-flex align-center justify-space-between border-b py-4 px-6 bg-primary text-white"
-      >
-        <div>
-          <div class="text-h6 font-weight-semibold text-white">Assign permissions</div>
-          <div v-if="selectedRole" class="text-body-2" style="opacity: 0.9">
-            {{ selectedRole.name }} ({{ selectedRole.code }})
-          </div>
-        </div>
-        <v-btn icon variant="text" color="white" density="compact" @click="closeAssignDialog">
-          <v-icon>mdi-close</v-icon>
-        </v-btn>
-      </v-card-title>
-
-      <v-card-text class="pa-0">
-        <v-progress-linear v-if="assignLoading" indeterminate color="primary" />
-        <v-alert v-if="assignLoadError" type="error" variant="tonal" class="ma-4">
-          {{ assignLoadError }}
-        </v-alert>
-        <v-alert v-if="assignSaveError" type="error" variant="tonal" class="ma-4">
-          {{ assignSaveError }}
-        </v-alert>
-
-        <template v-if="!assignLoading && !assignLoadError">
-          <!-- Same tab chrome as `pages/account/profile/index.vue`: transparent bar, fixed height, divider, padded window -->
-          <v-tabs
-            v-model="assignTab"
-            bg-color="transparent"
-            min-height="70"
-            height="70"
-            color="primary"
-          >
-            <v-tab value="resources" class="text-none">
-              <v-icon class="mr-2" size="20">mdi-folder-outline</v-icon>
-              Resources ({{ tabCounts.resources }})
-            </v-tab>
-            <v-tab value="pages" class="text-none">
-              <v-icon class="mr-2" size="20">mdi-file-document-outline</v-icon>
-              Pages ({{ tabCounts.pages }})
-            </v-tab>
-            <v-tab value="widgets" class="text-none">
-              <v-icon class="mr-2" size="20">mdi-widgets-outline</v-icon>
-              Widgets ({{ tabCounts.widgets }})
-            </v-tab>
-            <v-tab value="other" class="text-none">
-              <v-icon class="mr-2" size="20">mdi-shield-account-outline</v-icon>
-              Other permissions ({{ tabCounts.other }})
-            </v-tab>
-          </v-tabs>
-          <v-divider />
-
-          <div class="pa-sm-6 pa-4 pb-sm-6 pb-6">
-            <v-window v-model="assignTab">
-            <v-window-item value="resources">
-              <div v-if="groupedByResource.length === 0" class="text-medium-emphasis py-8 text-center">
-                No permissions in this category.
-              </div>
-              <v-row v-else dense>
-                <v-col v-for="[resKey, perms] in groupedByResource" :key="resKey" cols="12" md="6">
-                  <v-sheet border rounded="lg" class="h-100 d-flex flex-column overflow-hidden">
-                    <div class="px-4 py-3 bg-surface border-b">
-                      <div class="text-subtitle-1 font-weight-semibold text-truncate">
-                        {{ resourceTitle(resKey) }}
-                      </div>
-                    </div>
-                    <div class="px-4 py-3 flex-grow-1">
-                      <button
-                        type="button"
-                        class="text-primary text-body-2 font-weight-medium mb-3 text-decoration-underline bg-transparent border-0 pa-0 cursor-pointer"
-                        @click="toggleSelectAllResource(perms)"
-                      >
-                        {{ allSelectedForResource(perms) ? "Clear all" : "Select all" }}
-                      </button>
-                      <v-row dense>
-                        <v-col v-for="p in perms" :key="p.id" cols="12" sm="6" md="4">
-                          <v-checkbox
-                            density="compact"
-                            hide-details
-                            color="primary"
-                            :model-value="isSelected(p.id)"
-                            :label="actionLabel(p.action)"
-                            @update:model-value="(v) => togglePermission(p.id, v as boolean)"
-                          />
-                        </v-col>
-                      </v-row>
-                    </div>
-                  </v-sheet>
-                </v-col>
-              </v-row>
-            </v-window-item>
-
-            <v-window-item value="pages">
-              <div v-if="groupedByResource.length === 0" class="text-medium-emphasis py-8 text-center">
-                No page-type permissions yet.
-              </div>
-              <v-row v-else dense>
-                <v-col v-for="[resKey, perms] in groupedByResource" :key="resKey" cols="12" md="6">
-                  <v-sheet border rounded="lg" class="h-100 d-flex flex-column overflow-hidden">
-                    <div class="px-4 py-3 bg-surface border-b">
-                      <div class="text-subtitle-1 font-weight-semibold">{{ resourceTitle(resKey) }}</div>
-                    </div>
-                    <div class="px-4 py-3">
-                      <button
-                        type="button"
-                        class="text-primary text-body-2 font-weight-medium mb-3 text-decoration-underline bg-transparent border-0 pa-0 cursor-pointer"
-                        @click="toggleSelectAllResource(perms)"
-                      >
-                        {{ allSelectedForResource(perms) ? "Clear all" : "Select all" }}
-                      </button>
-                      <v-row dense>
-                        <v-col v-for="p in perms" :key="p.id" cols="12" sm="6" md="4">
-                          <v-checkbox
-                            density="compact"
-                            hide-details
-                            color="primary"
-                            :model-value="isSelected(p.id)"
-                            :label="actionLabel(p.action)"
-                            @update:model-value="(v) => togglePermission(p.id, v as boolean)"
-                          />
-                        </v-col>
-                      </v-row>
-                    </div>
-                  </v-sheet>
-                </v-col>
-              </v-row>
-            </v-window-item>
-
-            <v-window-item value="widgets">
-              <div v-if="groupedByResource.length === 0" class="text-medium-emphasis py-8 text-center">
-                No widget permissions yet.
-              </div>
-              <v-row v-else dense>
-                <v-col v-for="[resKey, perms] in groupedByResource" :key="resKey" cols="12" md="6">
-                  <v-sheet border rounded="lg" class="h-100 d-flex flex-column overflow-hidden">
-                    <div class="px-4 py-3 bg-surface border-b">
-                      <div class="text-subtitle-1 font-weight-semibold">{{ resourceTitle(resKey) }}</div>
-                    </div>
-                    <div class="px-4 py-3">
-                      <button
-                        type="button"
-                        class="text-primary text-body-2 font-weight-medium mb-3 text-decoration-underline bg-transparent border-0 pa-0 cursor-pointer"
-                        @click="toggleSelectAllResource(perms)"
-                      >
-                        {{ allSelectedForResource(perms) ? "Clear all" : "Select all" }}
-                      </button>
-                      <v-row dense>
-                        <v-col v-for="p in perms" :key="p.id" cols="12" sm="6" md="4">
-                          <v-checkbox
-                            density="compact"
-                            hide-details
-                            color="primary"
-                            :model-value="isSelected(p.id)"
-                            :label="actionLabel(p.action)"
-                            @update:model-value="(v) => togglePermission(p.id, v as boolean)"
-                          />
-                        </v-col>
-                      </v-row>
-                    </div>
-                  </v-sheet>
-                </v-col>
-              </v-row>
-            </v-window-item>
-
-            <v-window-item value="other">
-              <div v-if="groupedByResource.length === 0" class="text-medium-emphasis py-8 text-center">
-                No additional permissions.
-              </div>
-              <v-row v-else dense>
-                <v-col v-for="[resKey, perms] in groupedByResource" :key="resKey" cols="12" md="6">
-                  <v-sheet border rounded="lg" class="h-100 d-flex flex-column overflow-hidden">
-                    <div class="px-4 py-3 bg-surface border-b">
-                      <div class="text-subtitle-1 font-weight-semibold">{{ resourceTitle(resKey) }}</div>
-                    </div>
-                    <div class="px-4 py-3">
-                      <button
-                        type="button"
-                        class="text-primary text-body-2 font-weight-medium mb-3 text-decoration-underline bg-transparent border-0 pa-0 cursor-pointer"
-                        @click="toggleSelectAllResource(perms)"
-                      >
-                        {{ allSelectedForResource(perms) ? "Clear all" : "Select all" }}
-                      </button>
-                      <v-row dense>
-                        <v-col v-for="p in perms" :key="p.id" cols="12" sm="6" md="4">
-                          <v-checkbox
-                            density="compact"
-                            hide-details
-                            color="primary"
-                            :model-value="isSelected(p.id)"
-                            :label="p.name"
-                            @update:model-value="(v) => togglePermission(p.id, v as boolean)"
-                          />
-                        </v-col>
-                      </v-row>
-                    </div>
-                  </v-sheet>
-                </v-col>
-              </v-row>
-            </v-window-item>
-          </v-window>
-          </div>
-        </template>
-      </v-card-text>
-
-      <v-card-actions class="pa-5 border-t">
-        <v-spacer />
-        <v-btn
-          color="success"
-          variant="tonal"
-          class="px-4 rounded-pill"
-          :loading="assignSaving"
-          :disabled="assignLoading || !!assignLoadError"
-          @click="saveAssignPermissions"
-        >
-          Save
-        </v-btn>
-        <v-btn
-          color="secondary"
-          variant="tonal"
-          class="px-4 rounded-pill"
-          :disabled="assignSaving"
-          @click="closeAssignDialog"
-        >
-          Close
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
 </template>

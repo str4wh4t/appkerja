@@ -11,9 +11,10 @@ import {
 } from 'typeorm';
 import { Field, ID, ObjectType } from '@nestjs/graphql';
 import { User } from '../../users/entities/user.entity.js';
+import { SHARED_DB_SCHEMA } from '../../../common/tenancy/schema-name.js';
 
 @ObjectType()
-@Entity('auth_sessions')
+@Entity({ name: 'auth_sessions', schema: SHARED_DB_SCHEMA })
 @Index(['userId'])
 @Index(['expiresAt'])
 @Index(['revokedAt'])
@@ -23,7 +24,7 @@ export class AuthSession {
   id: string;
 
   @Field(() => String)
-  @Column({ type: 'char', length: 36 })
+  @Column({ type: 'uuid' })
   userId: string;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE', eager: false })
@@ -50,26 +51,22 @@ export class AuthSession {
   refreshTokenHash: string | null;
 
   @Field(() => Date, { nullable: true })
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   lastSeenAt: Date | null;
 
   @Field(() => Date)
-  @Column({ type: 'timestamp' })
+  @Column({ type: 'timestamptz' })
   expiresAt: Date;
 
   @Field(() => Date, { nullable: true })
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   revokedAt: Date | null;
 
   @Field(() => Date)
-  @CreateDateColumn({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
   @Field(() => Date)
-  @UpdateDateColumn({
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    onUpdate: 'CURRENT_TIMESTAMP',
-  })
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

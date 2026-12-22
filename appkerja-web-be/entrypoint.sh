@@ -24,7 +24,7 @@ echo "⚙️  Configuration:"
 echo "   - RUN_MIGRATIONS: $RUN_MIGRATIONS"
 echo "   - RUN_SEEDERS: $RUN_SEEDERS"
 echo "   - DB_HOST: ${DB_HOST:-localhost}"
-echo "   - DB_NAME: ${DB_NAME:-nestapi}"
+echo "   - DB_NAME: ${DB_NAME:-appkerja}"
 echo "   - SCRIPT_RUNNER: bun"
 
 # Bun install
@@ -38,22 +38,24 @@ wait_for_database() {
   retries=0
   while [ $retries -lt $DB_MAX_RETRIES ]; do
     if bun -e "
-      const mysql = require('mysql2/promise');
+      const { Client } = require('pg');
       (async () => {
+        const client = new Client({
+          host: process.env.DB_HOST || 'localhost',
+          port: parseInt(process.env.DB_PORT || '5432', 10),
+          user: process.env.DB_USERNAME || 'appkerja_user',
+          password: process.env.DB_PASSWORD || '',
+          database: process.env.DB_NAME || 'appkerja',
+          connectionTimeoutMillis: 2000,
+        });
         try {
-          const connection = await mysql.createConnection({
-            host: process.env.DB_HOST || 'localhost',
-            port: parseInt(process.env.DB_PORT || '3306', 10),
-            user: process.env.DB_USERNAME || 'root',
-            password: process.env.DB_PASSWORD || '',
-            database: process.env.DB_NAME || 'nestapi',
-            connectTimeout: 2000,
-          });
-          await connection.query('SELECT 1');
-          await connection.end();
+          await client.connect();
+          await client.query('SELECT 1');
+          await client.end();
           process.exit(0);
         } catch (error) {
           console.error(error?.message || error);
+          try { await client.end(); } catch (_) {}
           process.exit(1);
         }
       })();
@@ -152,7 +154,10 @@ main() {
   
   echo "✅ Entrypoint completed successfully"
   echo "🚀 Starting application..."
-  
+
+  mkdir -p /app/logs
+  chmod 775 /app/logs
+
   # Execute the main command
   exec "$@"
 }

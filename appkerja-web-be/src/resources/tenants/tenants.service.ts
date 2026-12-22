@@ -4,11 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { Tenant } from './entities/tenant.entity.js';
+import { User } from '../users/entities/user.entity.js';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
 
-const TENANT_USER_RELATIONS = ['users'] as const;
+const TENANT_USER_RELATIONS = ['memberships', 'memberships.user'] as const;
 
 @Injectable()
 export class TenantsService {
@@ -17,43 +18,55 @@ export class TenantsService {
     private readonly tenantRepository: Repository<Tenant>,
   ) {}
 
-  async findAll(withDeleted = false): Promise<Tenant[]> {
-    if (withDeleted) {
+  private attachMemberUsers(tenant: Tenant): Tenant {
+    tenant.users = (tenant.memberships ?? [])
+      .map((row) => row.user)
+      .filter((user): user is User => Boolean(user));
+    return tenant;
+  }
+
+  async findAll(isDeleted = false): Promise<Tenant[]> {
+    if (isDeleted) {
       return this.tenantRepository
         .createQueryBuilder('tenant')
         .withDeleted()
-        .leftJoinAndSelect('tenant.users', 'tenantUsers')
+        .leftJoinAndSelect('tenant.memberships', 'memberships')
+        .leftJoinAndSelect('memberships.user', 'tenantUsers')
         .where('tenant.deletedAt IS NOT NULL')
         .orderBy('tenant.name', 'ASC')
-        .getMany();
+        .getMany()
+        .then((rows) => rows.map((row) => this.attachMemberUsers(row)));
     }
-    return this.tenantRepository.find({
+    const rows = await this.tenantRepository.find({
       where: { deletedAt: IsNull() },
       order: { name: 'ASC' },
       relations: [...TENANT_USER_RELATIONS],
     });
+    return rows.map((row) => this.attachMemberUsers(row));
   }
 
-  async findOne(id: string, withDeleted = false): Promise<Tenant | null> {
-    return this.tenantRepository.findOne({
+  async findOne(id: string, isDeleted = false): Promise<Tenant | null> {
+    const tenant = await this.tenantRepository.findOne({
       where: {
         id,
-        ...(!withDeleted ? { deletedAt: IsNull() } : {}),
+        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
       },
       relations: [...TENANT_USER_RELATIONS],
-      ...(withDeleted ? { withDeleted: true } : {}),
+      ...(isDeleted ? { withDeleted: true } : {}),
     });
+    return tenant ? this.attachMemberUsers(tenant) : null;
   }
 
-  async findByCode(code: string, withDeleted = false): Promise<Tenant | null> {
-    return this.tenantRepository.findOne({
+  async findByCode(code: string, isDeleted = false): Promise<Tenant | null> {
+    const tenant = await this.tenantRepository.findOne({
       where: {
         code,
-        ...(!withDeleted ? { deletedAt: IsNull() } : {}),
+        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
       },
       relations: [...TENANT_USER_RELATIONS],
-      ...(withDeleted ? { withDeleted: true } : {}),
+      ...(isDeleted ? { withDeleted: true } : {}),
     });
+    return tenant ? this.attachMemberUsers(tenant) : null;
   }
 
   async create(data: Partial<Tenant>): Promise<Tenant> {

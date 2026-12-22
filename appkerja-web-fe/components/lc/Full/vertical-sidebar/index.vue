@@ -4,7 +4,9 @@ import { useCustomizerStore } from '@/stores/customizer';
 import sidebarItems, { type menu } from './sidebarItem';
 import {
   getCurrentUserPermissionCodes,
+  hasAnyPermission,
   hasPermission,
+  isSuperAdminPermissionSet,
 } from '@/services/graphql/user-permissions.service';
 const customizer = useCustomizerStore();
 const sidebarMenu = shallowRef<menu[]>([]);
@@ -21,7 +23,11 @@ const filterSidebarByPermissions = (
         ? filterSidebarByPermissions(item.children, permissionCodes)
         : undefined;
 
-      const allowedSelf = hasPermission(permissionCodes, item.requiredPermission);
+      if (item.superadminOnly && !isSuperAdminPermissionSet(permissionCodes)) return null;
+
+      const allowedSelf = item.requiredAnyPermissions?.length
+        ? hasAnyPermission(permissionCodes, item.requiredAnyPermissions)
+        : hasPermission(permissionCodes, item.requiredPermission);
       if (!allowedSelf) return null;
 
       if (item.children) {

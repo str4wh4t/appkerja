@@ -154,7 +154,11 @@
     "Charts Widgets":"图表小工具",
 
     "Home": "首页",
+    "Messages": "消息",
+    "Notifications": "通知",
     "Access": "访问权限",
     "Users": "用户",
-    "Roles": "角色"
+    "Roles": "角色",
+    "Job queues": "任务队列",
+    "Logs": "日志"
 }

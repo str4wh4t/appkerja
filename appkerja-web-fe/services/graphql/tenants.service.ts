@@ -17,12 +17,12 @@ type TenantsListResponse = {
 };
 
 type TenantsListVariables = {
-  withDeleted?: boolean;
+  isDeleted?: boolean;
 };
 
 const TENANTS_FIND_ALL = gql`
-  query TenantsFindAll($withDeleted: Boolean) {
-    tenantsFindAll(withDeleted: $withDeleted) {
+  query TenantsFindAll($isDeleted: Boolean) {
+    tenantsFindAll(isDeleted: $isDeleted) {
       id
       code
       name
@@ -41,12 +41,12 @@ type TenantOneResponse = {
 
 type TenantOneVariables = {
   id: string;
-  withDeleted?: boolean;
+  isDeleted?: boolean;
 };
 
 const TENANT_ONE_QUERY = gql`
-  query TenantsFindOne($id: ID!, $withDeleted: Boolean) {
-    tenantsFindOne(id: $id, withDeleted: $withDeleted) {
+  query TenantsFindOne($id: ID!, $isDeleted: Boolean) {
+    tenantsFindOne(id: $id, isDeleted: $isDeleted) {
       id
       code
       name
@@ -155,16 +155,16 @@ const TENANT_FORCE_DELETE_MUTATION = gql`
   }
 `;
 
-export const getTenantsFindAll = async (withDeleted = false) => {
+export const getTenantsFindAll = async (isDeleted = false) => {
   return gqlQuery<TenantsListResponse, TenantsListVariables>(TENANTS_FIND_ALL, {
-    withDeleted,
+    isDeleted,
   });
 };
 
-export const getTenantById = async (id: string, withDeleted = false) => {
+export const getTenantById = async (id: string, isDeleted = false) => {
   return gqlQuery<TenantOneResponse, TenantOneVariables>(TENANT_ONE_QUERY, {
     id,
-    withDeleted,
+    isDeleted,
   });
 };
 

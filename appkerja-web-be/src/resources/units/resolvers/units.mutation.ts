@@ -21,6 +21,7 @@ export class UnitsMutation {
     return this.unitsService.create(
       { ...unitCreateInput },
       currentUser.activeTenantId,
+      currentUser.activeUnitId,
     );
   }
 
@@ -32,7 +33,12 @@ export class UnitsMutation {
     @Args('id', { type: () => ID }) id: string,
     @Args('unitUpdateInput') unitUpdateInput: UnitUpdateInput,
   ): Promise<Unit | null> {
-    return this.unitsService.update(id, { ...unitUpdateInput }, currentUser.activeTenantId);
+    return this.unitsService.update(
+      id,
+      { ...unitUpdateInput },
+      currentUser.activeTenantId,
+      currentUser.activeUnitId,
+    );
   }
 
   @Mutation(() => Boolean, { name: 'unitsDelete' })
@@ -42,7 +48,11 @@ export class UnitsMutation {
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID }) id: string,
   ): Promise<boolean> {
-    await this.unitsService.remove(id, currentUser.activeTenantId);
+    await this.unitsService.remove(
+      id,
+      currentUser.activeTenantId,
+      currentUser.activeUnitId,
+    );
     return true;
   }
 
@@ -53,7 +63,11 @@ export class UnitsMutation {
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID }) id: string,
   ): Promise<boolean> {
-    await this.unitsService.forceDelete(id, currentUser.activeTenantId);
+    await this.unitsService.forceDelete(
+      id,
+      currentUser.activeTenantId,
+      currentUser.activeUnitId,
+    );
     return true;
   }
 
@@ -67,6 +81,10 @@ export class UnitsMutation {
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID }) id: string,
   ): Promise<Unit | null> {
-    return this.unitsService.restore(id, currentUser.activeTenantId);
+    return this.unitsService.restore(
+      id,
+      currentUser.activeTenantId,
+      currentUser.activeUnitId,
+    );
   }
 }

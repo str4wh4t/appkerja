@@ -11,7 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { AuthSession } from '../entities/index.js';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 
-/** Prefix kunci Redis: snapshot `findOne` — scope lewat `userRoles` → `userRoleScopes` (bukan langsung dari users/roles). */
+/** Snapshot user per tenant aktif: `user:{id}:{tenantId}:session`. */
 const USER_CACHE_KEY = 'user:';
 const USER_CACHE_TTL_MS = 5 * 60 * 1000; // 5 min
 
@@ -68,8 +68,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       return Boolean(row);
     };
 
+    const activeTenantId =
+      payload.activeTenantId != null && payload.activeTenantId !== ''
+        ? String(payload.activeTenantId)
+        : null;
+    const activeUnitId =
+      payload.activeUnitId != null && payload.activeUnitId !== ''
+        ? String(payload.activeUnitId)
+        : null;
+    const cacheKey = `${USER_CACHE_KEY}${payload.sub}:${activeTenantId || 'none'}:session`;
+
     if (this.redisService.isAvailable()) {
-      const cacheKey = `${USER_CACHE_KEY}${payload.sub}`;
       const cached = await this.redisService.get<User>(cacheKey);
       if (
         cached?.status?.code === 'active' ||
@@ -109,11 +118,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         } else {
           cachedUser.activeRoleCode = null;
         }
-        if (payload.activeTenantId != null && payload.activeTenantId !== '') {
-          cachedUser.activeTenantId = String(payload.activeTenantId);
-        } else {
-          cachedUser.activeTenantId = null;
-        }
+        cachedUser.activeUnitId = activeUnitId;
+        cachedUser.activeTenantId = activeTenantId;
         if (!Array.isArray((cachedUser as any).tenants)) {
           (cachedUser as any).tenants = [];
         }
@@ -128,7 +134,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       }
     }
 
-    const user = await this.usersService.findOne(payload.sub);
+    const user = await this.usersService.findOne(
+      payload.sub,
+      activeTenantId,
+      false,
+      { enforceMembership: false },
+    );
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
@@ -150,11 +161,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           googleId: user.googleId,
           completedAt: user.completedAt,
         });
-      await this.redisService.set(
-        `${USER_CACHE_KEY}${user.id}`,
-        plain,
-        USER_CACHE_TTL_MS,
-      );
+      await this.redisService.set(cacheKey, plain, USER_CACHE_TTL_MS);
     }
 
     const authenticatedUser = user as User & { impersonatedByUserId?: string };
@@ -166,11 +173,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     } else {
       authenticatedUser.activeRoleCode = null;
     }
-    if (payload.activeTenantId != null && payload.activeTenantId !== '') {
-      authenticatedUser.activeTenantId = String(payload.activeTenantId);
-    } else {
-      authenticatedUser.activeTenantId = null;
-    }
+    authenticatedUser.activeUnitId = activeUnitId;
+    authenticatedUser.activeTenantId = activeTenantId;
     if (!Array.isArray((authenticatedUser as any).tenants)) {
       (authenticatedUser as any).tenants = [];
     }

@@ -1,16 +1,16 @@
 import { ConflictException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 
-/** MySQL InnoDB: cannot delete or update a parent row: a foreign key constraint fails */
-const MYSQL_ERRNO_ROW_IS_REFERENCED = 1451;
+/** PostgreSQL: foreign_key_violation */
+const POSTGRES_FOREIGN_KEY_VIOLATION = '23503';
 
 /**
- * Memetakan pelanggaran FK (RESTRICT) ke respons API. Untuk CASCADE, DB menghapus anak tanpa error.
+ * Memetakan pelanggaran FK ke respons API. Untuk ON DELETE CASCADE, database menghapus anak tanpa error.
  */
 export function assertNoForeignKeyViolation(error: unknown): never {
   if (error instanceof QueryFailedError) {
-    const errno = (error.driverError as { errno?: number } | undefined)?.errno;
-    if (errno === MYSQL_ERRNO_ROW_IS_REFERENCED) {
+    const code = (error.driverError as { code?: string } | undefined)?.code;
+    if (code === POSTGRES_FOREIGN_KEY_VIOLATION) {
       throw new ConflictException(
         'Penghapusan permanen ditolak: masih ada data lain yang mereferensi ke record ini (constraint database).',
       );

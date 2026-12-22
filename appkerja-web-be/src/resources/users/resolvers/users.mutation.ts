@@ -6,11 +6,13 @@ import {
   UserCreateInput,
   UserUpdateInput,
   UserAssignRolesInput,
+  UserMoveTenantInput,
   UsersOwnUpdateProfileInput,
   UsersOwnAvatarUpdateInput,
 } from '../dto/index.js';
 import { PermissionsGuard, RolesGuard } from '../../auth/guards/index.js';
 import { Permissions, Roles, CurrentUser } from '../../auth/decorators/index.js';
+import { SUPERADMIN_ROLE_CODE } from '../../roles/entities/role.entity.js';
 
 @Resolver(() => User)
 export class UsersMutation {
@@ -26,7 +28,11 @@ export class UsersMutation {
     return this.usersService.create(userCreateInput, currentUser);
   }
 
-  @Mutation(() => User, { nullable: true })
+  @Mutation(() => User, {
+    nullable: true,
+    description:
+      'Update user lain. Record diri sendiri ditolak; profil sendiri memakai usersOwnUpdateProfile.',
+  })
   @UseGuards(PermissionsGuard)
   @Permissions('users.update')
   async usersUpdate(
@@ -81,7 +87,10 @@ export class UsersMutation {
     return this.usersService.deleteOwnAvatar(currentUser);
   }
 
-  @Mutation(() => Boolean, { name: 'usersDelete' })
+  @Mutation(() => Boolean, {
+    name: 'usersDelete',
+    description: 'Soft-delete user lain. Record diri sendiri ditolak.',
+  })
   @UseGuards(PermissionsGuard)
   @Permissions('users.delete')
   async usersDelete(
@@ -92,7 +101,11 @@ export class UsersMutation {
     return true;
   }
 
-  @Mutation(() => Boolean, { name: 'usersForceDelete' })
+  @Mutation(() => Boolean, {
+    name: 'usersForceDelete',
+    description:
+      'Hapus permanen user lain yang sudah soft-delete. Record diri sendiri ditolak.',
+  })
   @UseGuards(PermissionsGuard)
   @Permissions('users.force_delete')
   async usersForceDelete(
@@ -106,6 +119,7 @@ export class UsersMutation {
   @Mutation(() => User, {
     name: 'usersRestore',
     nullable: true,
+    description: 'Pulihkan user lain. Record diri sendiri ditolak.',
   })
   @UseGuards(PermissionsGuard)
   @Permissions('users.restore')
@@ -119,6 +133,8 @@ export class UsersMutation {
   @Mutation(() => User, {
     name: 'usersAssignRoles',
     nullable: true,
+    description:
+      'Tetapkan role user lain di tenant aktif. Role diri sendiri ditolak. Role admin hanya boleh ditetapkan oleh superadmin.',
   })
   @UseGuards(PermissionsGuard)
   @Permissions('users.update')
@@ -130,7 +146,23 @@ export class UsersMutation {
       userAssignRolesInput.userId,
       userAssignRolesInput.roleIds,
       currentUser.activeTenantId,
+      currentUser,
     );
+  }
+
+  @Mutation(() => User, {
+    name: 'usersMoveTenant',
+    nullable: true,
+    description:
+      'Pindahkan user lain dari tenant aktif ke tenant tujuan. Hanya role sesi superadmin. Tenant sumber adalah activeTenantId pemanggil. Tenant tujuan harus tenant yang belum dimiliki user. Role tujuan diisi oleh roleIds. removeSourceTenant default true menghapus keanggotaan, role, dan scope unit tenant sumber. Record diri sendiri dan akun superadmin ditolak.',
+  })
+  @UseGuards(RolesGuard)
+  @Roles(SUPERADMIN_ROLE_CODE)
+  async usersMoveTenant(
+    @CurrentUser() currentUser: User,
+    @Args('userMoveTenantInput') userMoveTenantInput: UserMoveTenantInput,
+  ): Promise<User | null> {
+    return this.usersService.moveTenant(userMoveTenantInput, currentUser);
   }
 
   @Mutation(() => User, {

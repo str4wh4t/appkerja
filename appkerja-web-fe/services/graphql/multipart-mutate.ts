@@ -11,10 +11,15 @@ export async function gqlMultipartMutate<TData = unknown>(params: {
   accessToken: string | null;
   query: DocumentNode;
   variables: Record<string, unknown>;
-  file: File;
-  fileMapPath: string;
+  file?: File;
+  fileMapPath?: string;
+  files?: File[];
+  fileMapPaths?: string[];
 }): Promise<{ data?: TData }> {
-  const { endpoint, accessToken, query, variables, file, fileMapPath } = params;
+  const { endpoint, accessToken, query, variables } = params;
+  const files = params.files ?? (params.file ? [params.file] : []);
+  const fileMapPaths =
+    params.fileMapPaths ?? (params.fileMapPath ? [params.fileMapPath] : []);
   const form = new FormData();
   form.append(
     "operations",
@@ -23,8 +28,14 @@ export async function gqlMultipartMutate<TData = unknown>(params: {
       variables,
     }),
   );
-  form.append("map", JSON.stringify({ "0": [fileMapPath] }));
-  form.append("0", file, file.name);
+  const map: Record<string, string[]> = {};
+  files.forEach((_, index) => {
+    map[String(index)] = [fileMapPaths[index]];
+  });
+  form.append("map", JSON.stringify(map));
+  files.forEach((file, index) => {
+    form.append(String(index), file, file.name);
+  });
 
   const res = await fetch(endpoint, {
     method: "POST",

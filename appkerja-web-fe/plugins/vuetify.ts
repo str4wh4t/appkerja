@@ -23,6 +23,7 @@ import VueScrollTo from "vue-scrollto";
 //i18
 import { createI18n } from "vue-i18n";
 import messages from "@/utils/locales/messages";
+import { PAGE_SIZE_OPTIONS } from "@/utils/page-size";
 import { BLUE_THEME } from "@/theme/LightTheme";
 import { DARK_BLUE_THEME,
   DARK_AQUA_THEME,
@@ -85,12 +86,24 @@ export default defineNuxtPlugin((nuxtApp) => {
       /** Tighter row/header height; more rows per viewport (see VTable.css density-compact) */
       VDataTable: {
         density: "compact",
+        itemsPerPageOptions: PAGE_SIZE_OPTIONS.map((value) => ({
+          value,
+          title: String(value),
+        })),
       },
       VDataTableServer: {
         density: "compact",
+        itemsPerPageOptions: PAGE_SIZE_OPTIONS.map((value) => ({
+          value,
+          title: String(value),
+        })),
       },
       VDataTableVirtual: {
         density: "compact",
+        itemsPerPageOptions: PAGE_SIZE_OPTIONS.map((value) => ({
+          value,
+          title: String(value),
+        })),
       },
       VTable: {
         density: "compact",

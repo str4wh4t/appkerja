@@ -3,16 +3,80 @@
     border-radius: 0 !important;
 }
 
+.list-scope-toggle.v-btn-group {
+    border-radius: 8px;
+    overflow: hidden;
+
+    // Template button label. This toggle does not use the 1px button chrome below.
+    .v-btn {
+        text-transform: capitalize !important;
+        letter-spacing: 0 !important;
+        font-weight: 500;
+    }
+
+    .v-btn.v-btn--variant-outlined {
+        border-width: thin !important;
+        border-style: solid !important;
+        border-color: currentColor !important;
+    }
+
+    .v-btn:first-child {
+        border-start-start-radius: 8px !important;
+        border-end-start-radius: 8px !important;
+    }
+
+    .v-btn:last-child {
+        border-start-end-radius: 8px !important;
+        border-end-end-radius: 8px !important;
+    }
+
+    .v-btn:not(:last-child) {
+        border-inline-end-width: 0 !important;
+    }
+
+    .v-btn:not(:first-child) {
+        border-inline-start-width: thin !important;
+        box-shadow: none;
+    }
+}
+
 .v-btn-group {
     border-color: rgb(var(--v-theme-borderColor)) !important;
 }
-.v-btn{
+.v-btn {
     text-transform: capitalize;
     letter-spacing: 0;
-    &.v-btn--icon{
+
+    &.v-btn--icon {
         border-radius: 9999px !important;
     }
+
+    // Soft filled buttons: use theme color as a clear edge against the light tonal fill
+    &.v-btn--variant-tonal {
+        border: 1px solid currentColor !important;
+    }
+
+    // Outlined: keep a solid, readable stroke
+    &.v-btn--variant-outlined {
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: currentColor !important;
+    }
+
+    // Solid fills: darken/lighten the edge so it separates from the fill
+    &.v-btn--variant-flat,
+    &.v-btn--variant-elevated {
+        border: 1px solid rgba(0, 0, 0, 0.28) !important;
+    }
 }
-.v-btn--elevated:hover{
+
+.v-theme--dark {
+    .v-btn.v-btn--variant-flat,
+    .v-btn.v-btn--variant-elevated {
+        border-color: rgba(255, 255, 255, 0.32) !important;
+    }
+}
+
+.v-btn--elevated:hover {
     box-shadow: none;
 }

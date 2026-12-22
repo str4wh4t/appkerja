@@ -2,6 +2,8 @@
 
 Panduan database (konfigurasi, migrations, seeders), Docker, dan entrypoint — digabung dalam satu berkas.
 
+Keputusan yang mengubah perilaku backend dicatat di dokumen yang sesuai pada saat yang sama, tanpa menunggu diingatkan. Perilaku yang dipakai ulang masuk ke berkas topiknya (tenancy, auth, force delete, pagination, dan bagian di berkas ini). Jangan menulis rahasia, status tugas sementara, atau dugaan.
+
 ## Daftar isi
 
 - [Konfigurasi database](#konfigurasi-database)
@@ -12,6 +14,15 @@ Panduan database (konfigurasi, migrations, seeders), Docker, dan entrypoint — 
 - [Entity Relation Patterns](#entity-relation-patterns)
 - [Soft Delete Read Policy](#soft-delete-read-policy)
 - [Validasi tanggal & waktu (date-fns)](#validasi-tanggal--waktu-date-fns)
+- [Application file logs](#application-file-logs)
+- [Kompleksitas query GraphQL](#kompleksitas-query-graphql)
+- [Rate limit auth](#rate-limit-auth)
+- [Surat internal dan notifikasi](#surat-internal-dan-notifikasi)
+- [Job queue monitor](#job-queue-monitor)
+- [Log viewer](#log-viewer)
+- [Izin role per tenant](#izin-role-per-tenant)
+- [User diri sendiri dan role admin](#user-diri-sendiri-dan-role-admin)
+- [Pemindahan tenant user](#pemindahan-tenant-user)
 - [Dokumentasi lainnya](#dokumentasi-lainnya)
 
 ---
@@ -28,10 +39,10 @@ Panduan database (konfigurasi, migrations, seeders), Docker, dan entrypoint — 
 2. **Edit file `.env` dan sesuaikan dengan konfigurasi database Anda:**
    ```env
    DB_HOST=localhost
-   DB_PORT=3306
-   DB_USERNAME=root
+   DB_PORT=5432
+   DB_USERNAME=appkerja_user
    DB_PASSWORD=your_password
-   DB_NAME=nestapi
+   DB_NAME=appkerja
    ```
 
 3. **Install dependencies (jika belum):**
@@ -260,17 +271,29 @@ await seedUserStatuses();
 ### Prasyarat
 
 - Docker dan Docker Compose terpasang
-- MySQL berjalan (misalnya container `mysql-container`)
-- Network `app-bridge` menghubungkan app dan MySQL (sesuai setup proyek Anda)
+- PostgreSQL berjalan (container bersama `postgres-container` di network `app-bridge`)
+- Dari container aplikasi, `DB_HOST=postgres-container`. Dari mesin host, `DB_HOST=localhost`
+- Object storage berjalan (container bersama `minio-container` di network `app-bridge`, port API `9000`, konsol `9001`)
+- Dari container aplikasi, `S3_ENDPOINT=http://minio-container:9000`. Dari proses backend di Mac, `S3_ENDPOINT=http://localhost:9000`
+- `S3_PUBLIC_ENDPOINT=http://localhost:9000` karena URL itu dibuka browser
+- Bucket AppKerja: `appkerja-documents` (privat) dan `appkerja-public-documents` (publik)
 
 ### Environment (contoh)
 
 ```env
-DB_HOST=mysql-container
-DB_PORT=3306
-DB_USERNAME=root
-DB_PASSWORD=your_mysql_password
-DB_NAME=nestapi
+DB_HOST=postgres-container
+DB_PORT=5432
+DB_USERNAME=appkerja_user
+DB_PASSWORD=your_password
+DB_NAME=appkerja
+
+S3_ENDPOINT=http://minio-container:9000
+S3_PUBLIC_ENDPOINT=http://localhost:9000
+S3_ACCESS_KEY=minioadmin
+S3_SECRET_KEY=your_minio_password
+S3_BUCKET=appkerja-documents
+S3_PUBLIC_BUCKET=appkerja-public-documents
+S3_REGION=us-east-1
 ```
 
 Compose memakai **profiles** untuk memisahkan dev dan production.
@@ -309,15 +332,16 @@ docker compose --profile dev --profile prod up -d
 docker ps | grep nestapi
 docker compose --profile dev ps
 docker compose --profile prod ps
-docker compose --profile prod logs | grep -i "database\|mysql\|connection"
-docker compose --profile dev logs | grep -i "database\|mysql\|connection"
-docker exec -it nestapi-app ping mysql-container
-docker exec -it nestapi-app-dev ping mysql-container
+docker compose --profile prod logs | grep -i "database\|postgres\|connection"
+docker compose --profile dev logs | grep -i "database\|postgres\|connection"
+docker exec -it nestapi-app ping postgres-container
+docker exec -it nestapi-app-dev ping postgres-container
 ```
 
 ### Troubleshooting
 
-- **Tidak connect ke MySQL**: pastikan `mysql-container` hidup, keduanya di network yang sama (`docker network inspect app-bridge`), `DB_HOST=mysql-container`, tes `mysql` dari container DB
+- **Tidak connect ke PostgreSQL**: pastikan `postgres-container` hidup, keduanya di network yang sama (`docker network inspect app-bridge`), `DB_HOST=postgres-container`, port `5432`, database `appkerja`
+- **Tidak connect ke object storage**: pastikan `minio-container` hidup di `app-bridge`. `S3_ENDPOINT` memakai `minio-container` dari container aplikasi, atau `localhost` jika backend dijalankan di Mac. `S3_ACCESS_KEY` dan `S3_SECRET_KEY` sama dengan user root container itu
 - **Port bentrok**: set `PORT` di `.env` atau override environment saat `docker compose up`
 
 ### Build & cleanup
@@ -548,15 +572,177 @@ Untuk aturan bisnis yang melibatkan **tanggal atau datetime** (misalnya tanggal 
 
 ---
 
+## Application file logs
+
+NestJS menulis log ke folder **`logs/`** (volume Docker production: `./logs` → `/app/logs`) via Winston + `winston-daily-rotate-file`:
+
+| File | Isi | Retensi default |
+|------|-----|-----------------|
+| `logs/app-YYYY-MM-DD.log` | Info / warn / error operasional | 30 hari (`LOG_APP_MAX_FILES`) / max 20MB per file |
+| `logs/error-YYYY-MM-DD.log` | Hanya error | 30 hari (`LOG_ERROR_MAX_FILES`) / max 20MB per file |
+
+Keduanya bisa dioverride lewat env (format `Nd`, contoh `30d`). Jika tidak di-set, production dan development sama-sama menyimpan 30 hari. Nilai yang tidak valid menggagalkan startup.
+
+Logger Winston dibuat sebelum `ConfigModule`, jadi `createAppWinstonLogger` memuat `.env.local` lalu `.env` ke `process.env` sendiri (variabel yang sudah di-inject container tidak ditimpa), lalu meneruskan `LOG_APP_MAX_FILES` dan `LOG_ERROR_MAX_FILES` ke opsi `maxFiles` transport file.
+
+Stdout tetap ada (untuk `docker compose logs`).
+
+- Logger NestJS (`new Logger('Context')`) dikirim ke console serta kedua file Winston di atas. Pada production level minimum adalah `info`; pada development level minimum adalah `debug`.
+- Error GraphQL selalu dicatat dengan context `GraphQL`, termasuk stack trace bila tersedia. Respons GraphQL yang diterima klien tetap disanitasi; stack trace dan detail `HttpException` hanya disertakan saat development.
+- Kegagalan login password dicatat `AuthService` sebagai `Password login failed`. Kegagalan mulai Google, callback Google, dan tukar kode Google dicatat sebagai `Google login start failed`, `Google login callback failed`, dan `Google login exchange failed`. Callback REST yang ditangkap controller juga menulis `Google login callback failed`. Refresh token gagal dicatat sebagai `Refresh token failed`.
+- Error muncul pada **dua** file: `app-YYYY-MM-DD.log` (semua level operasional) dan `error-YYYY-MM-DD.log` (khusus error).
+- File ini adalah **log operasional aplikasi**, bukan audit trail transaksi bisnis.
+- Superadmin membaca file itu dari menu **Logs** (`/system/logs`). Query `logsFindFiles` dan `logsFindEntriesPaginated` hanya untuk role sesi `superadmin`.
+- Konfigurasi ada di `src/common/logger/app-logger.ts`; dipasang pada bootstrap di `src/main.ts`.
+
+```bash
+ls -lah ./logs
+tail -f ./logs/app-$(date +%F).log
+tail -f ./logs/error-$(date +%F).log
+```
+
+Jika container production tidak bisa menulis `./logs` (EACCES), di host: `mkdir -p logs && sudo chown -R 1001:1001 logs` lalu restart container. Image production menjalankan proses sebagai user `nestjs` (uid 1001).
+
+---
+
+## Kompleksitas query GraphQL
+
+Di production, batas kedalaman tetap lewat `depthLimit` pada `validationRules`. Batas kompleksitas tidak lagi memakai `createComplexityRule` di fase validasi, karena rule itu tidak menerima variabel request. Akibatnya operasi dengan variabel wajib (login, mutasi CRUD) ditolak palsu dengan pesan bahwa variabel tidak dikirim.
+
+Kompleksitas dihitung di plugin Apollo `didResolveOperation` (`src/common/graphql/query-complexity.ts`) dengan `getComplexity`, memakai `request.variables` dan `request.operationName`. Query yang melebihi batas (default 500) ditolak. Di development plugin ini tidak dipasang.
+
+Import yang dipakai adalah `graphql-query-complexity/cjs`. Build ESM pustaka itu memuat salinan `graphql` lain, sehingga perhitungan kompleksitas gagal untuk schema Nest. Build CJS memakai instance `graphql` yang sama dengan aplikasi.
+
+---
+
+## Rate limit auth
+
+Tidak ada batas permintaan untuk seluruh aplikasi. `RATE_LIMIT_MAX` dan `RATE_LIMIT_WINDOW_MS` tidak dibaca. `@fastify/rate-limit` dan guard throttler global sudah dilepas, supaya ribuan pengguna di satu IP publik tidak saling menghabiskan kuota.
+
+Percobaan credential dibatasi per IP, lewat `GraphqlThrottlerGuard` pada mutation terkait:
+
+| Mutation | Env | Default |
+|----------|-----|---------|
+| `authLogin` | `AUTH_LOGIN_RATE_LIMIT_MAX` | 10 |
+| `authRefreshToken` | `AUTH_REFRESH_RATE_LIMIT_MAX` | 10 |
+| `authChangePassword` | (tetap 10) | 10 |
+
+Jendela waktunya `AUTH_RATE_LIMIT_WINDOW_MS` (default 60000 ms). Query dan mutation lain tidak kena batas ini, kecuali `messagesSend`. Satu IP publik berbagi kuota login tersebut: itu batas anti brute force, bukan kapasitas pengguna.
+
+Kirim surat internal memakai jendela sendiri: `MESSAGES_SEND_RATE_LIMIT_MAX` (default 10) dan `MESSAGES_SEND_RATE_LIMIT_WINDOW_MS` (default 60000). Guard-nya `GraphqlThrottlerGuard` hanya pada `messagesSend`. Kunci pelacak adalah `user:{id}` bila pemanggil sudah masuk. Simpan draf, baca surat, dan polling notifikasi tidak memakai kuota itu. Batas ini tidak membaca `AUTH_*` atau `RATE_LIMIT_MAX`.
+
+---
+
+## Surat internal dan notifikasi
+
+Surat internal adalah kiriman 1:1 antar akun. Tidak ada katalog izin `messages.*`. Sesi dashboard yang sudah punya role boleh mengirim dan menerima. Sesi tanpa role tidak masuk aplikasi.
+
+Tabelnya dibuat migrasi `database/migrations/1766300000000-CreateMessagesAndNotifications.ts`: `message_threads`, `messages`, `message_attachments`, dan `notifications`. Instalasi baru tetap mulai dari `CreatePublicSchema`, lalu menjalankan migrasi berikutnya.
+
+- Kirim dan balas memakai tenant aktif. Pengirim non-superadmin harus anggota tenant itu dan punya minimal satu role di sana. Superadmin memakai tenant aktif sesi tanpa baris `user_tenants`.
+- Penerima harus aktif, bukan diri sendiri, bukan akun superadmin, anggota tenant aktif, dan punya minimal satu role di tenant itu.
+- Satu thread untuk satu tenant, satu pasangan user, dan satu subject. Subject dicocokkan setelah trim dan tanpa membedakan huruf besar-kecil. Subject yang berbeda ke orang yang sama membuat thread baru. Subject yang sama memakai thread yang sudah ada. `message_threads` tidak unik pada pasangan user saja; indeks `(tenantId, userLowId, userHighId)` hanya mempercepat pencarian. Folder `all` menampilkan thread yang punya surat terkirim, baik diterima maupun dikirim. Folder `draft` menampilkan draf. Folder `inbox` dan `sent` tetap diterima query. Daftar menampilkan surat akun itu di semua tenant, dengan label tenant. Nama lawan bicara yang sama boleh muncul lebih dari sekali, masing-masing dengan subject-nya. Compose hanya memakai tenant aktif.
+- Baca mengikuti identitas pengirim dan penerima. Setelah salah satu keluar dari tenant bersama, keduanya masih bisa membaca surat lama. Balas mensyaratkan tenant aktif sama dengan tenant surat, plus membership dan role di tenant itu. `canReply` memakai pemeriksaan penerima yang sama. Jika lawan bicara akun superadmin, `canReply` false dan balasan ditolak dengan `Recipient not found.`, meskipun superadmin sudah mengirim surat itu. Percakapan tetap bisa dibaca.
+- Subject wajib pada surat baru, maksimal 200 karakter. Isi wajib, maksimal 10000 karakter. Emoji boleh. Subject atau isi kosong ditolak pada surat baru.
+- Balasan mengirim `threadId` dan tidak perlu subject. Server memakai subject thread itu dan mengabaikan subject baru. Subject thread tidak berubah saat balasan. Surat baru atau draf memilih thread dari tenant, pasangan user, dan subject. Subject thread tidak ditimpa oleh surat berikutnya. Satu pengirim hanya boleh punya satu draf pada thread subject itu.
+- Lampiran: PDF, JPEG, atau PNG. Ukuran mengikuti `DOCUMENT_UPLOAD_MAX_MB`. Paling banyak 10 file.
+- Setelah Send, surat terkunci: tidak diubah dan tidak dihapus. Draf boleh diubah dan dihapus, dan tidak membuat notifikasi.
+- Query: `messagesFindAllPaginated`, `messagesFindThread`, `messageRecipientsFindAllPaginated`. Mutation: `messagesSaveDraft`, `messagesSend`, `messagesMarkAsRead`, `messagesDeleteDraft`, `messagesDeleteDraftAttachment`.
+- `messagesFindAllPaginated` memakai `limit` 1–250, default 10. Halaman `/messages` meminta 25 thread per muatan dan menambah halaman berikutnya saat daftar digulir. Folder halaman itu `all` atau `draft`. Query juga menerima `inbox` dan `sent`. Search mencocokkan subject, username, nama depan, nama belakang, dan nama lengkap lawan bicara.
+- `messageRecipientsFindAllPaginated` memakai `limit` 1–250, default 100. Compose memakai query ini untuk daftar penerima tenant aktif.
+- `messagesFindThread` mengembalikan surat thread itu dan tidak menandai surat atau notifikasi sudah dibaca. `messagesMarkAsRead` menandai satu surat masuk milik pemanggil, lalu menandai notifikasi sumber surat itu. Surat yang sudah dibaca tetap dikembalikan. Surat yang bukan milik penerima ditolak dengan `Message not found.`
+
+Notifikasi disimpan di tabel `notifications`, dipakai lonceng header dan siap untuk fitur lain.
+
+- Kirim surat membuat baris `message.received` untuk penerima. Cuplikan subject disimpan di baris itu, jadi daftar lonceng tidak join isi surat.
+- Indeks: `(userId, readAt, createdAt)` dan `(sourceType, sourceId)`.
+- `notificationsCountUnread` hanya menghitung baris `readAt` kosong milik pemanggil.
+- `notificationsFindAllPaginated` mengembalikan notifikasi milik pemanggil, sudah dibaca maupun belum, terbaru dulu. `limit` 1–250, default 10. `unreadOnly: true` hanya mengembalikan baris `readAt` kosong. Lonceng meminta halaman 1, `limit` 20, dan `unreadOnly: true`.
+- `notificationsMarkAsRead` dan `notificationsMarkAllAsRead` mengisi `readAt`. Baris yang sudah dibaca tetap ada.
+- Hapus draf juga menghapus notifikasi sumber draf itu, bila ada.
+
+---
+
+## Job queue monitor
+
+`jobQueueNames`, `jobQueueMonitor`, dan `jobQueueClearHistory` hanya untuk role sesi `superadmin`. Guard-nya `RolesGuard` dengan `@Roles(SUPERADMIN_ROLE_CODE)` pada `JobQueueResolver`. Tanda tangan query dan mutation tidak berubah.
+
+---
+
+## Log viewer
+
+`logsFindFiles` dan `logsFindEntriesPaginated` hanya untuk role sesi `superadmin`. Guard-nya `RolesGuard` dengan `@Roles(SUPERADMIN_ROLE_CODE)` pada `LogsQuery`. Modulnya `src/logs`, diimpor `AppModule`.
+
+- `logsFindFiles` mengembalikan file `app-YYYY-MM-DD.log` dan `error-YYYY-MM-DD.log` di folder `logs/`, termasuk rotasi ukuran seperti `.log.1`. File lain di folder itu tidak ikut.
+- `logsFindEntriesPaginated` wajib menerima `filename` yang lolos pola itu. Path di luar folder log ditolak dengan `Invalid log file`. File yang tidak ada ditolak dengan `Log file not found`.
+- Entri diurai dari baris `timestamp LEVEL [Context] message`. Baris stack menempel pada entri sebelumnya.
+- Pagination: `page` minimal 1, `limit` 1–250 default 10, `descending` default true sehingga entri terbaru tampil lebih dulu. `search` dan `level` opsional.
+- Halaman frontend `/system/logs` memakai kedua query itu. Role selain superadmin diarahkan ke dashboard.
+
+---
+
+## Izin role per tenant
+
+Katalog `roles` dan `permissions` bersifat global. Baris `role_permissions` unik pada `(roleId, permissionId, tenantId)`.
+
+- `rolesAssignPermissions` tetap menulis izin hanya untuk `activeTenantId`. Tanda tangan mutation itu tidak berubah: `roleAssignPermissionsInput` berisi `roleId` dan `permissionIds`.
+- `rolesAssignPermissionsForAllTenants` memakai input yang sama dan hanya untuk role sesi `superadmin`. Mutation itu menulis set izin yang sama pada setiap tenant yang belum dihapus.
+- Membuat tenant tidak menyalin `role_permissions`. Tenant baru mulai kosong sampai izin ditetapkan.
+- `rolesExportPermissions` mengembalikan JSON cadangan tenant aktif. Isinya kode tenant, waktu ekspor, dan daftar role non-superadmin beserta kode izin.
+- `rolesImportPermissions` menerima JSON itu dan mengganti izin role yang tercantum hanya pada tenant aktif. Role yang tidak ada di file tidak diubah.
+- `rolesExportRolePermissions` mengembalikan JSON cadangan satu role pada tenant aktif: `tenantCode`, `exportedAt`, `roleCode`, dan `permissionCodes`.
+- `rolesImportRolePermissions` mengganti izin satu role hanya pada tenant aktif. File boleh berbentuk cadangan satu role, atau cadangan tenant yang memuat `roleCode` itu. Role lain di file tenant tidak diubah.
+- Role `superadmin` tidak menyimpan daftar izin. Akses superadmin melewati daftar itu.
+- Katalog memuat `permissions.read`. Query `permissionsFindAll`, `permissionsFindOne`, `permissionsFindByResource`, dan `permissionsFindByAction` memakai `PermissionsGuard` dengan izin itu. Superadmin lolos lewat bypass.
+- `rolesFindAll` dan `rolesFindOne` boleh dipanggil dengan `roles.read` atau `permissions.read`, supaya role yang hanya boleh melihat izin tetap bisa membuka daftar role dan centang izinnya.
+- Mengubah, mengekspor, dan mengimpor izin role tetap hanya untuk role sesi `superadmin`.
+- Katalog `user_roles` hanya memuat `user_roles.read`. Tidak ada mutation `user_roles`, jadi seeder permissions hanya menulis `user_roles.read`. Query `userRolesFindAllPaginated` memakai `PermissionsGuard` dengan `user_roles.read`. Superadmin lolos lewat bypass.
+- Daftar dan view user role scope tetap memakai `user_role_scopes.read` lewat `userRoleScopesFindAllPaginated` dan `userRoleScopesFindOne`. Dialog create dan update memuat dropdown User — role lewat `userRolesFindAllPaginated`, jadi role yang boleh membuat atau mengubah scope juga perlu `user_roles.read`. Izin itu ditetapkan manual. Tenant baru dan role yang sudah ada tidak mendapat `user_roles.read` secara otomatis.
+- Seeder permissions hanya upsert. Baris katalog lama yang sudah tidak dipakai, termasuk sisa izin tulis `user_roles` di database development, dihapus manual. Pembersihan itu tidak memakai migration.
+
+---
+
+## User diri sendiri dan role admin
+
+Izin `users.update` atau `users.delete` tidak membuka record pemanggil.
+
+- `usersUpdate`, `usersDelete`, `usersForceDelete`, `usersRestore`, dan `usersAssignRoles` menolak bila id target sama dengan user JWT. Pesan update mengarahkan ke `usersOwnUpdateProfile`.
+- Profil diri sendiri tetap `usersOwnUpdateProfile` (`firstName`, `lastName`, `phone`), plus `usersOwnAvatarUpdate`, `usersOwnAvatarDelete`, dan `authChangePassword`. Mutation itu tidak menerima `roleIds`.
+- Role `admin` hanya boleh ditambahkan oleh pemanggil yang role sesinya `superadmin`. Pemanggil lain yang menyimpan user yang sudah punya role admin tidak menghapus role itu.
+- `usersAssignRoles` dan `usersUpdate` yang mengirim `roleIds` boleh mengosongkan role user di tenant aktif. Create juga boleh tanpa role. Role admin yang dipertahankan untuk pemanggil non-superadmin, atau role superadmin yang sudah ada, tetap tidak dihapus.
+- Role `superadmin` tetap tidak bisa ditetapkan lewat `assignRoles`.
+- Tanda tangan mutation tidak berubah.
+- `usersImpersonate(targetUserId)` menolak sesi yang sudah membawa `impersonatedByUserId`: `Tidak dapat melakukan impersonate saat sedang dalam mode impersonate`. Impersonate ke diri sendiri dan ke akun superadmin tetap ditolak. Keluar tetap `usersExitImpersonate`.
+
+---
+
+## Pemindahan tenant user
+
+Tidak ada pencabutan tenant yang meninggalkan user tanpa tenant. Keluar dari satu tenant dilakukan sebagai pemindahan.
+
+- Mutation `usersMoveTenant` hanya untuk role sesi `superadmin`. Guard-nya `RolesGuard` dengan `@Roles(SUPERADMIN_ROLE_CODE)`. Akun yang juga punya superadmin tetapi sedang bertindak sebagai role lain ditolak.
+- Tenant sumber adalah `activeTenantId` pemanggil, bukan setiap keanggotaan user.
+- Input wajib: `userId`, `destinationTenantId`, dan `roleIds` minimal satu. Beberapa role boleh dipilih. Role yang dipilih menjadi role user pada tenant tujuan.
+- `removeSourceTenant` default `true`: keanggotaan, role, dan scope unit tenant sumber dihapus. Nilai `false` mempertahankan tenant sumber, sehingga user punya tenant sumber dan tenant tujuan.
+- Tenant tujuan harus berbeda dari tenant sumber, belum dihapus, dan belum dimiliki user. User harus anggota tenant sumber. Bila user sudah anggota tenant tujuan, mutation ditolak dengan `User already belongs to the destination tenant.`
+- Record diri sendiri dan akun yang punya role `superadmin` ditolak. Role `superadmin` tidak bisa ditetapkan. Role `admin` boleh ditetapkan karena pemanggil adalah superadmin.
+- Scope unit tidak dipilih pada langkah ini. Role tanpa scope di tenant tujuan melihat semua unit di tenant itu sampai scope diatur di halaman user role scopes.
+- User tidak boleh tersisa tanpa tenant. Cache user dihapus setelah pemindahan.
+- Bila tenant sumber dipertahankan dan keanggotaannya lebih awal serta sudah punya role, login berikutnya tetap membuka tenant sumber sampai user mengganti tenant. Bila tenant sumber dihapus saat user sedang masuk di tenant itu, refresh menolak tenant tersebut.
+- `usersMoveTenant` hanya menambah tenant yang belum dimiliki user. Tenant yang sudah dimiliki, termasuk keanggotaan tanpa role, ditolak dengan `User already belongs to the destination tenant.` Role pada keanggotaan yang sudah ada diisi lewat update user atau `usersAssignRoles` pada tenant itu.
+
+---
+
 ## Dokumentasi lainnya
 
 | Berkas | Isi |
 |--------|-----|
 | [MODULE-STRUCTURE-PATTERN.md](./MODULE-STRUCTURE-PATTERN.md) | Struktur modul NestJS / resource |
-| [AUTH-ACTIVE-ROLE.md](./AUTH-ACTIVE-ROLE.md) | Role aktif untuk UI (`activeRoleCode` di JWT; permission tetap union) |
+| [TENANCY-SHARED-SCHEMA.md](./TENANCY-SHARED-SCHEMA.md) | PostgreSQL, schema `public`, isolasi `tenantId` + JWT `activeTenantId`, RBAC per tenant |
+| [AUTH-ACTIVE-ROLE.md](./AUTH-ACTIVE-ROLE.md) | Sesi satu tenant, satu role, satu unit; izin mengikuti role aktif |
 | [FORCE-DELETE-POLICY.md](./FORCE-DELETE-POLICY.md) | Aturan backend force delete, FK behavior, permission, dan status saat soft delete |
 | [GRAPHQL-NAMING.md](./GRAPHQL-NAMING.md) | Konvensi Query & Mutation |
-| [PAGINATION-PATTERN.md](./PAGINATION-PATTERN.md) | Pagination GraphQL |
+| [PAGINATION-PATTERN.md](./PAGINATION-PATTERN.md) | Pagination GraphQL, termasuk daftar surat dan notifikasi belum dibaca |
 | [NOTES.md](./NOTES.md) | Catatan proyek |
 | [APPROVAL-WORKFLOW-DESIGN.md](./APPROVAL-WORKFLOW-DESIGN.md) | Desain alur approval |
 

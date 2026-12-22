@@ -12,7 +12,6 @@ export class PermissionsService {
 
   async findAll(): Promise<Permission[]> {
     return this.permissionRepository.find({
-      relations: ['roles'],
       order: { resource: 'ASC', action: 'ASC' },
     });
   }
@@ -20,21 +19,18 @@ export class PermissionsService {
   async findOne(id: number): Promise<Permission | null> {
     return this.permissionRepository.findOne({
       where: { id },
-      relations: ['roles'],
     });
   }
 
   async findByCode(code: string): Promise<Permission | null> {
     return this.permissionRepository.findOne({
       where: { code },
-      relations: ['roles'],
     });
   }
 
   async findByResource(resource: string): Promise<Permission[]> {
     return this.permissionRepository.find({
       where: { resource },
-      relations: ['roles'],
       order: { action: 'ASC' },
     });
   }
@@ -42,7 +38,6 @@ export class PermissionsService {
   async findByAction(action: string): Promise<Permission[]> {
     return this.permissionRepository.find({
       where: { action },
-      relations: ['roles'],
       order: { resource: 'ASC' },
     });
   }

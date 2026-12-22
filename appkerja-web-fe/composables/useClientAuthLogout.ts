@@ -1,4 +1,5 @@
 import { revokeSession } from "@/services/graphql/auth.service";
+import { clearUserPermissionsCache } from "@/services/graphql/user-permissions.service";
 
 /**
  * Hapus token sesi di browser lalu ke halaman login (sama logika tombol Logout di header).
@@ -39,6 +40,7 @@ export function useClientAuthLogout() {
       localStorage.removeItem("accessToken");
       localStorage.removeItem("refreshToken");
       sessionStorage.removeItem("tokenPurpose");
+      clearUserPermissionsCache();
     }
     await router.push("/auth/login");
   }

@@ -5,3 +5,4 @@ export * from './users-own-avatar-update.input.js';
 export * from './user-pagination.input.js';
 export * from './user-pagination-response.type.js';
 export * from './user-assign-roles.input.js';
+export * from './user-move-tenant.input.js';

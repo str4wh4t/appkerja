@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { exchangeSsoToken, loginWithCredentials } from '@/services/graphql/auth.service';
+import { clearUserPermissionsCache } from '@/services/graphql/user-permissions.service';
+import { NO_ROLE_PATH } from '@/utils/session-role';
 
 /*Social icons*/
 import google from '/images/svgs/google-icon.svg';
@@ -16,6 +18,8 @@ const loginError = ref('');
 const isSsoProcessing = ref(false);
 const passwordRules = ref([
   (v: string) => !!String(v || '').trim() || 'Password is required',
+  (v: string) =>
+    String(v || '').length >= 6 || 'Password must be at least 6 characters',
 ]);
 const userOrEmailRules = ref([
   (v: string) => !!String(v || '').trim() || 'Username or E-mail is required',
@@ -61,9 +65,14 @@ const persistAuthSession = (
     sessionStorage.removeItem('tokenPurpose');
   }
   sessionStorage.setItem('postLoginOverlay', '1');
+  clearUserPermissionsCache();
 };
 
-const navigateAfterLogin = () => {
+const navigateAfterLogin = (activeRoleCode?: string | null) => {
+  if (!String(activeRoleCode || "").trim()) {
+    router.push({ path: NO_ROLE_PATH });
+    return;
+  }
   router.push({ path: getSafeRedirectPath() });
 };
 
@@ -99,7 +108,7 @@ async function validate() {
     }
 
     persistAuthSession(accessToken, refreshToken);
-    navigateAfterLogin();
+    navigateAfterLogin(response.data?.authLogin?.activeRoleCode);
   } catch (error: any) {
     loginError.value = error?.message || 'Login failed. Please try again.';
   }
@@ -142,7 +151,7 @@ const handleSsoCallback = async () => {
       await router.push('/auth/complete-google-profile');
       return;
     }
-    navigateAfterLogin();
+    navigateAfterLogin(result.activeRoleCode);
   } catch (error: any) {
     loginError.value = error?.message || 'Failed to complete SSO login.';
     await router.replace({ path: route.path });

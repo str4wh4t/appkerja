@@ -37,7 +37,7 @@ export class UsersQuery {
     const descending = paginationInput?.descending ?? true;
     const roleIds = paginationInput?.roleIds;
     const userStatusIds = paginationInput?.userStatusIds;
-    const withDeleted = paginationInput?.withDeleted ?? false;
+    const isDeleted = paginationInput?.isDeleted ?? false;
 
     return this.usersService.findAllPaginated(
       page,
@@ -48,7 +48,7 @@ export class UsersQuery {
       roleIds,
       userStatusIds,
       viewer.activeTenantId,
-      withDeleted,
+      isDeleted,
     );
   }
 
@@ -59,10 +59,10 @@ export class UsersQuery {
     @CurrentUser() viewer: User,
     @Args('id', { type: () => ID, nullable: true }) id?: string,
     @Args('email', { type: () => String, nullable: true }) email?: string,
-    @Args('withDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
-    withDeleted?: boolean,
+    @Args('isDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
+    isDeleted?: boolean,
   ): Promise<User | null> {
-    const includeDeleted = Boolean(withDeleted);
+    const includeDeleted = Boolean(isDeleted);
     if (id != null) {
       const user = await this.usersService.findOne(
         id,

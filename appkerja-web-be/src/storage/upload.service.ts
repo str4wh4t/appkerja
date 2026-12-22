@@ -359,6 +359,37 @@ export class UploadService {
     return this.persistUpload(key, buffer, mime, false);
   }
 
+  /**
+   * Lampiran surat internal: PDF, JPEG, atau PNG. Bucket privat.
+   */
+  async saveMessageAttachmentFromUpload(
+    upload: FileUpload,
+    messageId: string,
+  ): Promise<{ storageUrl: string; mime: string; sizeBytes: number; fileName: string }> {
+    const mime = upload.mimetype.toLowerCase().trim();
+    const allowed = defaultAllowedMimeTypes();
+    if (!allowed.has(mime)) {
+      throw new BadRequestException(
+        'Attachment must be a PDF, JPEG, or PNG file.',
+      );
+    }
+    const ext = MIME_TO_EXT[mime];
+    const buffer = await this.readUploadToBuffer(upload);
+    const { label, maxBytes } = getDocumentUploadMaxFromConfig(
+      this.configService,
+    );
+    if (buffer.length > maxBytes) {
+      throw markErrorUploadStreamFullyConsumed(
+        new BadRequestException(`Ukuran file maksimal ${label}MB`),
+      );
+    }
+    const original = String(upload.filename || `attachment${ext}`).trim();
+    const fileName = original.slice(0, 255) || `attachment${ext}`;
+    const key = `message-attachments/${messageId}/${randomUUID()}${ext}`;
+    const storageUrl = await this.persistUpload(key, buffer, mime, false);
+    return { storageUrl, mime, sizeBytes: buffer.length, fileName };
+  }
+
   private async readUploadToBuffer(upload: FileUpload): Promise<Buffer> {
     const stream = upload.createReadStream();
     const chunks: Buffer[] = [];

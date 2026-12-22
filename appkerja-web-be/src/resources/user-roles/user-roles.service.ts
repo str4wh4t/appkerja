@@ -47,19 +47,12 @@ export class UserRolesService {
       .leftJoinAndSelect('userRole.userRoleScopes', 'userRoleScopes')
       .where('user.deletedAt IS NULL');
     if (activeTenantId) {
-      qb.andWhere(
-        `EXISTS (
-          SELECT 1 FROM user_tenants ut
-          WHERE ut.userId = user.id
-            AND ut.tenantId = :tenantId
-        )`,
-        { tenantId: activeTenantId },
-      );
+      qb.andWhere('userRole.tenantId = :tenantId', { tenantId: activeTenantId });
     }
 
     if (search) {
       qb.andWhere(
-        '(user.username LIKE :search OR user.email LIKE :search OR role.name LIKE :search OR role.code LIKE :search)',
+        '(user.username ILIKE :search OR user.email ILIKE :search OR role.name ILIKE :search OR role.code ILIKE :search)',
         { search: `%${search}%` },
       );
     }

@@ -8,14 +8,28 @@ Dokumen ini menjelaskan aturan implementasi tenancy dengan model shared database
 - Sumber tenant context adalah claim JWT `activeTenantId`.
 - Perubahan tenant aktif dilakukan lewat endpoint auth (`authSetActiveTenant`), bukan lewat input tenant pada mutation umum.
 
+## PostgreSQL
+
+- Database yang dipakai hanya PostgreSQL (`pg`). Tidak ada jalur MySQL.
+- Satu database `appkerja`, schema `public` (`SHARED_DB_SCHEMA`).
+- Semua tabel produk ada di `public`. Schema kostum `t_<tenants.code>` tidak dibuat sampai ada objek yang hanya milik satu tenant.
+- Isolasi tenant adalah kolom `tenantId` ditambah claim JWT `activeTenantId`. Bukan schema terpisah per tenant, dan bukan Row Level Security.
+- Instalasi baru memakai `database/migrations/1765000000000-CreatePublicSchema.ts`, lalu migrasi berikutnya. Surat internal dan notifikasi ada di `database/migrations/1766300000000-CreateMessagesAndNotifications.ts`. `synchronize` tetap `false`.
+- Dari container di network `app-bridge`, `DB_HOST=postgres-container`. Dari mesin host, nama itu tidak resolve; pakai `127.0.0.1` atau `localhost` pada port `5432`.
+- Object storage terpisah dari database: container bersama `minio-container`, bucket `appkerja-documents` dan `appkerja-public-documents`.
+
 ## Model Data
 
-- `users` dan `tenants` berelasi many-to-many melalui tabel `user_tenants`.
-- `roles` bersifat global (tidak punya kolom `tenantId`).
-- `permissions` bersifat global (tidak punya kolom `tenantId`).
-- Tenancy assignment disimpan di tabel pivot:
-  - `user_roles.tenantId`
-  - `role_permissions.tenantId`
+- `users` dan `tenants` berelasi melalui tabel `user_tenants`, unik `(userId, tenantId)`.
+- `roles` dan `permissions` bersifat global (tanpa kolom `tenantId`).
+- Penugasan per tenant:
+  - `user_roles` unik `(userId, roleId, tenantId)`
+  - `role_permissions` unik `(roleId, permissionId, tenantId)`
+- `units` milik satu tenant, unik `(tenantId, code)`. Induk (`parentId`) harus unit di tenant yang sama. `code` unit dan `code` tenant hanya boleh huruf, angka, titik (`.`), dan tanda hubung (`-`). Spasi dan simbol lain ditolak.
+- `user_role_scopes` anak dari baris `user_roles`. `scopeType` yang dipakai adalah `units`, dan `scopeId` harus unit di tenant yang sama.
+- `message_threads` dikelompokkan per tenant, pasangan user, dan subject. Subject yang berbeda membuat thread baru. Surat terikat pengirim dan penerima. Kirim dan balas memakai `activeTenantId`. Baca mengikuti peserta thread, termasuk setelah salah satu keluar dari tenant itu.
+- `Role.permissions` dan `User.roles` bukan `JoinTable`. Keduanya diisi di service menurut `activeTenantId`.
+- Cache Redis user berbentuk `user:{id}:{tenantId}`.
 
 ## Aturan Otorisasi Tenant
 
@@ -25,14 +39,27 @@ Dokumen ini menjelaskan aturan implementasi tenancy dengan model shared database
 
 ## Flow Operasional
 
-1. Login menghasilkan token dengan `activeTenantId` default.
-2. User dapat mengganti tenant aktif via `authSetActiveTenant`.
+1. Login menghasilkan token dengan `activeTenantId` default. Login password dan login Google memakai pemilihan yang sama. Akun non-superadmin tanpa tenant eksplisit membuka keanggotaan terawal yang sudah punya role. Bila keanggotaan pertama sudah punya role, tenant itu yang dibuka. Bila tidak ada keanggotaan yang punya role, login memakai keanggotaan terawal dan sesi tanpa role. Akun non-superadmin tanpa keanggotaan tenant, tenant yang hilang atau terhapus, dan tenant yang bukan milik user ditolak dengan `We can't sign in to your account`. Superadmin tanpa tenant valid juga ditolak dengan pesan yang sama.
+2. User dapat mengganti tenant aktif via `authSetActiveTenant`. `authMyTenants` untuk non-superadmin hanya menampilkan tenant keanggotaan yang sudah punya role. Ganti ke tenant tanpa role ditolak dengan `This tenant has no role for your account.` Superadmin tetap dapat memilih setiap tenant yang belum dihapus.
 3. Server menerbitkan token baru dengan `activeTenantId` terbaru.
 4. Mutation tenancy-sensitive mengeksekusi data sesuai tenant aktif tersebut.
 
 ## Catatan Implementasi
 
+- `PermissionsGuard` memakai izin role sesi (`activeRoleCode`) pada tenant aktif. Bypass superadmin hanya bila role sesi adalah `superadmin`.
+- Melihat katalog permission memakai `permissions.read`. Melihat daftar role dan izin tercentang memakai `roles.read` atau `permissions.read`. Mengubah izin role tetap hanya untuk role sesi `superadmin`.
+- Katalog `user_roles` hanya `user_roles.read`. Query `userRolesFindAllPaginated` memakai izin itu. Daftar dan view user role scope memakai `user_role_scopes.read`. Dropdown User — role pada dialog create dan update scope memakai `userRolesFindAllPaginated`, jadi butuh `user_roles.read`. Izin itu ditetapkan manual.
+- Penugasan role `superadmin` ikut dimuat meskipun barisnya tersimpan di tenant lain. Detail sesi ada di [AUTH-ACTIVE-ROLE.md](./AUTH-ACTIVE-ROLE.md).
 - Untuk operasi assign role/permission per tenant, tenant context diperlakukan sebagai konteks request aktif.
+- `rolesAssignPermissions` tetap menulis `role_permissions` hanya untuk `activeTenantId`. Tanda tangan mutation itu tidak berubah.
+- `rolesAssignPermissionsForAllTenants` hanya untuk role sesi `superadmin`. Mutation itu menulis set izin yang sama untuk role tersebut pada setiap tenant yang belum dihapus, lalu mengembalikan izin tenant aktif.
+- Tenant baru tidak menyalin `role_permissions`. Tenant itu mulai tanpa baris izin role sampai izin ditetapkan.
+- `rolesExportPermissions` mengembalikan JSON cadangan tenant aktif: `tenantCode`, `exportedAt`, dan `roles` berisi `roleCode` plus `permissionCodes`. Role `superadmin` tidak ikut. Hanya role sesi `superadmin`.
+- `rolesImportPermissions` menerima JSON itu dan mengganti izin role yang tercantum hanya pada tenant aktif. Role yang tidak ada di file tidak diubah. Kode role atau permission yang tidak dikenal ditolak. Hanya role sesi `superadmin`.
+- `rolesExportRolePermissions` mengembalikan JSON cadangan satu role pada tenant aktif. `rolesImportRolePermissions` mengganti izin role itu hanya pada tenant aktif. File satu role harus memakai `roleCode` yang sama. File cadangan tenant boleh dipakai bila memuat role itu; role lain di file itu tidak diubah.
+- `usersAssignRoles` boleh meninggalkan user tanpa role di tenant aktif. Role admin yang dipertahankan, atau role superadmin yang sudah ada, tetap tidak dihapus. Detail ada di [README.md](./README.md#user-diri-sendiri-dan-role-admin).
+- Pemindahan user antar tenant memakai `usersMoveTenant`. Hanya role sesi `superadmin`. Tenant sumber adalah `activeTenantId` pemanggil. Tenant tujuan harus tenant yang belum dimiliki user. Detail ada di [README.md](./README.md#pemindahan-tenant-user).
+- Surat internal tidak memakai izin `messages.*`. Kirim hanya ke anggota tenant aktif yang punya role. Daftar penerima menyembunyikan akun superadmin. Balasan ke akun superadmin ditolak, dan percakapan itu tetap bisa dibaca. Daftar Mail menampilkan surat akun itu di semua tenant. Subject yang berbeda ke orang yang sama membuat thread baru. Balasan memakai subject thread dan tidak mengubah subject itu. Detail ada di [README.md](./README.md#surat-internal-dan-notifikasi).
 - Seeder awal menyiapkan tenant default dan relasi awal user-tenant/user-role sesuai kebutuhan bootstrap.
 - Semua properti relasi entity tenancy (`users`, `tenants`, `user_tenants`, `user_roles`, dst.) mengikuti tipe `Relation<T>` agar konsisten dengan standar ESM TypeORM.
 - Referensi: [TypeORM FAQ - How to use TypeORM in ESM projects](https://typeorm.io/docs/help/faq#how-to-use-typeorm-in-esm-projects).
@@ -41,9 +68,8 @@ Dokumen ini menjelaskan aturan implementasi tenancy dengan model shared database
 
 - Inisiasi OAuth memakai endpoint `GET /auth/:tenantId/google`.
 - Callback Google tetap statis di `GET /auth/google/callback`; konteks tenant dibawa aman melalui `state` yang ditandatangani backend.
-- Setelah callback valid:
-  - user disinkronkan dari profil Google,
-  - membership `user_tenants` ke tenant aktif dipastikan ada,
-  - role `guest` dipastikan terpasang di `user_roles` untuk tenant tersebut.
+- Setelah callback valid, user disinkronkan dari profil Google.
+  - Akun baru mendapat membership dan role `guest` pada tenant OAuth.
+  - Akun yang sudah terdaftar masuk ke keanggotaan terawal yang sudah punya role. Bila keanggotaan pertama sudah punya role, tenant itu yang dibuka. Callback tidak menambah `guest` di tenant default.
 - Backend tidak mengirim access/refresh token di URL callback FE. Backend mengirim one-time `code` untuk ditukar melalui `POST /auth/google/exchange-code`.
 - Dokumen rinci: **[GOOGLE-SSO-TENANT-LOGIN.md](./GOOGLE-SSO-TENANT-LOGIN.md)**.

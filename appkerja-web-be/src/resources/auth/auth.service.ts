@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -11,14 +12,19 @@ import { In, IsNull, MoreThan, Repository } from 'typeorm';
 import { createHash, randomUUID } from 'crypto';
 import { UsersService } from '../users/users.service.js';
 import { User } from '../users/entities/user.entity.js';
-import { Role, SUPERADMIN_ROLE_CODE } from '../roles/entities/role.entity.js';
+import { SUPERADMIN_ROLE_CODE } from '../roles/entities/role.entity.js';
 import * as bcrypt from 'bcrypt';
 import { GoogleOauthService } from './services/index.js';
 import { Tenant } from '../tenants/entities/tenant.entity.js';
 import { UserTenant } from '../tenants/entities/user-tenant.entity.js';
+import { UserRole } from '../user-roles/entities/user-role.entity.js';
 import { RedisService } from '../../redis/redis.service.js';
 import { AuthSession } from './entities/index.js';
 import { AuthSessionType } from './dto/auth-session.type.js';
+import {
+  resolveSessionSelection,
+  type SessionSelection,
+} from './session-access.js';
 
 type GoogleOauthStatePayload = {
   type: 'google_oauth_state';
@@ -28,12 +34,18 @@ type GoogleOauthStatePayload = {
 
 type GoogleCallbackResult = {
   user: User;
+  /** Tenant pada state OAuth. Dipakai di URL redirect, bukan untuk sesi user yang sudah terdaftar. */
   tenantId: string;
+  /**
+   * Tenant sesi. Null bila user sudah terdaftar: login memakai keanggotaan yang sudah ada.
+   * Terisi hanya untuk akun yang baru dibuat pada callback ini.
+   */
+  sessionTenantId: string | null;
 };
 
 type LoginExchangePayload = {
   userId: string;
-  tenantId: string;
+  tenantId: string | null;
 };
 
 type AuthClientMeta = {
@@ -55,11 +67,19 @@ export class AuthService {
     private readonly tenantRepository: Repository<Tenant>,
     @InjectRepository(UserTenant)
     private readonly userTenantRepository: Repository<UserTenant>,
-    @InjectRepository(Role)
-    private readonly roleRepository: Repository<Role>,
+    @InjectRepository(UserRole)
+    private readonly userRoleRepository: Repository<UserRole>,
     @InjectRepository(AuthSession)
     private readonly authSessionRepository: Repository<AuthSession>,
   ) {}
+
+  private readonly logger = new Logger(AuthService.name);
+
+  private logAuthFailure(action: string, error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    const stack = error instanceof Error ? error.stack : undefined;
+    this.logger.error(`${action}: ${message}`, stack);
+  }
 
   private readonly loginCodeMemoryStore = new Map<
     string,
@@ -369,24 +389,7 @@ export class AuthService {
     userId: string,
     tenantId: string,
   ): Promise<void> {
-    const guestRole = await this.roleRepository.findOne({
-      where: { code: 'guest' },
-    });
-    if (!guestRole) {
-      throw new BadRequestException(
-        'Role "guest" belum tersedia. Jalankan roles seeder terlebih dahulu.',
-      );
-    }
-
-    await this.roleRepository.manager.query(
-      `
-      INSERT INTO user_roles (userId, roleId, tenantId)
-      VALUES (?, ?, ?)
-      ON DUPLICATE KEY UPDATE tenantId = VALUES(tenantId)
-      `,
-      [userId, guestRole.id, tenantId],
-    );
-    await this.usersService.invalidateUserCache(userId);
+    await this.usersService.ensureRoleAssignment(userId, 'guest', tenantId);
   }
 
   private async storeOneTimeLoginCode(
@@ -434,10 +437,37 @@ export class AuthService {
     return found.payload;
   }
 
+  private async tenantHasAssignedRole(
+    userId: string,
+    tenantId: string,
+  ): Promise<boolean> {
+    const count = await this.userRoleRepository.count({
+      where: { userId, tenantId },
+    });
+    return count > 0;
+  }
+
+  private async listValidMembershipTenantIds(userId: string): Promise<string[]> {
+    const memberships = await this.userTenantRepository.find({
+      where: { userId },
+      order: { createdAt: 'ASC' },
+    });
+    const tenantIds: string[] = [];
+    for (const membership of memberships) {
+      const tenant = await this.tenantRepository.findOne({
+        where: { id: membership.tenantId, deletedAt: IsNull() },
+      });
+      if (tenant) {
+        tenantIds.push(membership.tenantId);
+      }
+    }
+    return tenantIds;
+  }
+
   private async resolveDefaultActiveTenantId(
     user: User,
   ): Promise<string | null> {
-    if (this.usersService.hasRole(user, SUPERADMIN_ROLE_CODE)) {
+    if (await this.usersService.isSuperadmin(user.id)) {
       const firstTenant = await this.tenantRepository.findOne({
         where: { deletedAt: IsNull() },
         order: { createdAt: 'ASC' },
@@ -445,30 +475,32 @@ export class AuthService {
       return firstTenant?.id ?? null;
     }
 
-    const membership = await this.userTenantRepository.findOne({
-      where: { userId: user.id },
-      order: { createdAt: 'ASC' },
-    });
-    return membership?.tenantId ?? null;
+    const tenantIds = await this.listValidMembershipTenantIds(user.id);
+    for (const tenantId of tenantIds) {
+      if (await this.tenantHasAssignedRole(user.id, tenantId)) {
+        return tenantId;
+      }
+    }
+    return tenantIds[0] ?? null;
   }
 
   private async assertActiveTenantBelongsToUser(
     user: User,
     activeTenantIdRaw?: string | null,
-  ): Promise<string | null> {
+  ): Promise<string> {
     const normalized = this.normalizeActiveTenantIdInput(activeTenantIdRaw);
     const targetTenantId =
       normalized ?? (await this.resolveDefaultActiveTenantId(user));
     if (!targetTenantId) {
-      return null;
+      throw new BadRequestException("We can't sign in to your account");
     }
 
-    if (this.usersService.hasRole(user, SUPERADMIN_ROLE_CODE)) {
+    if (await this.usersService.isSuperadmin(user.id)) {
       const tenant = await this.tenantRepository.findOne({
         where: { id: targetTenantId, deletedAt: IsNull() },
       });
       if (!tenant) {
-        throw new BadRequestException('activeTenantId tidak valid');
+        throw new BadRequestException("We can't sign in to your account");
       }
       return targetTenantId;
     }
@@ -477,37 +509,37 @@ export class AuthService {
       where: { id: targetTenantId, deletedAt: IsNull() },
     });
     if (!tenant) {
-      throw new BadRequestException('activeTenantId tidak valid');
+      throw new BadRequestException("We can't sign in to your account");
     }
 
     const membership = await this.userTenantRepository.findOne({
       where: { userId: user.id, tenantId: targetTenantId },
     });
     if (!membership) {
-      throw new BadRequestException(
-        `activeTenantId "${targetTenantId}" bukan tenant yang dimiliki user`,
-      );
+      throw new BadRequestException("We can't sign in to your account");
     }
     return targetTenantId;
   }
 
   async findAccessibleTenants(user: User): Promise<Tenant[]> {
-    if (this.usersService.hasRole(user, SUPERADMIN_ROLE_CODE)) {
+    if (await this.usersService.isSuperadmin(user.id)) {
       return this.tenantRepository.find({
         where: { deletedAt: IsNull() },
         order: { name: 'ASC' },
       });
     }
-    const memberships = await this.userTenantRepository.find({
-      where: { userId: user.id },
-      order: { createdAt: 'ASC' },
-    });
-    if (memberships.length === 0) {
+    const tenantIds = await this.listValidMembershipTenantIds(user.id);
+    const tenantIdsWithRole: string[] = [];
+    for (const tenantId of tenantIds) {
+      if (await this.tenantHasAssignedRole(user.id, tenantId)) {
+        tenantIdsWithRole.push(tenantId);
+      }
+    }
+    if (tenantIdsWithRole.length === 0) {
       return [];
     }
-    const tenantIds = [...new Set(memberships.map((m) => m.tenantId))];
     return this.tenantRepository.find({
-      where: { id: In(tenantIds), deletedAt: IsNull() },
+      where: { id: In(tenantIdsWithRole), deletedAt: IsNull() },
       order: { name: 'ASC' },
     });
   }
@@ -525,23 +557,53 @@ export class AuthService {
   }
 
   /**
-   * Pastikan activeRoleCode (jika non-null) ada di user.roles[].code.
-   * Tidak mempengaruhi permission (tetap union di PermissionsGuard).
+   * Role dan unit sesi. Role kosong memakai penugasan pertama.
+   * Unit kosong memakai scope unit pertama, atau null bila role tidak berscope.
    */
-  private assertActiveRoleBelongsToUser(
+  private selectSession(
     user: User,
-    activeRoleCode: string | null,
-  ): string | null {
-    if (activeRoleCode === null) {
-      return null;
+    requestedRole: string | null,
+    requestedUnit: string | null,
+  ) {
+    return resolveSessionSelection(
+      user.userRoles ?? [],
+      requestedRole,
+      requestedUnit,
+    );
+  }
+
+  /**
+   * Scope unit yang sudah dihapus tidak boleh menggagalkan refresh.
+   * Role yang sudah tidak dimiliki tetap ditolak.
+   */
+  private isStaleUnitSelection(error: unknown): boolean {
+    if (!(error instanceof BadRequestException)) {
+      return false;
     }
-    const codes = (user.roles ?? []).map((r) => r.code);
-    if (!codes.includes(activeRoleCode)) {
-      throw new BadRequestException(
-        `activeRoleCode "${activeRoleCode}" bukan role yang dimiliki user`,
-      );
+    const response = error.getResponse();
+    const message =
+      typeof response === 'string'
+        ? response
+        : String((response as { message?: unknown }).message ?? '');
+    return (
+      message.includes('tidak memiliki unit scope') ||
+      message.includes('bukan scope dari role')
+    );
+  }
+
+  private selectPreservedSession(
+    user: User,
+    requestedRole: string | null,
+    requestedUnit: string | null,
+  ): SessionSelection {
+    try {
+      return this.selectSession(user, requestedRole, requestedUnit);
+    } catch (error) {
+      if (requestedUnit && this.isStaleUnitSelection(error)) {
+        return this.selectSession(user, requestedRole, null);
+      }
+      throw error;
     }
-    return activeRoleCode;
   }
 
   async generateAccessToken(
@@ -550,6 +612,7 @@ export class AuthService {
       impersonatedByUserId?: string | null;
       activeRoleCode?: string | null;
       activeTenantId?: string | null;
+      activeUnitId?: string | null;
       /** Token terbatas: hanya endpoint onboarding Google. */
       purpose?: string | null;
       sessionId?: string | null;
@@ -572,6 +635,9 @@ export class AuthService {
     if (options?.activeTenantId != null && options.activeTenantId.length > 0) {
       payload.activeTenantId = options.activeTenantId;
     }
+    if (options?.activeUnitId != null && options.activeUnitId.length > 0) {
+      payload.activeUnitId = options.activeUnitId;
+    }
     if (options?.purpose != null && String(options.purpose).length > 0) {
       payload.purpose = String(options.purpose);
     }
@@ -591,6 +657,7 @@ export class AuthService {
       impersonatedByUserId?: string | null;
       activeRoleCode?: string | null;
       activeTenantId?: string | null;
+      activeUnitId?: string | null;
       purpose?: string | null;
       sessionId?: string | null;
     },
@@ -609,6 +676,9 @@ export class AuthService {
     }
     if (options?.activeTenantId != null && options.activeTenantId.length > 0) {
       payload.activeTenantId = options.activeTenantId;
+    }
+    if (options?.activeUnitId != null && options.activeUnitId.length > 0) {
+      payload.activeUnitId = options.activeUnitId;
     }
     if (options?.purpose != null && String(options.purpose).length > 0) {
       payload.purpose = String(options.purpose);
@@ -634,19 +704,32 @@ export class AuthService {
       impersonatedByUserId?: string | null;
       activeRoleCode?: string | null;
       activeTenantId?: string | null;
+      activeUnitId?: string | null;
       purpose?: string | null;
       sessionId?: string | null;
       clientMeta?: AuthClientMeta | null;
     },
   ) {
-    const normalized = this.normalizeActiveRoleCodeInput(
-      options?.activeRoleCode,
-    );
-    const activeRoleCode = this.assertActiveRoleBelongsToUser(user, normalized);
     const activeTenantId = await this.assertActiveTenantBelongsToUser(
       user,
       options?.activeTenantId,
     );
+    const scoped = await this.usersService.findOne(
+      user.id,
+      activeTenantId,
+      false,
+      { enforceMembership: false },
+    );
+    if (!scoped) {
+      throw new UnauthorizedException('User not found');
+    }
+    const selection = this.selectSession(
+      scoped,
+      this.normalizeActiveRoleCodeInput(options?.activeRoleCode),
+      this.normalizeActiveTenantIdInput(options?.activeUnitId),
+    );
+    const activeRoleCode = selection.activeRoleCode;
+    const activeUnitId = selection.activeUnitId;
 
     const purpose =
       options?.purpose != null && String(options.purpose).trim().length > 0
@@ -655,35 +738,33 @@ export class AuthService {
 
     const sessionId = String(options?.sessionId || '').trim() || randomUUID();
 
-    const accessToken = await this.generateAccessToken(user, {
+    const accessToken = await this.generateAccessToken(scoped, {
       impersonatedByUserId: options?.impersonatedByUserId,
       activeRoleCode,
       activeTenantId,
+      activeUnitId,
       purpose,
       sessionId,
     });
-    const refreshToken = await this.generateRefreshToken(user, {
+    const refreshToken = await this.generateRefreshToken(scoped, {
       impersonatedByUserId: options?.impersonatedByUserId,
       activeRoleCode,
       activeTenantId,
+      activeUnitId,
       purpose,
       sessionId,
     });
     await this.createOrRotateSession({
       sessionId,
-      user,
+      user: scoped,
       refreshToken,
       clientMeta: options?.clientMeta,
     });
     const jwtConfig = this.configService.get<any>('app.jwt');
 
-    // Get full user with relations
-    const fullUser = await this.usersService.findOne(user.id);
-    if (!fullUser) {
-      throw new Error('User not found');
-    }
+    const fullUser = scoped;
 
-    Object.assign(fullUser, { activeRoleCode, activeTenantId });
+    Object.assign(fullUser, { activeRoleCode, activeTenantId, activeUnitId });
 
     return {
       access_token: accessToken,
@@ -693,14 +774,20 @@ export class AuthService {
       user: fullUser,
       activeRoleCode,
       activeTenantId,
+      activeUnitId,
       sessionId,
     };
   }
 
   async getGoogleAuthorizationUrl(tenantCodeRaw?: string): Promise<string> {
-    const tenant = await this.resolveTenantForGoogleFlow(tenantCodeRaw);
-    const state = this.buildGoogleAuthState(tenant.id);
-    return this.googleOauthService.getAuthUrl(state);
+    try {
+      const tenant = await this.resolveTenantForGoogleFlow(tenantCodeRaw);
+      const state = this.buildGoogleAuthState(tenant.id);
+      return this.googleOauthService.getAuthUrl(state);
+    } catch (error) {
+      this.logAuthFailure('Google login start failed', error);
+      throw error;
+    }
   }
 
   /**
@@ -730,7 +817,7 @@ export class AuthService {
       throw new UnauthorizedException('Email Google belum terverifikasi.');
     }
 
-    const user = await this.usersService.syncFromGoogle({
+    const synced = await this.usersService.syncFromGoogle({
       googleId: userInfo.sub,
       email: userInfo.email.toLowerCase(),
       firstName: userInfo.given_name,
@@ -738,6 +825,7 @@ export class AuthService {
       isEmailVerified: userInfo.email_verified,
       picture: userInfo.picture,
     });
+    const user = synced.user;
 
     const needsGoogleOnboarding = this.canContinueGoogleOnboarding(user);
     if (
@@ -747,18 +835,21 @@ export class AuthService {
       throw new UnauthorizedException('User account is not active');
     }
 
-    await this.ensureUserTenantMembership(user.id, tenant.id);
-    await this.ensureGuestRoleAssignment(user.id, tenant.id);
+    if (synced.created) {
+      await this.ensureUserTenantMembership(user.id, tenant.id);
+      await this.ensureGuestRoleAssignment(user.id, tenant.id);
+    }
 
     return {
       user,
       tenantId: tenant.id,
+      sessionTenantId: synced.created ? tenant.id : null,
     };
   }
 
   async createGoogleLoginExchangeCode(
     user: User,
-    tenantId: string,
+    tenantId: string | null,
   ): Promise<string> {
     return this.storeOneTimeLoginCode({
       userId: user.id,
@@ -767,31 +858,39 @@ export class AuthService {
   }
 
   async exchangeGoogleLoginCode(code: string) {
-    const payload = await this.consumeOneTimeLoginCode(code);
-    const user = await this.usersService.findOne(payload.userId);
-    if (!user) {
-      throw new UnauthorizedException('User tidak ditemukan.');
-    }
-    const needsGoogleOnboarding = this.canContinueGoogleOnboarding(user);
-    if (
-      user.status?.code !== 'active' &&
-      !(user.status?.code === 'inactive' && needsGoogleOnboarding)
-    ) {
-      throw new UnauthorizedException('User account is not active');
-    }
-    if (needsGoogleOnboarding) {
+    try {
+      const payload = await this.consumeOneTimeLoginCode(code);
+      const user = await this.usersService.findOne(payload.userId);
+      if (!user) {
+        throw new UnauthorizedException('User tidak ditemukan.');
+      }
+      const needsGoogleOnboarding = this.canContinueGoogleOnboarding(user);
+      if (
+        user.status?.code !== 'active' &&
+        !(user.status?.code === 'inactive' && needsGoogleOnboarding)
+      ) {
+        throw new UnauthorizedException('User account is not active');
+      }
+      const sessionTenantId = payload.tenantId?.trim() || null;
+      if (needsGoogleOnboarding) {
+        return {
+          ...(await this.login(user, {
+            ...(sessionTenantId ? { activeTenantId: sessionTenantId } : {}),
+            purpose: 'google_onboarding',
+          })),
+          token_purpose: 'google_onboarding' as const,
+        };
+      }
       return {
         ...(await this.login(user, {
-          activeTenantId: payload.tenantId,
-          purpose: 'google_onboarding',
+          ...(sessionTenantId ? { activeTenantId: sessionTenantId } : {}),
         })),
-        token_purpose: 'google_onboarding' as const,
+        token_purpose: null as string | null,
       };
+    } catch (error) {
+      this.logAuthFailure('Google login exchange failed', error);
+      throw error;
     }
-    return {
-      ...(await this.login(user, { activeTenantId: payload.tenantId })),
-      token_purpose: null as string | null,
-    };
   }
 
   /**
@@ -866,8 +965,13 @@ export class AuthService {
     password: string,
     clientMeta?: AuthClientMeta | null,
   ) {
-    const user = await this.validateUser(usernameOrEmail, password);
-    return this.login(user, { clientMeta });
+    try {
+      const user = await this.validateUser(usernameOrEmail, password);
+      return await this.login(user, { clientMeta });
+    } catch (error) {
+      this.logAuthFailure('Password login failed', error);
+      throw error;
+    }
   }
 
   /**
@@ -886,8 +990,8 @@ export class AuthService {
   }
 
   /**
-   * Ganti role aktif untuk konteks UI; menerbitkan access + refresh token baru
-   * dengan claim activeRoleCode (permission tetap union semua role).
+   * Ganti role dan unit sesi. Token baru membawa kombinasi itu.
+   * Izin mengikuti role yang dipilih pada tenant aktif.
    */
   async setActiveRole(
     currentUser: User & {
@@ -895,8 +999,14 @@ export class AuthService {
       jwtSessionId?: string | null;
     },
     activeRoleCodeRaw: string,
+    activeUnitIdRaw?: string | null,
   ) {
-    const fullUser = await this.usersService.findOne(currentUser.id);
+    const fullUser = await this.usersService.findOne(
+      currentUser.id,
+      currentUser.activeTenantId,
+      false,
+      { enforceMembership: false },
+    );
     if (!fullUser) {
       throw new UnauthorizedException('User not found');
     }
@@ -904,13 +1014,10 @@ export class AuthService {
     if (normalized === null) {
       throw new BadRequestException('activeRoleCode wajib diisi');
     }
-    const activeRoleCode = this.assertActiveRoleBelongsToUser(
-      fullUser,
-      normalized,
-    );
     return this.login(fullUser, {
       impersonatedByUserId: currentUser.impersonatedByUserId ?? null,
-      activeRoleCode,
+      activeRoleCode: normalized,
+      activeUnitId: activeUnitIdRaw ?? null,
       activeTenantId: currentUser.activeTenantId ?? null,
       sessionId: currentUser.jwtSessionId ?? null,
     });
@@ -931,12 +1038,16 @@ export class AuthService {
       fullUser,
       activeTenantIdRaw,
     );
-    if (!activeTenantId) {
-      throw new BadRequestException('activeTenantId wajib diisi');
+    if (
+      !(await this.usersService.isSuperadmin(fullUser.id)) &&
+      !(await this.tenantHasAssignedRole(fullUser.id, activeTenantId))
+    ) {
+      throw new BadRequestException(
+        'This tenant has no role for your account.',
+      );
     }
     return this.login(fullUser, {
       impersonatedByUserId: currentUser.impersonatedByUserId ?? null,
-      activeRoleCode: currentUser.activeRoleCode ?? null,
       activeTenantId,
       sessionId: currentUser.jwtSessionId ?? null,
     });
@@ -961,34 +1072,50 @@ export class AuthService {
 
       const sid = String(payload.sid || '').trim() || randomUUID();
 
-      // Get user from database
-      const user = await this.usersService.findOne(payload.sub);
-      if (!user) {
+      const account = await this.usersService.findOne(payload.sub, null, false, {
+        enforceMembership: false,
+      });
+      if (!account) {
         throw new UnauthorizedException('User not found');
       }
 
-      const needsGoogleOnboarding = this.canContinueGoogleOnboarding(user);
+      const needsGoogleOnboarding = this.canContinueGoogleOnboarding(account);
       const isGoogleOnboardingToken = payload.purpose === 'google_onboarding';
 
-      // Check if user is active (allow inactive only for onboarding token flow)
       if (
-        user.status?.code !== 'active' &&
-        !(isGoogleOnboardingToken && user.status?.code === 'inactive' && needsGoogleOnboarding)
+        account.status?.code !== 'active' &&
+        !(isGoogleOnboardingToken && account.status?.code === 'inactive' && needsGoogleOnboarding)
       ) {
         throw new UnauthorizedException('User account is not active');
       }
 
-      const preservedActive = this.normalizeActiveRoleCodeInput(
-        payload.activeRoleCode as string | undefined,
-      );
-      const activeRoleCode = this.assertActiveRoleBelongsToUser(
-        user,
-        preservedActive,
-      );
       const activeTenantId = await this.assertActiveTenantBelongsToUser(
-        user,
+        account,
         (payload.activeTenantId as string | undefined) ?? null,
       );
+      const user = await this.usersService.findOne(
+        payload.sub,
+        activeTenantId,
+        false,
+        { enforceMembership: false },
+      );
+      if (!user) {
+        throw new UnauthorizedException('User not found');
+      }
+
+      const preservedRole = this.normalizeActiveRoleCodeInput(
+        payload.activeRoleCode as string | undefined,
+      );
+      const preservedUnit = this.normalizeActiveTenantIdInput(
+        payload.activeUnitId as string | undefined,
+      );
+      const selection = this.selectPreservedSession(
+        user,
+        preservedRole,
+        preservedUnit,
+      );
+      const activeRoleCode = selection.activeRoleCode;
+      const activeUnitId = selection.activeUnitId;
 
       const purposeRaw = payload.purpose;
       const purpose =
@@ -1015,6 +1142,7 @@ export class AuthService {
         impersonatedByUserId: payload.impersonatedByUserId ?? null,
         activeRoleCode,
         activeTenantId,
+        activeUnitId,
         purpose,
         sessionId: sid,
       });
@@ -1024,6 +1152,7 @@ export class AuthService {
         impersonatedByUserId: payload.impersonatedByUserId ?? null,
         activeRoleCode,
         activeTenantId,
+        activeUnitId,
         purpose,
         sessionId: sid,
       });
@@ -1040,27 +1169,44 @@ export class AuthService {
         expires_in: jwtConfig.expiresIn,
         activeRoleCode,
         activeTenantId,
+        activeUnitId,
         sessionId: sid,
       };
     } catch (error: any) {
       if (error.name === 'TokenExpiredError') {
+        this.logAuthFailure('Refresh token failed', error);
         throw new UnauthorizedException('Refresh token has expired');
       }
       if (error.name === 'JsonWebTokenError') {
+        this.logAuthFailure('Refresh token failed', error);
         throw new UnauthorizedException('Invalid refresh token');
       }
+      this.logAuthFailure('Refresh token failed', error);
       throw error;
     }
   }
 
-  async impersonate(currentUser: User, targetUserId: string) {
+  async impersonate(
+    currentUser: User & { impersonatedByUserId?: string | null },
+    targetUserId: string,
+  ) {
+    if (currentUser.impersonatedByUserId) {
+      throw new BadRequestException(
+        'Tidak dapat melakukan impersonate saat sedang dalam mode impersonate',
+      );
+    }
     if (currentUser.id === targetUserId) {
       throw new BadRequestException(
         'Tidak dapat melakukan impersonate ke user sendiri',
       );
     }
 
-    const targetUser = await this.usersService.findOne(targetUserId);
+    const targetUser = await this.usersService.findOne(
+      targetUserId,
+      currentUser.activeTenantId,
+      false,
+      { enforceMembership: true },
+    );
     if (!targetUser) {
       throw new UnauthorizedException('Target user tidak ditemukan');
     }
@@ -1092,7 +1238,12 @@ export class AuthService {
       throw new BadRequestException('Saat ini tidak dalam mode impersonate');
     }
 
-    const originalUser = await this.usersService.findOne(originalUserId);
+    const originalUser = await this.usersService.findOne(
+      originalUserId,
+      currentUser.activeTenantId,
+      false,
+      { enforceMembership: false },
+    );
     if (!originalUser) {
       throw new UnauthorizedException('User asli tidak ditemukan');
     }

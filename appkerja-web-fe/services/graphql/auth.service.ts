@@ -53,9 +53,15 @@ type UserMeResponse = {
     needsGoogleProfileCompletion?: boolean | null;
     activeRoleCode?: string | null;
     activeTenantId?: string | null;
+    activeUnitId?: string | null;
     roles?: Array<{
       code?: string | null;
+      name?: string | null;
       permissions?: Array<{ code?: string | null }> | null;
+      unitScopes?: Array<{
+        unitId?: string | null;
+        label?: string | null;
+      }> | null;
     }> | null;
   };
 };
@@ -233,10 +239,16 @@ const USER_ME_QUERY = gql`
       needsGoogleProfileCompletion
       activeRoleCode
       activeTenantId
+      activeUnitId
       roles {
         code
+        name
         permissions {
           code
+        }
+        unitScopes {
+          unitId
+          label
         }
       }
     }
@@ -505,4 +517,50 @@ export const impersonateUser = async (targetUserId: string) => {
 
 export const exitImpersonateUser = async () => {
   return gqlMutation<ExitImpersonateResponse>(USERS_EXIT_IMPERSONATE_MUTATION);
+};
+
+type SetActiveRoleResponse = {
+  authSetActiveRole: {
+    access_token: string;
+    refresh_token: string;
+    expires_in: string;
+    token_type: string;
+    activeRoleCode?: string | null;
+    activeUnitId?: string | null;
+  };
+};
+
+type SetActiveRoleVariables = {
+  authSetActiveRoleInput: {
+    activeRoleCode: string;
+    activeUnitId?: string | null;
+  };
+};
+
+const AUTH_SET_ACTIVE_ROLE_MUTATION = gql`
+  mutation AuthSetActiveRole($authSetActiveRoleInput: AuthSetActiveRoleInput!) {
+    authSetActiveRole(authSetActiveRoleInput: $authSetActiveRoleInput) {
+      access_token
+      refresh_token
+      expires_in
+      token_type
+      activeRoleCode
+      activeUnitId
+    }
+  }
+`;
+
+export const setActiveRole = async (
+  activeRoleCode: string,
+  activeUnitId?: string | null,
+) => {
+  return gqlMutation<SetActiveRoleResponse, SetActiveRoleVariables>(
+    AUTH_SET_ACTIVE_ROLE_MUTATION,
+    {
+      authSetActiveRoleInput: {
+        activeRoleCode,
+        ...(activeUnitId ? { activeUnitId } : {}),
+      },
+    },
+  );
 };

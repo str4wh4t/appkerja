@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { completeSsoOnboarding, getUserMe } from "@/services/graphql/auth.service";
+import { NO_ROLE_PATH, sessionHasActiveRole } from "@/utils/session-role";
 
 definePageMeta({
   layout: "blank",
@@ -130,7 +131,9 @@ const load = async () => {
       if (import.meta.client) {
         sessionStorage.removeItem("tokenPurpose");
       }
-      await router.replace("/dashboards/dashboard");
+      await router.replace(
+        sessionHasActiveRole(me) ? "/dashboards/dashboard" : NO_ROLE_PATH,
+      );
       return;
     }
     firstName.value = me.firstName ?? "";
@@ -179,6 +182,10 @@ const submit = async () => {
       return;
     }
     persistFullSession(access, login?.refresh_token ?? null);
+    if (!String(login?.activeRoleCode || "").trim()) {
+      await router.push(NO_ROLE_PATH);
+      return;
+    }
     const redirect = route.query.redirect;
     const raw = Array.isArray(redirect) ? redirect[0] : redirect;
     const target =
@@ -243,6 +250,7 @@ onMounted(() => {
                                 />
                                 <v-form
                                     v-else-if="profileLoaded && (!loadError || username)"
+                                    id="complete-google-profile-form"
                                     ref="formRef"
                                     validate-on="input lazy"
                                     class="mt-2"

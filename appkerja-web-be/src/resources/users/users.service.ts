@@ -5,25 +5,36 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull, In, Like, SelectQueryBuilder } from 'typeorm';
+import { Repository, IsNull, In, Not, SelectQueryBuilder } from 'typeorm';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { User, UserStatus } from './entities/index.js';
-import { Role, SUPERADMIN_ROLE_CODE } from '../roles/entities/role.entity.js';
+import {
+  ADMIN_ROLE_CODE,
+  Role,
+  SUPERADMIN_ROLE_CODE,
+} from '../roles/entities/role.entity.js';
 import { RedisService } from '../../redis/redis.service.js';
 import { UploadService } from '../../storage/upload.service.js';
 import { FileUpload } from 'graphql-upload-ts';
 import { Tenant } from '../tenants/entities/tenant.entity.js';
 import { UserTenant } from '../tenants/entities/user-tenant.entity.js';
+import { UserRole } from '../user-roles/entities/user-role.entity.js';
+import { RolePermission } from '../permissions/entities/role-permission.entity.js';
+import { Permission } from '../permissions/entities/permission.entity.js';
+import { Unit } from '../units/entities/unit.entity.js';
+import { UserMoveTenantInput } from './dto/user-move-tenant.input.js';
+import {
+  activeRolePermissionCodes,
+  isActiveSuperadmin,
+  sortedUnitScopes,
+} from '../auth/session-access.js';
 
 /**
- * Relasi untuk JWT validate + cache Redis.
- *
- * - `user_role_scopes` selalu anak dari baris `user_roles` (UserRole), **bukan** FK langsung ke `users` atau `roles`.
- * - Rantai load: `userRoles` → `userRoles.userRoleScopes` (+ `userRoles.role` untuk konteks role per baris).
- * - `roles` / `roles.permissions` = hak akses lewat relasi role–permission (terpisah dari baris scope per `user_roles`).
- * - Jangan tambahkan `userRoles.user` (sirkular ke User).
+ * Role dan permission diisi manual menurut `activeTenantId`.
+ * `user_role_scopes` tetap anak dari baris `user_roles`.
+ * Jangan load `userRoles.user` (sirkular ke User).
  */
 /** URL foto Google userinfo — hanya HTTPS. */
 function googleProfilePictureUrl(raw?: string | null): string | undefined {
@@ -34,15 +45,7 @@ function googleProfilePictureUrl(raw?: string | null): string | undefined {
   return s;
 }
 
-export const USER_AUTH_LOAD_RELATIONS: string[] = [
-  'status',
-  'roles',
-  'roles.permissions',
-  'tenants',
-  'userRoles',
-  'userRoles.userRoleScopes',
-  'userRoles.role',
-];
+export const USER_AUTH_LOAD_RELATIONS: string[] = ['status'];
 
 @Injectable()
 export class UsersService {
@@ -57,6 +60,12 @@ export class UsersService {
     private readonly tenantRepository: Repository<Tenant>,
     @InjectRepository(UserTenant)
     private readonly userTenantRepository: Repository<UserTenant>,
+    @InjectRepository(UserRole)
+    private readonly userRoleRepository: Repository<UserRole>,
+    @InjectRepository(RolePermission)
+    private readonly rolePermissionRepository: Repository<RolePermission>,
+    @InjectRepository(Unit)
+    private readonly unitRepository: Repository<Unit>,
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
     private readonly uploadService: UploadService,
@@ -77,6 +86,170 @@ export class UsersService {
     return tenant?.id ?? null;
   }
 
+  async isSuperadmin(userId: string): Promise<boolean> {
+    const role = await this.roleRepository.findOne({
+      where: { code: SUPERADMIN_ROLE_CODE },
+    });
+    if (!role) {
+      return false;
+    }
+    const assignment = await this.userRoleRepository.findOne({
+      where: { userId, roleId: role.id },
+    });
+    return Boolean(assignment);
+  }
+
+  /**
+   * Role, permission, dan daftar tenant untuk satu `activeTenantId`.
+   * Penugasan superadmin ikut walau barisnya tersimpan di tenant lain.
+   */
+  async attachTenantScopedRoles(
+    user: User,
+    tenantId: string | null | undefined,
+  ): Promise<User> {
+    const activeTenantId = this.resolveTenantId(tenantId);
+    if (!activeTenantId) {
+      user.roles = [];
+      user.tenants = [];
+      user.userRoles = [];
+      return user;
+    }
+
+    if (await this.isSuperadmin(user.id)) {
+      user.tenants = await this.tenantRepository.find({
+        where: { deletedAt: IsNull() },
+        order: { createdAt: 'ASC' },
+      });
+    } else {
+      const memberships = await this.userTenantRepository.find({
+        where: { userId: user.id },
+        relations: ['tenant'],
+      });
+      user.tenants = memberships
+        .map((membership) => membership.tenant)
+        .filter((tenant): tenant is Tenant => Boolean(tenant));
+    }
+
+    const assignments = await this.userRoleRepository.find({
+      where: { userId: user.id, tenantId: activeTenantId },
+      relations: ['role', 'userRoleScopes'],
+    });
+    const superadminRole = await this.roleRepository.findOne({
+      where: { code: SUPERADMIN_ROLE_CODE },
+    });
+    if (superadminRole) {
+      const superAssignment = await this.userRoleRepository.findOne({
+        where: { userId: user.id, roleId: superadminRole.id },
+        relations: ['role', 'userRoleScopes'],
+      });
+      if (
+        superAssignment &&
+        !assignments.some((row) => row.roleId === superadminRole.id)
+      ) {
+        assignments.push(superAssignment);
+      }
+    }
+    assignments.sort((a, b) => {
+      const at = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const bt = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      const aTime = Number.isFinite(at) ? at : 0;
+      const bTime = Number.isFinite(bt) ? bt : 0;
+      if (aTime !== bTime) return aTime - bTime;
+      return (a.id ?? 0) - (b.id ?? 0);
+    });
+    user.userRoles = assignments;
+
+    const roleIds = assignments.map((row) => row.roleId);
+    if (roleIds.length === 0) {
+      user.roles = [];
+      return user;
+    }
+
+    const rolePerms = await this.rolePermissionRepository.find({
+      where: { tenantId: activeTenantId, roleId: In(roleIds) },
+      relations: ['permission'],
+    });
+    const permsByRole = new Map<number, RolePermission[]>();
+    for (const row of rolePerms) {
+      const list = permsByRole.get(row.roleId) ?? [];
+      list.push(row);
+      permsByRole.set(row.roleId, list);
+    }
+
+    const scopeIds = [
+      ...new Set(
+        assignments.flatMap((row) =>
+          sortedUnitScopes(row.userRoleScopes).map((scope) =>
+            String(scope.scopeId),
+          ),
+        ),
+      ),
+    ];
+    const unitLabels = new Map<string, string>();
+    if (scopeIds.length > 0 && this.unitRepository) {
+      const units = await this.unitRepository.find({
+        where: { id: In(scopeIds) },
+      });
+      for (const unit of units) {
+        const code = unit.code?.trim();
+        const name = unit.name?.trim();
+        unitLabels.set(
+          unit.id,
+          code && name ? `${code} — ${name}` : code || name || unit.id,
+        );
+      }
+    }
+
+    user.roles = assignments.flatMap((row) => {
+      const role = row.role;
+      if (!role) return [];
+      role.permissions = (permsByRole.get(role.id) ?? [])
+        .map((item) => item.permission)
+        .filter((permission): permission is Permission => Boolean(permission));
+      role.unitScopes = sortedUnitScopes(row.userRoleScopes).map((scope) => {
+        const unitId = String(scope.scopeId);
+        return { unitId, label: unitLabels.get(unitId) || unitId };
+      });
+      return [role];
+    });
+
+    return user;
+  }
+
+  async ensureTenantMembership(userId: string, tenantId: string): Promise<void> {
+    const existing = await this.userTenantRepository.findOne({
+      where: { userId, tenantId },
+    });
+    if (!existing) {
+      await this.userTenantRepository.save(
+        this.userTenantRepository.create({ userId, tenantId }),
+      );
+    }
+  }
+
+  async ensureRoleAssignment(
+    userId: string,
+    roleCode: string,
+    tenantId: string,
+  ): Promise<void> {
+    const role = await this.roleRepository.findOne({ where: { code: roleCode } });
+    if (!role) {
+      throw new BadRequestException(
+        `Role "${roleCode}" belum tersedia. Jalankan roles seeder terlebih dahulu.`,
+      );
+    }
+    const existing = await this.userRoleRepository.findOne({
+      where: { userId, roleId: role.id, tenantId },
+    });
+    if (!existing) {
+      await this.userRoleRepository.save(
+        this.userRoleRepository.create({ userId, roleId: role.id, tenantId }),
+      );
+    }
+    await this.ensureTenantMembership(userId, tenantId);
+    await this.invalidateUserCache(userId);
+  }
+
   private applyTenantMembershipScope(
     qb: SelectQueryBuilder<User>,
     tenantId?: string | null,
@@ -88,9 +261,9 @@ export class UsersService {
     qb.andWhere(
       `EXISTS (
         SELECT 1
-        FROM user_tenants ut
-        WHERE ut.userId = user.id
-          AND ut.tenantId = :tenantId
+        FROM "user_tenants" ut
+        WHERE ut."userId" = "user"."id"
+          AND ut."tenantId" = :tenantId
       )`,
       { tenantId: activeTenantId },
     );
@@ -135,12 +308,13 @@ export class UsersService {
     const qb = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.status', 'status')
-      .leftJoinAndSelect('user.roles', 'roles')
-      .leftJoinAndSelect('roles.permissions', 'permissions')
       .where('user.deletedAt IS NULL');
     this.applyTenantMembershipScope(qb, tenantId);
     this.applyExcludeSuperadminUsers(qb);
-    return qb.getMany();
+    const rows = await qb.getMany();
+    return Promise.all(
+      rows.map((row) => this.attachTenantScopedRoles(row, tenantId)),
+    );
   }
 
   async findAllPaginated(
@@ -152,7 +326,7 @@ export class UsersService {
     roleIds?: number[],
     userStatusIds?: number[],
     tenantId?: string | null,
-    withDeleted: boolean = false,
+    isDeleted: boolean = false,
   ): Promise<{
     data: User[];
     total: number;
@@ -167,10 +341,8 @@ export class UsersService {
     // Build query builder for flexible search
     const queryBuilder = this.userRepository
       .createQueryBuilder('user')
-      .leftJoinAndSelect('user.status', 'status')
-      .leftJoinAndSelect('user.roles', 'roles')
-      .leftJoinAndSelect('roles.permissions', 'permissions');
-    if (withDeleted) {
+      .leftJoinAndSelect('user.status', 'status');
+    if (isDeleted) {
       queryBuilder.withDeleted().where('user.deletedAt IS NOT NULL');
     } else {
       queryBuilder.where('user.deletedAt IS NULL');
@@ -181,7 +353,7 @@ export class UsersService {
     // Add search condition if provided
     if (search) {
       queryBuilder.andWhere(
-        '(user.username LIKE :search OR user.email LIKE :search OR user.firstName LIKE :search OR user.lastName LIKE :search)',
+        '(user.username ILIKE :search OR user.email ILIKE :search OR user.firstName ILIKE :search OR user.lastName ILIKE :search)',
         { search: `%${search}%` },
       );
     }
@@ -190,11 +362,15 @@ export class UsersService {
       queryBuilder.andWhere(
         `EXISTS (
           SELECT 1
-          FROM user_roles ur_filter
-          WHERE ur_filter.userId = user.id
-            AND ur_filter.roleId IN (:...roleIds)
+          FROM "user_roles" ur_filter
+          WHERE ur_filter."userId" = "user"."id"
+            AND ur_filter."roleId" IN (:...roleIds)
+            ${tenantId ? 'AND ur_filter."tenantId" = :roleTenantId' : ''}
         )`,
-        { roleIds },
+        {
+          roleIds,
+          ...(tenantId ? { roleTenantId: this.resolveTenantId(tenantId) } : {}),
+        },
       );
     }
 
@@ -220,11 +396,14 @@ export class UsersService {
     const total = await queryBuilder.getCount();
 
     // Get paginated data
-    const data = await queryBuilder
+    const rows = await queryBuilder
       .orderBy(`user.${sortField}`, sortOrder)
       .skip(skip)
       .take(limit)
       .getMany();
+    const data = await Promise.all(
+      rows.map((row) => this.attachTenantScopedRoles(row, tenantId)),
+    );
 
     const totalPages = Math.ceil(total / limit);
 
@@ -242,49 +421,53 @@ export class UsersService {
   async findOne(
     id: string,
     tenantId?: string | null,
-    withDeleted = false,
+    isDeleted = false,
+    options?: { enforceMembership?: boolean },
   ): Promise<User | null> {
-    const qb = this.userRepository
-      .createQueryBuilder('user')
-      .leftJoinAndSelect('user.status', 'status')
-      .leftJoinAndSelect('user.roles', 'roles')
-      .leftJoinAndSelect('roles.permissions', 'permissions')
-      .leftJoinAndSelect('user.tenants', 'tenants')
-      .leftJoinAndSelect('user.userRoles', 'userRoles')
-      .leftJoinAndSelect('userRoles.userRoleScopes', 'userRoleScopes')
-      .leftJoinAndSelect('userRoles.role', 'userRoleRole')
-      .where('user.id = :id', { id });
-    if (withDeleted) {
-      qb.withDeleted();
-    } else {
-      qb.andWhere('user.deletedAt IS NULL');
+    const user = await this.userRepository.findOne({
+      where: { id, deletedAt: isDeleted ? Not(IsNull()) : IsNull() },
+      withDeleted: isDeleted,
+      relations: ['status'],
+    });
+    if (!user) {
+      return null;
     }
-    this.applyTenantMembershipScope(qb, tenantId);
-    return qb.getOne();
+    const activeTenantId = this.resolveTenantId(tenantId);
+    const enforce = options?.enforceMembership ?? Boolean(activeTenantId);
+    if (enforce && activeTenantId && !(await this.isSuperadmin(user.id))) {
+      const membership = await this.userTenantRepository.findOne({
+        where: { userId: user.id, tenantId: activeTenantId },
+      });
+      if (!membership) {
+        return null;
+      }
+    }
+    return this.attachTenantScopedRoles(user, activeTenantId);
   }
 
   async findByEmail(
     email: string,
     tenantId?: string | null,
-    withDeleted = false,
+    isDeleted = false,
   ): Promise<User | null> {
-    const qb = this.userRepository
-      .createQueryBuilder('user')
-      .leftJoinAndSelect('user.status', 'status')
-      .leftJoinAndSelect('user.roles', 'roles')
-      .leftJoinAndSelect('roles.permissions', 'permissions')
-      .leftJoinAndSelect('user.tenants', 'tenants')
-      .leftJoinAndSelect('user.userRoles', 'userRoles')
-      .leftJoinAndSelect('userRoles.userRoleScopes', 'userRoleScopes')
-      .leftJoinAndSelect('userRoles.role', 'userRoleRole')
-      .where('user.email = :email', { email });
-    if (withDeleted) {
-      qb.withDeleted();
-    } else {
-      qb.andWhere('user.deletedAt IS NULL');
+    const user = await this.userRepository.findOne({
+      where: { email, deletedAt: isDeleted ? Not(IsNull()) : IsNull() },
+      withDeleted: isDeleted,
+      relations: ['status'],
+    });
+    if (!user) {
+      return null;
     }
-    this.applyTenantMembershipScope(qb, tenantId);
-    return qb.getOne();
+    const activeTenantId = this.resolveTenantId(tenantId);
+    if (activeTenantId && !(await this.isSuperadmin(user.id))) {
+      const membership = await this.userTenantRepository.findOne({
+        where: { userId: user.id, tenantId: activeTenantId },
+      });
+      if (!membership) {
+        return null;
+      }
+    }
+    return this.attachTenantScopedRoles(user, activeTenantId);
   }
 
   async findByUsername(username: string): Promise<User | null> {
@@ -328,22 +511,7 @@ export class UsersService {
     const roleIds = userData.roleIds;
     delete userData.roleIds; // Remove roleIds from userData before creating user
 
-    // Business logic: Admin tidak bisa create user dengan role admin
-    if (
-      currentUser &&
-      this.hasRole(currentUser, 'admin') &&
-      !this.hasRole(currentUser, 'superadmin')
-    ) {
-      // Cek jika roleIds termasuk admin
-      if (roleIds && Array.isArray(roleIds)) {
-        const adminRole = await this.roleRepository.findOne({
-          where: { code: 'admin' },
-        });
-        if (adminRole && roleIds.includes(adminRole.id)) {
-          throw new ForbiddenException('Admin cannot create other admin users');
-        }
-      }
-    }
+    await this.assertCallerMayGrantAdminRole(currentUser, roleIds, false);
 
     // Password user baru selalu menggunakan default password dari env.
     const defaultPassword =
@@ -398,12 +566,7 @@ export class UsersService {
 
     // Assign roles if provided
     if (roleIds && Array.isArray(roleIds) && roleIds.length > 0) {
-      await this.assertSuperadminNotNewlyAssigned(roleIds, null);
-      const roles = await this.roleRepository.find({
-        where: { id: In(roleIds) },
-      });
-      savedUser.roles = roles;
-      await this.userRepository.save(savedUser);
+      await this.assignRoles(savedUser.id, roleIds, targetTenantId, currentUser);
     }
 
     const result = await this.findOne(savedUser.id, targetTenantId);
@@ -417,8 +580,15 @@ export class UsersService {
     id: string,
     userData: Partial<User> & { roleIds?: number[] },
     currentUser?: User,
-    options?: { skipTenantMembershipForLookup?: boolean },
+    options?: { skipTenantMembershipForLookup?: boolean; allowSelf?: boolean },
   ): Promise<User | null> {
+    if (!options?.allowSelf) {
+      this.assertNotOwnUserRecord(
+        currentUser,
+        id,
+        'You cannot update your own user record here. Use usersOwnUpdateProfile.',
+      );
+    }
     const lookupTenantId = options?.skipTenantMembershipForLookup
       ? null
       : currentUser?.activeTenantId;
@@ -436,8 +606,8 @@ export class UsersService {
     // Business logic: Admin tidak bisa update superadmin
     if (
       currentUser &&
-      this.hasRole(currentUser, 'admin') &&
-      !this.hasRole(currentUser, 'superadmin')
+      this.actingAs(currentUser, 'admin') &&
+      !this.actingAs(currentUser, 'superadmin')
     ) {
       if (this.hasRole(targetUser, 'superadmin')) {
         throw new ForbiddenException('Admin cannot update superadmin');
@@ -525,12 +695,13 @@ export class UsersService {
 
     // Update roles if provided
     if (roleIds && Array.isArray(roleIds)) {
-      await this.assertSuperadminNotNewlyAssigned(roleIds, targetUser);
-      const roles = await this.roleRepository.find({
-        where: { id: In(roleIds) },
-      });
-      targetUser.roles = roles;
-      await this.userRepository.save(targetUser);
+      const roleTenantId =
+        this.resolveTenantId(lookupTenantId) ??
+        this.resolveTenantId(currentUser?.activeTenantId);
+      if (!roleTenantId) {
+        throw new BadRequestException('tenantId wajib diisi untuk assign role');
+      }
+      await this.assignRoles(id, roleIds, roleTenantId, currentUser);
     }
 
     await this.invalidateUserCache(id);
@@ -579,6 +750,7 @@ export class UsersService {
     // Own row by id: do not scope findOne by tenant — membership can be missing/out of sync while JWT still has activeTenantId.
     return this.update(currentUser.id, payload, currentUser, {
       skipTenantMembershipForLookup: true,
+      allowSelf: true,
     });
   }
 
@@ -709,6 +881,11 @@ export class UsersService {
   }
 
   async remove(id: string, currentUser?: User): Promise<void> {
+    this.assertNotOwnUserRecord(
+      currentUser,
+      id,
+      'You cannot delete your own user record.',
+    );
     const targetUser = await this.findOne(id, currentUser?.activeTenantId);
     if (!targetUser) {
       return;
@@ -717,8 +894,8 @@ export class UsersService {
     // Business logic: Admin hanya bisa delete non-admin users
     if (
       currentUser &&
-      this.hasRole(currentUser, 'admin') &&
-      !this.hasRole(currentUser, 'superadmin')
+      this.actingAs(currentUser, 'admin') &&
+      !this.actingAs(currentUser, 'superadmin')
     ) {
       // Cek jika targetUser memiliki role admin atau superadmin
       if (
@@ -735,25 +912,33 @@ export class UsersService {
   }
 
   async restore(id: string, currentUser?: User): Promise<User | null> {
+    this.assertNotOwnUserRecord(
+      currentUser,
+      id,
+      'You cannot restore your own user record.',
+    );
     const qb = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.status', 'status')
-      .leftJoinAndSelect('user.roles', 'roles')
       .where('user.id = :id', { id })
       .withDeleted();
     this.applyTenantMembershipScope(qb, currentUser?.activeTenantId ?? null);
     this.applyExcludeSuperadminUsers(qb);
-    const target = await qb.getOne();
-    if (!target || !target.deletedAt) {
-      return target && !target.deletedAt
+    const loaded = await qb.getOne();
+    if (!loaded || !loaded.deletedAt) {
+      return loaded && !loaded.deletedAt
         ? this.findOne(id, currentUser?.activeTenantId)
         : null;
     }
+    const target = await this.attachTenantScopedRoles(
+      loaded,
+      currentUser?.activeTenantId,
+    );
 
     if (
       currentUser &&
-      this.hasRole(currentUser, 'admin') &&
-      !this.hasRole(currentUser, 'superadmin')
+      this.actingAs(currentUser, 'admin') &&
+      !this.actingAs(currentUser, 'superadmin')
     ) {
       if (this.hasRole(target, 'admin') || this.hasRole(target, 'superadmin')) {
         throw new ForbiddenException('Admin can only restore non-admin users');
@@ -769,14 +954,22 @@ export class UsersService {
    * Hapus permanen user yang **sudah** soft-deleted. Baris pivot dengan ON DELETE CASCADE ikut DB.
    */
   async forceDelete(id: string, currentUser?: User): Promise<void> {
+    this.assertNotOwnUserRecord(
+      currentUser,
+      id,
+      'You cannot force-delete your own user record.',
+    );
     const qb = this.userRepository
       .createQueryBuilder('user')
-      .leftJoinAndSelect('user.roles', 'roles')
+      .leftJoinAndSelect('user.status', 'status')
       .where('user.id = :id', { id })
       .withDeleted();
     this.applyTenantMembershipScope(qb, currentUser?.activeTenantId ?? null);
     this.applyExcludeSuperadminUsers(qb);
-    const target = await qb.getOne();
+    const loaded = await qb.getOne();
+    const target = loaded
+      ? await this.attachTenantScopedRoles(loaded, currentUser?.activeTenantId)
+      : null;
     if (!target) {
       throw new NotFoundException('User tidak ditemukan');
     }
@@ -787,8 +980,8 @@ export class UsersService {
     }
     if (
       currentUser &&
-      this.hasRole(currentUser, 'admin') &&
-      !this.hasRole(currentUser, 'superadmin')
+      this.actingAs(currentUser, 'admin') &&
+      !this.actingAs(currentUser, 'superadmin')
     ) {
       if (this.hasRole(target, 'admin') || this.hasRole(target, 'superadmin')) {
         throw new ForbiddenException(
@@ -835,8 +1028,8 @@ export class UsersService {
     // Business logic: Admin tidak bisa reset password superadmin
     if (
       currentUser &&
-      this.hasRole(currentUser, 'admin') &&
-      !this.hasRole(currentUser, SUPERADMIN_ROLE_CODE) &&
+      this.actingAs(currentUser, 'admin') &&
+      !this.actingAs(currentUser, SUPERADMIN_ROLE_CODE) &&
       this.hasRole(targetUser, SUPERADMIN_ROLE_CODE)
     ) {
       throw new ForbiddenException('Admin cannot reset superadmin password');
@@ -867,8 +1060,8 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
     if (
-      this.hasRole(currentUser, 'admin') &&
-      !this.hasRole(currentUser, SUPERADMIN_ROLE_CODE)
+      this.actingAs(currentUser, 'admin') &&
+      !this.actingAs(currentUser, SUPERADMIN_ROLE_CODE)
     ) {
       if (
         this.hasRole(targetUser, 'admin') ||
@@ -887,34 +1080,232 @@ export class UsersService {
     userId: string,
     roleIds: number[],
     tenantId?: string | null,
+    currentUser?: User,
   ): Promise<User | null> {
     const activeTenantId = this.resolveTenantId(tenantId);
     if (!activeTenantId) {
       throw new BadRequestException('tenantId wajib diisi untuk assign role');
     }
-    const user = await this.findOne(userId, activeTenantId);
-
+    this.assertNotOwnUserRecord(
+      currentUser,
+      userId,
+      'You cannot change your own roles.',
+    );
+    const user = await this.findOne(userId, activeTenantId, false, {
+      enforceMembership: false,
+    });
     if (!user) {
       return null;
     }
 
-    if (!roleIds || roleIds.length === 0) {
-      user.roles = [];
-      await this.userRepository.save(user);
-      await this.invalidateUserCache(userId);
-      return this.findOne(userId, activeTenantId);
+    const uniqueRoleIds = [...new Set(roleIds ?? [])];
+    if (uniqueRoleIds.length) {
+      const roles = await this.roleRepository.find({
+        where: { id: In(uniqueRoleIds) },
+      });
+      if (roles.length !== uniqueRoleIds.length) {
+        throw new BadRequestException('Satu atau lebih role id tidak valid');
+      }
+    }
+    await this.assertSuperadminNotNewlyAssigned(uniqueRoleIds, user);
+    const callerIsSuperadmin = this.actingAs(
+      currentUser,
+      SUPERADMIN_ROLE_CODE,
+    );
+    await this.assertCallerMayGrantAdminRole(
+      currentUser,
+      uniqueRoleIds,
+      this.hasRole(user, ADMIN_ROLE_CODE),
+    );
+
+    const superadminRole = await this.roleRepository.findOne({
+      where: { code: SUPERADMIN_ROLE_CODE },
+    });
+    const adminRole = await this.roleRepository.findOne({
+      where: { code: ADMIN_ROLE_CODE },
+    });
+    const preserveAdminRole = Boolean(adminRole && !callerIsSuperadmin);
+    const keepRoleIds = uniqueRoleIds.filter((roleId) => {
+      if (superadminRole && roleId === superadminRole.id) return false;
+      if (preserveAdminRole && adminRole && roleId === adminRole.id) return false;
+      return true;
+    });
+    const existing = await this.userRoleRepository.find({
+      where: { userId, tenantId: activeTenantId },
+    });
+    for (const row of existing) {
+      if (superadminRole && row.roleId === superadminRole.id) {
+        continue;
+      }
+      if (preserveAdminRole && adminRole && row.roleId === adminRole.id) {
+        continue;
+      }
+      await this.userRoleRepository.delete({ id: row.id });
+    }
+    for (const roleId of keepRoleIds) {
+      await this.userRoleRepository.save(
+        this.userRoleRepository.create({
+          userId,
+          roleId,
+          tenantId: activeTenantId,
+        }),
+      );
+    }
+    await this.ensureTenantMembership(userId, activeTenantId);
+    await this.invalidateUserCache(userId);
+    return this.findOne(userId, activeTenantId, false, {
+      enforceMembership: false,
+    });
+  }
+
+  /**
+   * Pindahkan user dari tenant sesi ke tenant tujuan.
+   * Hanya role sesi superadmin. Sumber adalah `activeTenantId` pemanggil.
+   * Tujuan harus tenant yang belum dimiliki user.
+   * `removeSourceTenant` default true: keanggotaan, role, dan scope unit sumber dihapus.
+   * Role tujuan diisi oleh `roleIds`. Scope unit tidak dipilih di langkah ini.
+   */
+  async moveTenant(
+    input: UserMoveTenantInput,
+    currentUser: User,
+  ): Promise<User | null> {
+    if (!isActiveSuperadmin(currentUser)) {
+      throw new ForbiddenException(
+        'Only a superadmin can move a user to another tenant.',
+      );
     }
 
-    await this.assertSuperadminNotNewlyAssigned(roleIds, user);
+    const sourceTenantId = this.resolveTenantId(currentUser.activeTenantId);
+    if (!sourceTenantId) {
+      throw new BadRequestException(
+        'Tenant context is required. Please select active tenant first.',
+      );
+    }
+
+    this.assertNotOwnUserRecord(
+      currentUser,
+      input.userId,
+      'You cannot move your own user record.',
+    );
+
+    const destinationTenantId = this.resolveTenantId(input.destinationTenantId);
+    if (!destinationTenantId) {
+      throw new BadRequestException('Destination tenant is required.');
+    }
+    if (destinationTenantId === sourceTenantId) {
+      throw new BadRequestException(
+        'Destination tenant must be different from the current tenant.',
+      );
+    }
+
+    const uniqueRoleIds = [...new Set(input.roleIds ?? [])];
+    if (uniqueRoleIds.length === 0) {
+      throw new BadRequestException('At least one role is required.');
+    }
+
+    const destination = await this.tenantRepository.findOne({
+      where: { id: destinationTenantId, deletedAt: IsNull() },
+    });
+    if (!destination) {
+      throw new NotFoundException('Destination tenant not found.');
+    }
+
+    const targetUser = await this.findOne(input.userId, sourceTenantId);
+    if (!targetUser) {
+      throw new NotFoundException('User not found');
+    }
+    if (
+      (await this.isSuperadmin(targetUser.id)) ||
+      this.hasRole(targetUser, SUPERADMIN_ROLE_CODE)
+    ) {
+      throw new ForbiddenException('Cannot move a superadmin user.');
+    }
+
+    const sourceMembership = await this.userTenantRepository.findOne({
+      where: { userId: targetUser.id, tenantId: sourceTenantId },
+    });
+    if (!sourceMembership) {
+      throw new NotFoundException('User not found');
+    }
+
+    const existingDestinationMembership =
+      await this.userTenantRepository.findOne({
+        where: { userId: targetUser.id, tenantId: destinationTenantId },
+      });
+    if (existingDestinationMembership) {
+      throw new BadRequestException(
+        'User already belongs to the destination tenant.',
+      );
+    }
 
     const roles = await this.roleRepository.find({
-      where: { id: In(roleIds) },
+      where: { id: In(uniqueRoleIds) },
+    });
+    if (roles.length !== uniqueRoleIds.length) {
+      throw new BadRequestException('Satu atau lebih role id tidak valid');
+    }
+    await this.assertSuperadminNotNewlyAssigned(uniqueRoleIds, targetUser);
+
+    const removeSourceTenant = input.removeSourceTenant !== false;
+
+    await this.userRepository.manager.transaction(async (manager) => {
+      const userTenantRepo = manager.getRepository(UserTenant);
+      const userRoleRepo = manager.getRepository(UserRole);
+
+      const destinationMembership = await userTenantRepo.findOne({
+        where: { userId: targetUser.id, tenantId: destinationTenantId },
+      });
+      if (destinationMembership) {
+        throw new BadRequestException(
+          'User already belongs to the destination tenant.',
+        );
+      }
+      await userTenantRepo.save(
+        userTenantRepo.create({
+          userId: targetUser.id,
+          tenantId: destinationTenantId,
+        }),
+      );
+
+      await userRoleRepo.delete({
+        userId: targetUser.id,
+        tenantId: destinationTenantId,
+      });
+      for (const roleId of uniqueRoleIds) {
+        await userRoleRepo.save(
+          userRoleRepo.create({
+            userId: targetUser.id,
+            roleId,
+            tenantId: destinationTenantId,
+          }),
+        );
+      }
+
+      if (removeSourceTenant) {
+        await userRoleRepo.delete({
+          userId: targetUser.id,
+          tenantId: sourceTenantId,
+        });
+        await userTenantRepo.delete({
+          userId: targetUser.id,
+          tenantId: sourceTenantId,
+        });
+      }
+
+      const remaining = await userTenantRepo.count({
+        where: { userId: targetUser.id },
+      });
+      if (remaining < 1) {
+        throw new BadRequestException(
+          'A user must belong to at least one tenant.',
+        );
+      }
     });
 
-    user.roles = roles;
-    await this.userRepository.save(user);
-    await this.invalidateUserCache(userId);
-    return this.findOne(userId, activeTenantId);
+    await this.invalidateUserCache(targetUser.id);
+    return this.findOne(targetUser.id, destinationTenantId, false, {
+      enforceMembership: false,
+    });
   }
 
   async createFromGoogle(googleUser: {
@@ -1057,7 +1448,7 @@ export class UsersService {
     lastName?: string;
     isEmailVerified?: boolean;
     picture?: string | null;
-  }): Promise<User> {
+  }): Promise<{ user: User; created: boolean }> {
     const defaultPassword =
       this.configService.get<string>('app.userPasswordDefault') ||
       'ChangeMe123!';
@@ -1101,10 +1492,10 @@ export class UsersService {
         await this.invalidateUserCache(user.id);
         const freshUser = await this.findOne(user.id);
         if (freshUser) {
-          return freshUser;
+          return { user: freshUser, created: true };
         }
       }
-      return user;
+      return { user, created: true };
     }
 
     const syncedAvatarUrl = await this.syncGoogleAvatarToStorage({
@@ -1127,13 +1518,13 @@ export class UsersService {
     if (!fresh) {
       throw new Error('User not found after Google sync');
     }
-    return fresh;
+    return { user: fresh, created: false };
   }
 
   /** Hapus cache JWT user (panggil juga dari modul lain setelah mengubah role/scope). */
   async invalidateUserCache(userId: string): Promise<void> {
     if (this.redisService.isAvailable()) {
-      await this.redisService.del(`user:${userId}`);
+      await this.redisService.delByPrefix(`user:${userId}`);
     }
   }
 
@@ -1188,9 +1579,9 @@ export class UsersService {
   private applyExcludeSuperadminUsers(qb: SelectQueryBuilder<User>): void {
     qb.andWhere(
       `user.id NOT IN (
-        SELECT ur.userId FROM user_roles ur
-        INNER JOIN roles r ON r.id = ur.roleId
-        WHERE r.code = :_excludeSuperadminCode
+        SELECT ur."userId" FROM "user_roles" ur
+        INNER JOIN "roles" r ON r."id" = ur."roleId"
+        WHERE r."code" = :_excludeSuperadminCode
       )`,
       { _excludeSuperadminCode: SUPERADMIN_ROLE_CODE },
     );
@@ -1204,18 +1595,20 @@ export class UsersService {
     return user.roles.some((role) => role.code === roleCode);
   }
 
+  /**
+   * Kekuatan pemanggil mengikuti role sesi.
+   * Tanpa activeRoleCode, jatuh ke keanggotaan role mana pun pada tenant aktif.
+   */
+  private actingAs(user: User | null | undefined, roleCode: string): boolean {
+    if (!user) return false;
+    const active = user.activeRoleCode?.trim();
+    if (active) return active === roleCode;
+    return this.hasRole(user, roleCode);
+  }
+
   hasPermission(user: User, permissionCode: string): boolean {
-    if (!user.roles) {
-      return false;
-    }
-    for (const role of user.roles) {
-      if (role.permissions) {
-        if (role.permissions.some((p) => p.code === permissionCode)) {
-          return true;
-        }
-      }
-    }
-    return false;
+    if (isActiveSuperadmin(user)) return true;
+    return activeRolePermissionCodes(user).has(permissionCode);
   }
 
   hasAnyPermission(user: User, permissionCodes: string[]): boolean {
@@ -1224,6 +1617,45 @@ export class UsersService {
 
   async findRoleByCode(code: string): Promise<Role | null> {
     return this.roleRepository.findOne({ where: { code } });
+  }
+
+  private assertNotOwnUserRecord(
+    currentUser: User | undefined,
+    targetId: string,
+    message: string,
+  ): void {
+    if (
+      currentUser &&
+      String(currentUser.id) === String(targetId)
+    ) {
+      throw new ForbiddenException(message);
+    }
+  }
+
+  /**
+   * Role admin hanya boleh ditambahkan oleh superadmin.
+   * Pemanggil lain yang mengirim id role admin pada user yang sudah memilikinya tidak ditolak;
+   * baris role itu tetap dipertahankan dan tidak dihapus.
+   */
+  private async assertCallerMayGrantAdminRole(
+    currentUser: User | undefined,
+    roleIds: number[] | undefined,
+    targetAlreadyHasAdmin: boolean,
+  ): Promise<void> {
+    if (this.actingAs(currentUser, SUPERADMIN_ROLE_CODE)) {
+      return;
+    }
+    if (!roleIds?.length || targetAlreadyHasAdmin) {
+      return;
+    }
+    const adminRole = await this.roleRepository.findOne({
+      where: { code: ADMIN_ROLE_CODE },
+    });
+    if (adminRole && roleIds.includes(adminRole.id)) {
+      throw new ForbiddenException(
+        'Only a superadmin can assign the admin role.',
+      );
+    }
   }
 
   /**

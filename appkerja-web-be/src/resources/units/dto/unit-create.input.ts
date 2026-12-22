@@ -5,6 +5,8 @@ import {
   IsString,
   IsBoolean,
   IsUUID,
+  Matches,
+  MaxLength,
 } from 'class-validator';
 
 @InputType()
@@ -12,6 +14,11 @@ export class UnitCreateInput {
   @Field()
   @IsNotEmpty()
   @IsString()
+  @MaxLength(50)
+  @Matches(/^[A-Za-z0-9.-]+$/, {
+    message:
+      'Code hanya boleh huruf, angka, titik, dan tanda hubung. Spasi tidak diperbolehkan.',
+  })
   code: string;
 
   @Field()

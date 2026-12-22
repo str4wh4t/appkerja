@@ -23,10 +23,6 @@ const PERMISSIONS_FIND_ALL_QUERY = gql`
       description
       resource
       action
-      roles {
-        id
-        code
-      }
     }
   }
 `;

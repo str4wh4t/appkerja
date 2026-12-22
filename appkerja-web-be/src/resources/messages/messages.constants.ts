@@ -1,0 +1,11 @@
+export const MESSAGE_STATUS_DRAFT = 'draft';
+export const MESSAGE_STATUS_SENT = 'sent';
+export const MESSAGE_SUBJECT_MAX = 200;
+export const MESSAGE_BODY_MAX = 10000;
+export const MESSAGE_ATTACHMENT_MAX_COUNT = 10;
+export const MESSAGE_FOLDER_INBOX = 'inbox';
+export const MESSAGE_FOLDER_SENT = 'sent';
+export const MESSAGE_FOLDER_DRAFT = 'draft';
+export const MESSAGE_FOLDER_ALL = 'all';
+export const NOTIFICATION_TYPE_MESSAGE_RECEIVED = 'message.received';
+export const NOTIFICATION_SOURCE_MESSAGE = 'message';

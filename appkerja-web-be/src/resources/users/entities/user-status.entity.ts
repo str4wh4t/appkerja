@@ -7,9 +7,10 @@ import {
   Index,
 } from 'typeorm';
 import { ObjectType, Field, Int } from '@nestjs/graphql';
+import { SHARED_DB_SCHEMA } from '../../../common/tenancy/schema-name.js';
 
 @ObjectType()
-@Entity('user_statuses')
+@Entity({ name: 'user_statuses', schema: SHARED_DB_SCHEMA })
 @Index(['code'], { unique: true })
 export class UserStatus {
   @Field(() => Int)
@@ -18,11 +19,11 @@ export class UserStatus {
 
   @Field()
   @Column({ type: 'varchar', length: 50, nullable: false, unique: true })
-  code: string; // 'active', 'inactive', 'suspended'
+  code: string;
 
   @Field()
   @Column({ type: 'varchar', length: 100, nullable: false })
-  name: string; // 'Active', 'Inactive', 'Suspended'
+  name: string;
 
   @Field(() => String, { nullable: true })
   @Column({ type: 'text', nullable: true })
@@ -33,14 +34,10 @@ export class UserStatus {
   isActive: boolean;
 
   @Field()
-  @CreateDateColumn({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
   @Field()
-  @UpdateDateColumn({
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    onUpdate: 'CURRENT_TIMESTAMP',
-  })
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

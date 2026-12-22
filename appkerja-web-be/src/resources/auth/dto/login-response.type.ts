@@ -21,7 +21,7 @@ export class LoginResponse {
   @Field(() => String, {
     nullable: true,
     description:
-      'Sama dengan claim activeRoleCode di access token (konteks UI). Null jika tidak dipilih.',
+      'Role sesi pada access token. Izin API mengikuti role ini. Null bila user tidak punya role pada tenant aktif.',
   })
   activeRoleCode?: string | null;
 
@@ -31,6 +31,13 @@ export class LoginResponse {
       'Sama dengan claim activeTenantId di access token (konteks tenancy).',
   })
   activeTenantId?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Unit sesi bila role aktif punya scope. Null bila role tidak berscope.',
+  })
+  activeUnitId?: string | null;
 
   @Field(() => String, {
     nullable: true,

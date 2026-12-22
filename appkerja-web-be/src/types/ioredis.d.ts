@@ -20,7 +20,8 @@ declare module 'ioredis' {
     getdel(key: string): Promise<string | null>;
     set(key: string, value: string): Promise<string>;
     setex(key: string, seconds: number, value: string): Promise<string>;
-    del(key: string): Promise<number>;
+    del(...keys: string[]): Promise<number>;
+    keys(pattern: string): Promise<string[]>;
     status: string;
     defineCommand(
       name: string,

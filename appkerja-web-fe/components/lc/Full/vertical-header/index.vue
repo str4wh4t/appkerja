@@ -1,15 +1,27 @@
 <script setup lang="ts">
-import { ref, onBeforeMount } from "vue";
+import { computed, ref, onBeforeMount, onMounted } from "vue";
 import { useCustomizerStore } from "@/stores/customizer";
-// Icon Imports
 import { Icon } from "@iconify/vue";
+
 const customizer = useCustomizerStore();
 const isDev = import.meta.dev;
+const { isImpersonating, activeRoleLabel, tenantName, refresh } = useSessionProfile();
 const priority = ref(customizer.setHorizontalLayout ? 0 : 0);
+const switchTenantOpen = ref(false);
+const showActiveRoleChip = computed(() => Boolean(activeRoleLabel.value.trim()));
+const showActiveTenantChip = computed(() => {
+  const name = tenantName.value.trim();
+  return Boolean(name) && name !== "-";
+});
+const openSwitchTenant = () => {
+  switchTenantOpen.value = true;
+};
 
-//For on Scroll Effect on Header
 onBeforeMount(() => {
   window.addEventListener("scroll", handleScroll);
+});
+onMounted(() => {
+  refresh();
 });
 const stickyHeader = ref(false);
 function handleScroll() {
@@ -49,54 +61,77 @@ function handleScroll() {
       <Icon icon="solar:list-bold-duotone" height="24" width="24" />
     </v-btn>
 
-    <!-- ---------------------------------------------- -->
-    <!-- Search part -->
-    <!-- ---------------------------------------------- -->
-    <div class="hidden-md-and-up me-md-4 me-0">
-      <LcFullVerticalHeaderSearchbar />
-    </div>
-
-    <!---/Search part -->
     <v-spacer class="hidden-sm-and-down" />
 
-    <div class="hidden-md-and-up w-40">
+    <div class="hidden-md-and-up">
       <LcFullLogo />
     </div>
 
-    <div class="hidden-sm-and-down me-sm-4 me-4">
-      <v-chip
-        v-if="isDev"
-        size="small"
-        color="error"
-        variant="tonal"
-        class="font-weight-bold dev-chip"
-      >
-        Development
-      </v-chip>
-    </div>
-
-    <div class="hidden-sm-and-down me-sm-4 me-4">
-      <LcFullVerticalHeaderSearchbar />
+    <!-- Keep hide and flex on separate nodes. Vuetify d-flex sets display:flex !important and overrides hidden-sm-and-down. -->
+    <div class="hidden-sm-and-down">
+      <div class="me-sm-4 me-4 d-flex align-center ga-2">
+        <v-chip
+          v-if="isDev"
+          size="small"
+          color="error"
+          variant="tonal"
+          class="font-weight-bold"
+        >
+          Development
+        </v-chip>
+        <v-chip
+          v-if="showActiveRoleChip"
+          size="small"
+          color="error"
+          variant="outlined"
+          class="font-weight-bold text-uppercase navbar-context-chip"
+          prepend-icon="mdi-shield-account-outline"
+        >
+          {{ activeRoleLabel }}
+        </v-chip>
+        <v-chip
+          v-if="showActiveTenantChip"
+          size="small"
+          color="info"
+          variant="outlined"
+          class="font-weight-bold navbar-context-chip navbar-tenant-chip"
+          role="button"
+          tabindex="0"
+          @click="openSwitchTenant"
+          @keydown.enter.prevent="openSwitchTenant"
+          @keydown.space.prevent="openSwitchTenant"
+        >
+          {{ tenantName }}
+          <template #append>
+            <span class="navbar-tenant-chip__mark">
+              <v-icon icon="mdi-open-in-new" size="11" />
+            </span>
+          </template>
+        </v-chip>
+        <v-chip
+          v-if="isImpersonating"
+          size="small"
+          color="warning"
+          variant="tonal"
+          prepend-icon="mdi-incognito"
+          class="font-weight-bold"
+        >
+          Impersonating
+        </v-chip>
+      </div>
     </div>
 
     <div class="me-sm-4 me-0 d-inline-flex align-center">
       <LcFullVerticalHeaderAppSettingsToolbarButton />
     </div>
 
-    <!-- ---------------------------------------------- -->
-    <!-- Notification -->
-    <!-- ---------------------------------------------- -->
     <div class="hidden-sm-and-down me-sm-4 me-4">
       <LcFullVerticalHeaderNotificationDD />
     </div>
-    <!-- ---------------------------------------------- -->
-    <!-- User Profile -->
-    <!-- ---------------------------------------------- -->
-    <div class="me-sm-0 me-2">
+    <div class="hidden-sm-and-down">
       <LcFullVerticalHeaderProfileDD />
     </div>
 
-    <!-----Mobile header------>
     <v-menu :close-on-content-click="false" class="mobile_popup">
       <template v-slot:activator="{ props }">
         <v-btn
@@ -109,20 +144,107 @@ function handleScroll() {
           <DotsIcon stroke-width="2" size="24" class="text-primary" />
         </v-btn>
       </template>
-      <v-sheet rounded="lg" elevation="10" class="mt-5 dropdown-box px-4 py-6">
-        <div class="d-flex justify-space-between align-center ga-2 flex-wrap">
-          <LcFullVerticalHeaderSearchbar />
-          <LcFullVerticalHeaderAppSettingsToolbarButton />
+      <v-sheet
+        rounded="lg"
+        elevation="10"
+        class="mt-2 dropdown-box mobile-overflow-sheet px-4 py-3"
+      >
+        <div
+          v-if="showActiveRoleChip || showActiveTenantChip || isImpersonating"
+          class="mobile-overflow-badges"
+        >
+          <v-chip
+            v-if="showActiveRoleChip"
+            size="small"
+            color="error"
+            variant="outlined"
+            class="font-weight-bold text-uppercase navbar-context-chip"
+            prepend-icon="mdi-shield-account-outline"
+          >
+            {{ activeRoleLabel }}
+          </v-chip>
+          <v-chip
+            v-if="showActiveTenantChip"
+            size="small"
+            color="info"
+            variant="outlined"
+            class="font-weight-bold navbar-context-chip navbar-tenant-chip"
+            role="button"
+            tabindex="0"
+            @click="openSwitchTenant"
+            @keydown.enter.prevent="openSwitchTenant"
+            @keydown.space.prevent="openSwitchTenant"
+          >
+            {{ tenantName }}
+            <template #append>
+              <span class="navbar-tenant-chip__mark">
+                <v-icon icon="mdi-open-in-new" size="11" />
+              </span>
+            </template>
+          </v-chip>
+          <v-chip
+            v-if="isImpersonating"
+            size="small"
+            color="warning"
+            variant="tonal"
+            prepend-icon="mdi-incognito"
+            class="font-weight-bold"
+          >
+            Impersonating
+          </v-chip>
+        </div>
+        <div class="mobile-overflow-actions">
           <LcFullVerticalHeaderNotificationDD />
           <LcFullVerticalHeaderProfileDD />
         </div>
       </v-sheet>
     </v-menu>
+    <LcFullVerticalHeaderSwitchTenantDialog v-model="switchTenantOpen" />
   </v-app-bar>
 </template>
 
 <style scoped>
-.dev-chip {
-  border: 1px solid rgba(var(--v-theme-error), 0.45);
+.navbar-context-chip {
+  letter-spacing: 0.02em;
+}
+
+.navbar-tenant-chip {
+  cursor: pointer;
+  padding-inline-end: 5px;
+}
+
+.navbar-tenant-chip :deep(.v-chip__append) {
+  margin-inline-start: 8px;
+}
+
+.navbar-tenant-chip__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-info));
+  color: #fff;
+}
+
+.navbar-tenant-chip__mark :deep(.v-icon) {
+  color: #fff;
+}
+
+.mobile-overflow-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.mobile-overflow-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
 }
 </style>

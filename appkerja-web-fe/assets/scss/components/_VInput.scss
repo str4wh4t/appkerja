@@ -24,6 +24,21 @@
     opacity: 1;
 }
 
+// Disabled fields keep the same border and label as an editable field.
+// Only the value stays faint, so it is clear the field cannot be updated.
+.v-field.v-field--disabled {
+    opacity: 1;
+}
+
+.v-field.v-field--disabled .v-field__input {
+    opacity: var(--v-disabled-opacity);
+}
+
+.v-input.v-input--disabled .v-input__details,
+.v-input.v-input--disabled .v-input__details .v-messages {
+    opacity: 1;
+}
+
 .v-text-field__suffix {
     opacity: 1;
     padding-left: 20px;

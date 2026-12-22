@@ -7,6 +7,7 @@ export type ThemeTypes = {
         secondary?: string;
         info?: string;
         success?: string;
+        darkgreen?: string;
         warning?: string;
         error?: string;
         indigo?: string;

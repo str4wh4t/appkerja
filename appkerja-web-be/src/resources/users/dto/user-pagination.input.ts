@@ -11,7 +11,7 @@ export class UserPaginationInput {
   @Field(() => Int, { nullable: true, defaultValue: 10 })
   @IsOptional()
   @Min(1)
-  @Max(100)
+  @Max(250)
   limit?: number = 10;
 
   @Field({ nullable: true })
@@ -42,5 +42,5 @@ export class UserPaginationInput {
   @Field({ nullable: true, defaultValue: false })
   @IsOptional()
   @IsBoolean()
-  withDeleted?: boolean = false;
+  isDeleted?: boolean = false;
 }

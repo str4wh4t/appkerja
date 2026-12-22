@@ -14,6 +14,10 @@ export interface menu {
   type?: string;
   subCaption?: string;
   requiredPermission?: string;
+  /** Visible when the session has any of these permission codes. */
+  requiredAnyPermissions?: string[];
+  /** Visible only when the permission set is the superadmin bypass (`*`). */
+  superadminOnly?: boolean;
 }
 
 const sidebarItem: menu[] = [
@@ -23,6 +27,18 @@ const sidebarItem: menu[] = [
     icon: "screencast-2-linear",
     BgColor: "primary",
     to: "/dashboards/dashboard",
+  },
+  {
+    title: "Messages",
+    icon: "letter-linear",
+    BgColor: "success",
+    to: "/messages",
+  },
+  {
+    title: "Notifications",
+    icon: "bell-linear",
+    BgColor: "warning",
+    to: "/notifications",
   },
   { header: "Access" },
   {
@@ -37,7 +53,7 @@ const sidebarItem: menu[] = [
     icon: "shield-user-linear",
     BgColor: "warning",
     to: "/roles",
-    requiredPermission: "roles.read",
+    requiredAnyPermissions: ["roles.read", "permissions.read"],
   },
   {
     title: "User role scopes",
@@ -60,6 +76,21 @@ const sidebarItem: menu[] = [
     BgColor: "purple",
     to: "/tenants",
     requiredPermission: "tenants.read",
+  },
+  { header: "System" },
+  {
+    title: "Job queues",
+    icon: "server-square-cloud-linear",
+    BgColor: "success",
+    to: "/system/job-queues",
+    superadminOnly: true,
+  },
+  {
+    title: "Logs",
+    icon: "document-text-linear",
+    BgColor: "warning",
+    to: "/system/logs",
+    superadminOnly: true,
   },
 ];
 

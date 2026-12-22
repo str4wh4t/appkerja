@@ -1,5 +1,5 @@
 import { Field, InputType } from '@nestjs/graphql';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 @InputType()
 export class TenantCreateInput {
@@ -7,6 +7,10 @@ export class TenantCreateInput {
   @IsNotEmpty()
   @IsString()
   @MaxLength(100)
+  @Matches(/^[A-Za-z0-9.-]+$/, {
+    message:
+      'Code hanya boleh huruf, angka, titik, dan tanda hubung. Spasi tidak diperbolehkan.',
+  })
   code: string;
 
   @Field()

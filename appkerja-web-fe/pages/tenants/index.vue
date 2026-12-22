@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import {
-  createTenant,
   forceDeleteTenantById,
-  getTenantById,
   getTenantsFindAll,
   deleteTenantById,
   restoreTenantById,
-  updateTenantById,
   type TenantRow,
 } from "@/services/graphql/tenants.service";
 import {
@@ -36,59 +33,22 @@ const showErrorSnack = (title: string, description?: string | null) => {
   errorSnackbar.value = true;
 };
 
-const tenantFormError = ref("");
-const createTenantFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
-const editTenantFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
-
-const tenantCodeRules = [
-  (v: string) => !!String(v || "").trim() || "Code is required",
-  (v: string) =>
-    String(v || "").trim().length <= 100 || "Code must be at most 100 characters",
-];
-
-const tenantNameRules = [
-  (v: string) => !!String(v || "").trim() || "Name is required",
-  (v: string) =>
-    String(v || "").trim().length <= 255 || "Name must be at most 255 characters",
-];
-
-const tenantAddressRules = [
-  (v: string) =>
-    String(v || "").trim().length <= 255 || "Address must be at most 255 characters",
-];
-
-const tenantDescriptionRules = [
-  (v: string) =>
-    String(v || "").trim().length <= 255 || "Description must be at most 255 characters",
-];
-
-const createDialog = ref(false);
-const viewDialog = ref(false);
-const editDialog = ref(false);
 const deleteDialog = ref(false);
 const forceDeleteDialog = ref(false);
 const selectedTenant = ref<TenantRow | null>(null);
-
-const createForm = ref({
-  code: "",
-  name: "",
-  address: "",
-  description: "",
-});
-const editForm = ref({
-  code: "",
-  name: "",
-  address: "",
-  description: "",
-});
+const router = useRouter();
+const TENANTS_LIST_STATE_KEY = "appkerja:tenants-list";
+const TENANTS_LIST_PENDING_KEY = "appkerja:tenants-list-pending";
+const TENANTS_LIST_NOTICE_KEY = "appkerja:tenants-notice";
+const skipScopeReload = ref(false);
 
 const headers = ref([
+  { title: "Actions", key: "actions", sortable: false, align: "center" as const, width: 72 },
   { title: "Code", key: "code", sortable: false },
   { title: "Name", key: "name", sortable: false },
   { title: "Address", key: "address", sortable: false },
   { title: "Description", key: "description", sortable: false },
   { title: "Created", key: "createdAt", sortable: false },
-  { title: "Actions", key: "actions", sortable: false, align: "center" as const },
 ]);
 
 const tenantListScope = ref<"active" | "deleted">("active");
@@ -129,63 +89,61 @@ const loadTenants = async () => {
   }
 };
 
+const captureTenantsListState = () => {
+  if (!import.meta.client) return;
+  sessionStorage.setItem(
+    TENANTS_LIST_STATE_KEY,
+    JSON.stringify({
+      scope: tenantListScope.value,
+    }),
+  );
+};
+
+const restoreTenantsListState = () => {
+  if (!import.meta.client) return;
+  if (sessionStorage.getItem(TENANTS_LIST_PENDING_KEY) !== "1") return;
+  sessionStorage.removeItem(TENANTS_LIST_PENDING_KEY);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TENANTS_LIST_STATE_KEY) || "{}") as {
+      scope?: "active" | "deleted";
+    };
+    if (saved.scope === "active" || saved.scope === "deleted") {
+      if (saved.scope !== tenantListScope.value) skipScopeReload.value = true;
+      tenantListScope.value = saved.scope;
+    }
+  } catch {
+    // Keep the default list when stored state is unreadable.
+  }
+};
+
+restoreTenantsListState();
+
 watch(tenantListScope, async () => {
+  if (skipScopeReload.value) {
+    skipScopeReload.value = false;
+    return;
+  }
   await loadTenants();
 });
 
-const openViewFromRow = (item: TenantRow) => {
-  selectedTenant.value = { ...item };
-  viewDialog.value = true;
+const goView = (id: string) => {
+  if (!id) return;
+  captureTenantsListState();
+  router.push({
+    path: `/tenants/${id}`,
+    query: isDeletedTenantList.value ? { trashed: "1" } : undefined,
+  });
 };
 
-const handleView = async (id: string) => {
-  if (isDeletedTenantList.value) {
-    const row = rows.value.find((r) => String(r.id) === String(id));
-    if (row) {
-      selectedTenant.value = { ...row };
-      viewDialog.value = true;
-      return;
-    }
-  }
-  actionLoading.value = true;
-  try {
-    const response = await getTenantById(id, isDeletedTenantList.value);
-    const detail = response.data?.tenantsFindOne;
-    if (!detail) {
-      throw new Error("Tenant not found.");
-    }
-    selectedTenant.value = detail as TenantRow;
-    viewDialog.value = true;
-  } catch (error: any) {
-    showErrorSnack("Failed to load tenant details", error?.message);
-  } finally {
-    actionLoading.value = false;
-  }
+const goCreate = () => {
+  captureTenantsListState();
+  router.push("/tenants/create");
 };
 
-const handleEdit = async (id: string) => {
-  tenantFormError.value = "";
-  actionLoading.value = true;
-  try {
-    const response = await getTenantById(id, false);
-    const detail = response.data?.tenantsFindOne;
-    if (!detail) {
-      throw new Error("Tenant not found.");
-    }
-    const row = detail as TenantRow;
-    selectedTenant.value = row;
-    editForm.value = {
-      code: row.code || "",
-      name: row.name || "",
-      address: row.address || "",
-      description: row.description || "",
-    };
-    editDialog.value = true;
-  } catch (error: any) {
-    showErrorSnack("Failed to load tenant for editing", error?.message);
-  } finally {
-    actionLoading.value = false;
-  }
+const handleEdit = (id: string) => {
+  if (!id) return;
+  captureTenantsListState();
+  router.push(`/tenants/${id}/edit`);
 };
 
 const handleDelete = (id: string) => {
@@ -211,74 +169,6 @@ const handleRestore = async (id: string) => {
     await loadTenants();
   } catch (error: any) {
     showErrorSnack("Failed to restore tenant", error?.message);
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-const openCreateDialog = () => {
-  tenantFormError.value = "";
-  createForm.value = {
-    code: "",
-    name: "",
-    address: "",
-    description: "",
-  };
-  createDialog.value = true;
-};
-
-const submitCreate = async () => {
-  tenantFormError.value = "";
-  const form = createTenantFormRef.value;
-  if (form) {
-    const { valid } = await form.validate();
-    if (!valid) {
-      return;
-    }
-  }
-  actionLoading.value = true;
-  try {
-    await createTenant({
-      code: createForm.value.code.trim(),
-      name: createForm.value.name.trim(),
-      address: createForm.value.address.trim() || undefined,
-      description: createForm.value.description.trim() || undefined,
-    });
-    createDialog.value = false;
-    successMessage.value = "Tenant has been created.";
-    successSnackbar.value = true;
-    await loadTenants();
-  } catch (error: any) {
-    tenantFormError.value = error?.message || "Failed to create tenant.";
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-const submitEdit = async () => {
-  if (!selectedTenant.value?.id) return;
-  tenantFormError.value = "";
-  const form = editTenantFormRef.value;
-  if (form) {
-    const { valid } = await form.validate();
-    if (!valid) {
-      return;
-    }
-  }
-  actionLoading.value = true;
-  try {
-    await updateTenantById(String(selectedTenant.value.id), {
-      code: editForm.value.code.trim() || undefined,
-      name: editForm.value.name.trim() || undefined,
-      address: editForm.value.address.trim() || undefined,
-      description: editForm.value.description.trim() || undefined,
-    });
-    successMessage.value = "Tenant has been updated.";
-    successSnackbar.value = true;
-    editDialog.value = false;
-    await loadTenants();
-  } catch (error: any) {
-    tenantFormError.value = error?.message || "Failed to save changes.";
   } finally {
     actionLoading.value = false;
   }
@@ -320,6 +210,14 @@ const confirmForceDelete = async () => {
 };
 
 onMounted(async () => {
+  if (import.meta.client) {
+    const notice = sessionStorage.getItem(TENANTS_LIST_NOTICE_KEY);
+    if (notice) {
+      sessionStorage.removeItem(TENANTS_LIST_NOTICE_KEY);
+      successMessage.value = notice;
+      successSnackbar.value = true;
+    }
+  }
   permissionCodes.value = await getCurrentUserPermissionCodes();
   await loadTenants();
 });
@@ -329,12 +227,13 @@ onMounted(async () => {
   <v-row>
     <v-col cols="12">
       <v-card elevation="10">
-        <v-card-text class="py-6 px-6">
-          <h3 class="text-h4 font-weight-bold mb-2">Tenants</h3>
-          <p class="text-subtitle-1 text-medium-emphasis mb-4">
+        <div class="pa-6 border-b">
+          <h3 class="text-h4 font-weight-bold mb-1">Tenants</h3>
+          <p class="text-subtitle-1 text-medium-emphasis mb-0">
             Full list from <code>tenantsFindAll</code> — no pagination, search, or sorting in the UI.
           </p>
-
+        </div>
+        <v-card-text class="py-6 px-6">
           <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
             {{ errorMessage }}
           </v-alert>
@@ -342,12 +241,12 @@ onMounted(async () => {
           <div class="d-flex flex-wrap align-center justify-center ga-3 mb-4">
             <v-btn-toggle
               v-model="tenantListScope"
+              class="list-scope-toggle"
               mandatory
-              divided
               variant="outlined"
               color="primary"
             >
-              <v-btn value="active" prepend-icon="mdi-domain"> All </v-btn>
+              <v-btn value="active"> All </v-btn>
               <v-btn value="deleted" prepend-icon="mdi-delete-outline"> Trashed </v-btn>
             </v-btn-toggle>
           </div>
@@ -362,21 +261,32 @@ onMounted(async () => {
             hide-default-footer
           >
             <template #top>
-              <v-toolbar flat elevation="0" class="border-bottom px-2">
-                <v-toolbar-title></v-toolbar-title>
-                <v-spacer />
+              <v-toolbar flat elevation="0" class="border-bottom px-2 list-toolbar">
                 <v-btn
                   v-if="!isDeletedTenantList && canCreate"
                   color="success"
+                  class="mobile-icon-btn"
                   prepend-icon="mdi-plus"
                   variant="tonal"
                   density="compact"
                   height="40"
-                  @click="openCreateDialog"
+                  aria-label="Create Record"
+                  @click="goCreate"
                 >
                   Create Record
                 </v-btn>
               </v-toolbar>
+            </template>
+
+            <template #item.code="{ item }">
+              <span
+                v-if="hasPermission(permissionCodes, 'tenants.read')"
+                class="list-record-link"
+                @click="goView(String(item.id || ''))"
+              >
+                {{ item.code || "—" }}
+              </span>
+              <span v-else>{{ item.code || "—" }}</span>
             </template>
 
             <template #item.address="{ item }">
@@ -409,7 +319,7 @@ onMounted(async () => {
                         v-if="hasPermission(permissionCodes, 'tenants.read')"
                         density="compact"
                         min-height="30"
-                        @click="openViewFromRow(item)"
+                        @click="goView(String(item.id || ''))"
                       >
                         <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                         <v-list-item-title>View</v-list-item-title>
@@ -428,7 +338,7 @@ onMounted(async () => {
                         v-if="hasPermission(permissionCodes, 'tenants.read')"
                         density="compact"
                         min-height="30"
-                        @click="handleView(String(item.id || ''))"
+                        @click="goView(String(item.id || ''))"
                       >
                         <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                         <v-list-item-title>View</v-list-item-title>
@@ -451,241 +361,6 @@ onMounted(async () => {
               <div class="text-medium-emphasis py-4">No tenants to display.</div>
             </template>
           </v-data-table>
-
-          <v-dialog v-model="createDialog" max-width="560">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Create Tenant</v-card-title>
-              <v-card-text class="pa-5">
-                <v-alert
-                  v-if="tenantFormError && createDialog"
-                  type="error"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-4"
-                  rounded="md"
-                >
-                  {{ tenantFormError }}
-                </v-alert>
-                <v-form
-                  id="create-tenant-form"
-                  ref="createTenantFormRef"
-                  validate-on="input lazy"
-                  @submit.prevent="submitCreate"
-                >
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.code"
-                      label="Code"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Required, max 100 characters (unique in the system)"
-                      persistent-hint
-                      :rules="tenantCodeRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.name"
-                      label="Name"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Required, max 255 characters"
-                      persistent-hint
-                      :rules="tenantNameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.address"
-                      label="Address"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Optional, max 255 characters"
-                      persistent-hint
-                      :rules="tenantAddressRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-textarea
-                      v-model="createForm.description"
-                      label="Description"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Optional, max 255 characters"
-                      persistent-hint
-                      :rules="tenantDescriptionRules"
-                      rows="2"
-                    />
-                  </div>
-                </v-form>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn
-                  color="success"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  type="submit"
-                  form="create-tenant-form"
-                  :loading="actionLoading"
-                >
-                  Save
-                </v-btn>
-                <v-btn
-                  color="secondary"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  :disabled="actionLoading"
-                  @click="createDialog = false"
-                >
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
-
-          <v-dialog v-model="viewDialog" max-width="520">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Detail Tenant</v-card-title>
-              <v-card-text class="pa-5">
-                <v-row dense>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Code</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedTenant?.code || "—" }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Name</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedTenant?.name || "—" }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Address</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedTenant?.address || "—" }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Description</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedTenant?.description || "—" }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Created</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{
-                      selectedTenant?.createdAt
-                        ? new Date(selectedTenant.createdAt).toLocaleString()
-                        : "—"
-                    }}
-                  </v-col>
-                </v-row>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn color="secondary" variant="tonal" class="px-4 rounded-pill" @click="viewDialog = false">
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
-
-          <v-dialog v-model="editDialog" max-width="560">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Update Tenant</v-card-title>
-              <v-card-text class="pa-5">
-                <v-alert
-                  v-if="tenantFormError && editDialog"
-                  type="error"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-4"
-                  rounded="md"
-                >
-                  {{ tenantFormError }}
-                </v-alert>
-                <v-form id="edit-tenant-form" ref="editTenantFormRef" @submit.prevent="submitEdit">
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="editForm.code"
-                      label="Code"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Required, max 100 characters"
-                      persistent-hint
-                      :rules="tenantCodeRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="editForm.name"
-                      label="Name"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Required, max 255 characters"
-                      persistent-hint
-                      :rules="tenantNameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="editForm.address"
-                      label="Address"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Optional, max 255 characters"
-                      persistent-hint
-                      :rules="tenantAddressRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-textarea
-                      v-model="editForm.description"
-                      label="Description"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Optional, max 255 characters"
-                      persistent-hint
-                      :rules="tenantDescriptionRules"
-                      rows="2"
-                    />
-                  </div>
-                </v-form>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn
-                  color="success"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  type="submit"
-                  form="edit-tenant-form"
-                  :loading="actionLoading"
-                >
-                  Save
-                </v-btn>
-                <v-btn
-                  color="secondary"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  :disabled="actionLoading"
-                  @click="editDialog = false"
-                >
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
 
           <v-dialog v-model="deleteDialog" max-width="460">
             <v-card>
@@ -799,10 +474,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.detail-row {
-  padding-bottom: 10px;
-}
-
 .snackbar-error-text {
   max-width: 340px;
   word-break: break-word;

@@ -27,7 +27,7 @@ Selalu set **`name`** eksplisit pada decorator:
 
 | Pola | Contoh |
 |------|--------|
-| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated` |
+| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated` |
 | Satu entitas | `achievementsFindOne`, `achievementDocumentsFindOne` (resource = `achievementDocuments`) |
 | Filter / relasi | `approvalLogsFindByAchievementId`, `approvalStepHasRolesFindAll`, `userRoleScopesFindByUserRole` |
 | Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread` |
@@ -39,7 +39,7 @@ Selalu set **`name`** eksplisit pada decorator:
 |------|--------|
 | CRUD | `achievementsCreate`, `achievementsUpdate`, `achievementsDelete`, `achievementsRestore` |
 | Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore` |
-| Relasi / utility | `usersAssignRoles`, `rolesAssignPermissions`, `approvalStepHasRolesAssign` |
+| Relasi / utility | `usersAssignRoles`, `usersMoveTenant`, `rolesAssignPermissions`, `rolesAssignPermissionsForAllTenants`, `rolesExportPermissions`, `rolesImportPermissions`, `rolesExportRolePermissions`, `rolesImportRolePermissions`, `approvalStepHasRolesAssign` |
 | Notifikasi | `approvalNotificationsMarkAsRead`, `approvalNotificationsMarkAllAsRead` |
 
 ## Pengecualian (disengaja)

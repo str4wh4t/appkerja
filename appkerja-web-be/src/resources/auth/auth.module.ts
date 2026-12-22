@@ -11,7 +11,10 @@ import { UsersModule } from '../users/users.module.js';
 import { GoogleOauthService } from './services/index.js';
 import { Tenant, UserTenant } from '../tenants/entities/index.js';
 import { Role } from '../roles/entities/role.entity.js';
+import { UserRole } from '../user-roles/entities/user-role.entity.js';
 import { AuthSession } from './entities/index.js';
+import { JobQueueModule } from '../../jobs/job-queue.module.js';
+import { AuthSessionRetentionProcessor, AuthSessionRetentionScheduler } from './jobs/index.js';
 
 @Module({
   imports: [
@@ -29,7 +32,8 @@ import { AuthSession } from './entities/index.js';
       },
       inject: [ConfigService],
     }),
-    TypeOrmModule.forFeature([Tenant, UserTenant, Role, AuthSession]),
+    JobQueueModule,
+    TypeOrmModule.forFeature([Tenant, UserTenant, UserRole, Role, AuthSession]),
     UsersModule,
   ],
   providers: [
@@ -38,6 +42,8 @@ import { AuthSession } from './entities/index.js';
     AuthMutation,
     GoogleOauthService,
     JwtStrategy,
+    AuthSessionRetentionProcessor,
+    AuthSessionRetentionScheduler,
   ],
   controllers: [AuthController],
   exports: [AuthService, JwtModule, PassportModule],

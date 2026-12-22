@@ -23,7 +23,7 @@ Mutasi GraphQL:
 4. Behavior referensi mengikuti aturan FK di database:
    - `ON DELETE CASCADE` → baris turunan ikut terhapus.
    - `RESTRICT`/`NO ACTION` → operasi ditolak.
-5. Error FK MySQL (`errno: 1451`) dipetakan ke pesan domain lewat helper `assert-no-foreign-key-violation`.
+5. Pelanggaran foreign key PostgreSQL (`23503`) dipetakan ke pesan domain lewat helper `assert-no-foreign-key-violation`.
 
 ## Permission
 
@@ -35,7 +35,7 @@ Kode permission force delete:
 
 Catatan:
 
-- `superadmin` tetap bypass via `PermissionsGuard`.
+- Role sesi `superadmin` tetap bypass via `PermissionsGuard`.
 - Role lain (mis. `admin`) perlu memiliki permission di atas via seeder role-permissions.
 
 ## Soft delete dan status

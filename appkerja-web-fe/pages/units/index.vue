@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
-  createUnit,
   forceDeleteUnitById,
-  getUnitById,
   getUnitsPaginated,
   deleteUnitById,
   restoreUnitById,
-  updateUnitById,
   type UnitRow,
 } from "@/services/graphql/units.service";
 import {
@@ -15,6 +12,7 @@ import {
   hasAnyPermission,
   hasPermission,
 } from "@/services/graphql/user-permissions.service";
+import { isAllowedPageSize } from "@/utils/page-size";
 
 definePageMeta({
   middleware: ["auth"],
@@ -30,28 +28,12 @@ const tableSearch = ref("");
 const sortBy = ref("createdAt");
 const descending = ref(true);
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-let parentSearchTimer: ReturnType<typeof setTimeout> | null = null;
 const actionLoading = ref(false);
-const unitFormError = ref("");
-const createUnitFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
-const editUnitFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
-
-const unitCodeRules = [
-  (v: string) => !!String(v || "").trim() || "Code is required",
-  (v: string) =>
-    String(v || "").trim().length <= 50 || "Code must be at most 50 characters",
-];
-
-const unitNameRules = [
-  (v: string) => !!String(v || "").trim() || "Name is required",
-  (v: string) =>
-    String(v || "").trim().length <= 100 || "Name must be at most 100 characters",
-];
-
-const unitDescriptionRules = [
-  (v: string) =>
-    String(v || "").trim().length <= 10000 || "Description is too long",
-];
+const router = useRouter();
+const UNITS_LIST_STATE_KEY = "appkerja:units-list";
+const UNITS_LIST_PENDING_KEY = "appkerja:units-list-pending";
+const UNITS_LIST_NOTICE_KEY = "appkerja:units-notice";
+const skipScopeReload = ref(false);
 
 const successSnackbar = ref(false);
 const successMessage = ref("");
@@ -64,41 +46,18 @@ const showErrorSnack = (title: string, description?: string | null) => {
   errorSnackDescription.value = String(description ?? "").trim();
   errorSnackbar.value = true;
 };
-const createDialog = ref(false);
-const viewDialog = ref(false);
-const editDialog = ref(false);
 const deleteDialog = ref(false);
 const forceDeleteDialog = ref(false);
 const selectedUnit = ref<UnitRow | null>(null);
 
 const codeByUnitId = ref<Record<string, string>>({});
-const parentSelectItems = ref<Array<{ title: string; value: string }>>([]);
-const parentOptionsError = ref("");
-const parentSearchLoading = ref(false);
-/** Tracks VAutocomplete search input (see component `search` API). */
-const parentSearchQuery = ref("");
-
-const createForm = ref({
-  code: "",
-  name: "",
-  description: "",
-  parentId: null as string | null,
-  isActive: true,
-});
-const editForm = ref({
-  code: "",
-  name: "",
-  description: "",
-  parentId: null as string | null,
-  isActive: true,
-});
 
 const headers = ref([
+  { title: "Actions", key: "actions", sortable: false, align: "center" as const, width: 72 },
   { title: "Code", key: "code" },
   { title: "Name", key: "name" },
   { title: "Parent", key: "parentLabel", sortable: false },
   { title: "Active", key: "isActive", sortable: false },
-  { title: "Actions", key: "actions", sortable: false, align: "center" as const },
 ]);
 
 const unitListScope = ref<"active" | "deleted">("active");
@@ -130,131 +89,15 @@ const mergeCodesFromUnits = (units: UnitRow[]) => {
   codeByUnitId.value = next;
 };
 
-const buildParentItemRows = (units: UnitRow[], excludeUnitId?: string | null) => {
-  let list = units.filter((u) => u?.id);
-  if (excludeUnitId) {
-    list = list.filter((u) => String(u.id) !== String(excludeUnitId));
-  }
-  return list.sort((a, b) =>
-    String(a.code || "").localeCompare(String(b.code || ""), undefined, { sensitivity: "base" }),
-  );
-};
-
-/**
- * On focus, VAutocomplete may set `search` to the selected item title (not the user's query).
- * That string is not suitable for backend `LIKE`; treat it as empty search.
- */
-const effectiveParentApiSearch = (raw: string): string => {
-  const q = String(raw ?? "").trim();
-  if (!q) return "";
-  const pid = editDialog.value
-    ? editForm.value.parentId
-    : createDialog.value
-      ? createForm.value.parentId
-      : null;
-  if (!pid) return q;
-  const known = parentSelectItems.value.find((i) => i.value === pid)?.title;
-  if (known && q === known) return "";
-  return q;
-};
-
-const refreshParentItems = async (
-  search: string,
-  opts?: { excludeUnitId?: string | null; preserveParentId?: string | null },
-) => {
-  parentOptionsError.value = "";
-  parentSearchLoading.value = true;
-  const q = String(search ?? "").trim();
+const refreshParentCodes = async () => {
   try {
-    const res = await getUnitsPaginated(1, 100, q, "code", false, false);
+    const res = await getUnitsPaginated(1, 100, "", "code", false, false);
     const fromApi = (res.data?.unitsFindAllPaginated?.data ?? []) as UnitRow[];
-    const byId = new Map<string, UnitRow>();
-    // Only merge current table rows when search is empty — do not mix server-side results with paged table data.
-    if (q === "") {
-      for (const u of rows.value) {
-        if (u?.id) byId.set(String(u.id), u);
-      }
-    }
-    for (const u of fromApi) {
-      if (u?.id) byId.set(String(u.id), u);
-    }
-    let data = buildParentItemRows([...byId.values()], opts?.excludeUnitId);
-    mergeCodesFromUnits(data);
-    const items: Array<{ title: string; value: string }> = data.map((u) => ({
-      title: `${u.code} — ${u.name}`,
-      value: String(u.id),
-    }));
-
-    const preserve = opts?.preserveParentId;
-    if (
-      preserve &&
-      (!opts?.excludeUnitId || String(preserve) !== String(opts.excludeUnitId)) &&
-      !items.some((i) => i.value === preserve)
-    ) {
-      try {
-        const one = await getUnitById(preserve);
-        const u = one.data?.unitsFindOne as UnitRow | undefined;
-        if (u?.id && (!opts?.excludeUnitId || String(u.id) !== String(opts.excludeUnitId))) {
-          mergeCodesFromUnits([u]);
-          items.unshift({
-            title: `${u.code} — ${u.name}`,
-            value: String(u.id),
-          });
-        }
-      } catch {
-        /* abaikan */
-      }
-    }
-
-    parentSelectItems.value = items;
-  } catch (e: any) {
-    parentOptionsError.value = e?.message || "Failed to load parent list.";
-    const byId = new Map<string, UnitRow>();
-    if (q === "") {
-      for (const u of rows.value) {
-        if (u?.id) byId.set(String(u.id), u);
-      }
-    }
-    const fallback = buildParentItemRows([...byId.values()], opts?.excludeUnitId);
-    mergeCodesFromUnits(fallback);
-    parentSelectItems.value = fallback.map((u) => ({
-      title: `${u.code} — ${u.name}`,
-      value: String(u.id),
-    }));
-  } finally {
-    parentSearchLoading.value = false;
+    mergeCodesFromUnits(fromApi);
+  } catch {
+    // Parent labels fall back to codes already known from the current page.
   }
 };
-
-const scheduleParentServerSearch = () => {
-  if (parentSearchTimer) {
-    clearTimeout(parentSearchTimer);
-  }
-  parentSearchTimer = setTimeout(async () => {
-    if (!createDialog.value && !editDialog.value) return;
-    const raw = parentSearchQuery.value == null ? "" : String(parentSearchQuery.value);
-    const apiQ = effectiveParentApiSearch(raw);
-    const exclude =
-      editDialog.value && selectedUnit.value?.id ? String(selectedUnit.value.id) : undefined;
-    let preserve: string | undefined;
-    if (editDialog.value && editForm.value.parentId) {
-      preserve = editForm.value.parentId;
-    } else if (createDialog.value && createForm.value.parentId) {
-      preserve = createForm.value.parentId;
-    }
-    await refreshParentItems(apiQ, { excludeUnitId: exclude, preserveParentId: preserve });
-  }, 350);
-};
-
-watch(parentSearchQuery, () => {
-  scheduleParentServerSearch();
-});
-
-watch([createDialog, editDialog], ([c, e]) => {
-  if (!c && !e) {
-    parentSearchQuery.value = "";
-  }
-});
 
 const parentLabel = (row: UnitRow) => {
   if (!row.parentId) return "—";
@@ -315,7 +158,7 @@ const onTableOptionsUpdate = async (options: {
   }
 
   const nextLimit = Number(options.itemsPerPage || limit.value);
-  if (nextLimit !== limit.value) {
+  if (isAllowedPageSize(nextLimit) && nextLimit !== limit.value) {
     limit.value = nextLimit;
     page.value = 1;
     shouldReload = true;
@@ -337,64 +180,79 @@ const onTableOptionsUpdate = async (options: {
   }
 };
 
+const captureUnitsListState = () => {
+  if (!import.meta.client) return;
+  sessionStorage.setItem(
+    UNITS_LIST_STATE_KEY,
+    JSON.stringify({
+      page: page.value,
+      limit: limit.value,
+      search: tableSearch.value,
+      sortBy: sortBy.value,
+      descending: descending.value,
+      scope: unitListScope.value,
+    }),
+  );
+};
+
+const restoreUnitsListState = () => {
+  if (!import.meta.client) return;
+  if (sessionStorage.getItem(UNITS_LIST_PENDING_KEY) !== "1") return;
+  sessionStorage.removeItem(UNITS_LIST_PENDING_KEY);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(UNITS_LIST_STATE_KEY) || "{}") as {
+      page?: number;
+      limit?: number;
+      search?: string;
+      sortBy?: string;
+      descending?: boolean;
+      scope?: "active" | "deleted";
+    };
+    const nextPage = Number(saved.page || 1);
+    const nextLimit = Number(saved.limit || limit.value);
+    if (Number.isFinite(nextPage) && nextPage > 0) page.value = nextPage;
+    if (isAllowedPageSize(nextLimit)) limit.value = nextLimit;
+    if (typeof saved.search === "string") tableSearch.value = saved.search;
+    if (saved.sortBy) sortBy.value = saved.sortBy;
+    if (typeof saved.descending === "boolean") descending.value = saved.descending;
+    if (saved.scope === "active" || saved.scope === "deleted") {
+      if (saved.scope !== unitListScope.value) skipScopeReload.value = true;
+      unitListScope.value = saved.scope;
+    }
+  } catch {
+    // Keep the default list when stored state is unreadable.
+  }
+};
+
+restoreUnitsListState();
+
 watch(unitListScope, async () => {
+  if (skipScopeReload.value) {
+    skipScopeReload.value = false;
+    return;
+  }
   page.value = 1;
   await loadUnits();
 });
 
-const openViewFromRow = (item: UnitRow) => {
-  selectedUnit.value = { ...item };
-  viewDialog.value = true;
+const goView = (id: string) => {
+  if (!id) return;
+  captureUnitsListState();
+  router.push({
+    path: `/units/${id}`,
+    query: isDeletedUnitList.value ? { trashed: "1" } : undefined,
+  });
 };
 
-const handleView = async (id: string) => {
-  actionLoading.value = true;
-  try {
-    const response = await getUnitById(id, isDeletedUnitList.value);
-    const detail = response.data?.unitsFindOne;
-    if (!detail) {
-      throw new Error("Unit not found.");
-    }
-    selectedUnit.value = detail as UnitRow;
-    mergeCodesFromUnits([detail as UnitRow]);
-    viewDialog.value = true;
-  } catch (error: any) {
-    showErrorSnack("Failed to load unit details", error?.message);
-  } finally {
-    actionLoading.value = false;
-  }
+const goCreate = () => {
+  captureUnitsListState();
+  router.push("/units/create");
 };
 
-const handleEdit = async (id: string) => {
-  unitFormError.value = "";
-  actionLoading.value = true;
-  try {
-    const response = await getUnitById(id, false);
-    const detail = response.data?.unitsFindOne;
-    if (!detail) {
-      throw new Error("Unit not found.");
-    }
-    const row = detail as UnitRow;
-    selectedUnit.value = row;
-    mergeCodesFromUnits([row]);
-    parentSearchQuery.value = "";
-    editForm.value = {
-      code: row.code || "",
-      name: row.name || "",
-      description: row.description || "",
-      parentId: row.parentId ? String(row.parentId) : null,
-      isActive: Boolean(row.isActive),
-    };
-    await refreshParentItems("", {
-      excludeUnitId: String(row.id),
-      preserveParentId: row.parentId ? String(row.parentId) : undefined,
-    });
-    editDialog.value = true;
-  } catch (error: any) {
-    showErrorSnack("Failed to load unit for editing", error?.message);
-  } finally {
-    actionLoading.value = false;
-  }
+const handleEdit = (id: string) => {
+  if (!id) return;
+  captureUnitsListState();
+  router.push(`/units/${id}/edit`);
 };
 
 const handleDelete = (id: string) => {
@@ -418,84 +276,9 @@ const handleRestore = async (id: string) => {
     successMessage.value = "Unit has been restored.";
     successSnackbar.value = true;
     await loadUnits();
-    await refreshParentItems("");
+    await refreshParentCodes();
   } catch (error: any) {
     showErrorSnack("Failed to restore unit", error?.message);
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-const openCreateDialog = async () => {
-  unitFormError.value = "";
-  parentSearchQuery.value = "";
-  createForm.value = {
-    code: "",
-    name: "",
-    description: "",
-    parentId: null,
-    isActive: true,
-  };
-  createDialog.value = true;
-  await refreshParentItems("", {});
-};
-
-const submitCreate = async () => {
-  unitFormError.value = "";
-  const form = createUnitFormRef.value;
-  if (form) {
-    const { valid } = await form.validate();
-    if (!valid) {
-      return;
-    }
-  }
-  actionLoading.value = true;
-  try {
-    await createUnit({
-      code: createForm.value.code.trim(),
-      name: createForm.value.name.trim(),
-      description: createForm.value.description.trim() || undefined,
-      parentId: createForm.value.parentId ? createForm.value.parentId : undefined,
-      isActive: createForm.value.isActive,
-    });
-    createDialog.value = false;
-    successMessage.value = "Unit has been created.";
-    successSnackbar.value = true;
-    await loadUnits();
-    await refreshParentItems("");
-  } catch (error: any) {
-    unitFormError.value = error?.message || "Failed to create unit.";
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-const submitEdit = async () => {
-  if (!selectedUnit.value?.id) return;
-  unitFormError.value = "";
-  const form = editUnitFormRef.value;
-  if (form) {
-    const { valid } = await form.validate();
-    if (!valid) {
-      return;
-    }
-  }
-  actionLoading.value = true;
-  try {
-    await updateUnitById(String(selectedUnit.value.id), {
-      code: editForm.value.code.trim() || undefined,
-      name: editForm.value.name.trim() || undefined,
-      description: editForm.value.description.trim() || undefined,
-      parentId: editForm.value.parentId ?? null,
-      isActive: editForm.value.isActive,
-    });
-    successMessage.value = "Unit has been updated.";
-    successSnackbar.value = true;
-    editDialog.value = false;
-    await loadUnits();
-    await refreshParentItems("");
-  } catch (error: any) {
-    unitFormError.value = error?.message || "Failed to save changes.";
   } finally {
     actionLoading.value = false;
   }
@@ -510,7 +293,7 @@ const confirmDelete = async () => {
     successMessage.value = "Unit has been deleted.";
     successSnackbar.value = true;
     await loadUnits();
-    await refreshParentItems("");
+    await refreshParentCodes();
   } catch (error: any) {
     showErrorSnack("Failed to delete unit", error?.message);
   } finally {
@@ -530,7 +313,7 @@ const confirmForceDelete = async () => {
     successMessage.value = "Unit has been permanently deleted.";
     successSnackbar.value = true;
     await loadUnits();
-    await refreshParentItems("");
+    await refreshParentCodes();
   } catch (error: any) {
     showErrorSnack("Failed to force delete unit", error?.message);
   } finally {
@@ -539,16 +322,21 @@ const confirmForceDelete = async () => {
 };
 
 onMounted(async () => {
+  if (import.meta.client) {
+    const notice = sessionStorage.getItem(UNITS_LIST_NOTICE_KEY);
+    if (notice) {
+      sessionStorage.removeItem(UNITS_LIST_NOTICE_KEY);
+      successMessage.value = notice;
+      successSnackbar.value = true;
+    }
+  }
   permissionCodes.value = await getCurrentUserPermissionCodes();
-  await Promise.all([loadUnits(), refreshParentItems("")]);
+  await Promise.all([loadUnits(), refreshParentCodes()]);
 });
 
 onBeforeUnmount(() => {
   if (searchDebounceTimer) {
     clearTimeout(searchDebounceTimer);
-  }
-  if (parentSearchTimer) {
-    clearTimeout(parentSearchTimer);
   }
 });
 </script>
@@ -557,12 +345,13 @@ onBeforeUnmount(() => {
   <v-row>
     <v-col cols="12">
       <v-card elevation="10">
-        <v-card-text class="py-6 px-6">
-          <h3 class="text-h4 font-weight-bold mb-2">Units</h3>
-          <p class="text-subtitle-1 text-medium-emphasis mb-4">
+        <div class="pa-6 border-b">
+          <h3 class="text-h4 font-weight-bold mb-1">Units</h3>
+          <p class="text-subtitle-1 text-medium-emphasis mb-0">
             Units per tenant: unique code, optional parent hierarchy, and soft delete.
           </p>
-
+        </div>
+        <v-card-text class="py-6 px-6">
           <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
             {{ errorMessage }}
           </v-alert>
@@ -570,12 +359,12 @@ onBeforeUnmount(() => {
           <div class="d-flex flex-wrap align-center justify-center ga-3 mb-4">
             <v-btn-toggle
               v-model="unitListScope"
+              class="list-scope-toggle"
               mandatory
-              divided
               variant="outlined"
               color="primary"
             >
-              <v-btn value="active" prepend-icon="mdi-office-building-outline"> All </v-btn>
+              <v-btn value="active"> All </v-btn>
               <v-btn value="deleted" prepend-icon="mdi-delete-outline"> Trashed </v-btn>
             </v-btn-toggle>
           </div>
@@ -592,9 +381,7 @@ onBeforeUnmount(() => {
             @update:options="onTableOptionsUpdate"
           >
             <template #top>
-              <v-toolbar flat elevation="0" class="border-bottom px-2">
-                <v-toolbar-title></v-toolbar-title>
-                <v-spacer />
+              <v-toolbar flat elevation="0" class="border-bottom px-2 list-toolbar">
                 <v-text-field
                   v-model="tableSearch"
                   prepend-inner-icon="mdi-magnify"
@@ -603,23 +390,35 @@ onBeforeUnmount(() => {
                   hide-details
                   density="compact"
                   variant="outlined"
-                  style="max-width: 300px"
+                  class="list-search-field"
                   clearable
                   @update:model-value="triggerServerSearch"
                 />
                 <v-btn
                   v-if="!isDeletedUnitList && canCreate"
                   color="success"
-                  class="ml-3"
+                  class="mobile-icon-btn"
                   prepend-icon="mdi-plus"
                   variant="tonal"
                   density="compact"
                   height="40"
-                  @click="openCreateDialog"
+                  aria-label="Create Record"
+                  @click="goCreate"
                 >
                   Create Record
                 </v-btn>
               </v-toolbar>
+            </template>
+
+            <template #item.code="{ item }">
+              <span
+                v-if="hasPermission(permissionCodes, 'units.read')"
+                class="list-record-link"
+                @click="goView(String(item.id || ''))"
+              >
+                {{ item.code || "—" }}
+              </span>
+              <span v-else>{{ item.code || "—" }}</span>
             </template>
 
             <template #item.isActive="{ item }">
@@ -653,7 +452,7 @@ onBeforeUnmount(() => {
                         v-if="hasPermission(permissionCodes, 'units.read')"
                         density="compact"
                         min-height="30"
-                        @click="openViewFromRow(item)"
+                        @click="goView(String(item.id || ''))"
                       >
                         <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                         <v-list-item-title>View</v-list-item-title>
@@ -672,7 +471,7 @@ onBeforeUnmount(() => {
                         v-if="hasPermission(permissionCodes, 'units.read')"
                         density="compact"
                         min-height="30"
-                        @click="handleView(String(item.id || ''))"
+                        @click="goView(String(item.id || ''))"
                       >
                         <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                         <v-list-item-title>View</v-list-item-title>
@@ -695,300 +494,6 @@ onBeforeUnmount(() => {
               <div class="text-medium-emphasis py-4">No units to display.</div>
             </template>
           </v-data-table-server>
-
-          <v-dialog v-model="createDialog" max-width="560">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Create Unit</v-card-title>
-              <v-card-text class="pa-5">
-                <v-alert
-                  v-if="unitFormError && createDialog"
-                  type="error"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-4"
-                  rounded="md"
-                >
-                  {{ unitFormError }}
-                </v-alert>
-                <v-form
-                  id="create-unit-form"
-                  ref="createUnitFormRef"
-                  validate-on="input lazy"
-                  @submit.prevent="submitCreate"
-                >
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.code"
-                      label="Code"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Required, max 50 characters (unique per tenant)"
-                      persistent-hint
-                      :rules="unitCodeRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.name"
-                      label="Name"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Required, max 100 characters"
-                      persistent-hint
-                      :rules="unitNameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-textarea
-                      v-model="createForm.description"
-                      label="Description"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Optional"
-                      persistent-hint
-                      :rules="unitDescriptionRules"
-                      rows="2"
-                    />
-                  </div>
-                  <v-alert
-                    v-if="parentOptionsError"
-                    type="warning"
-                    variant="tonal"
-                    density="compact"
-                    class="mb-3"
-                  >
-                    {{ parentOptionsError }} Parent list falls back to loaded table data when available.
-                  </v-alert>
-                  <div class="mb-3">
-                    <v-autocomplete
-                      v-model="createForm.parentId"
-                      v-model:search="parentSearchQuery"
-                      label="Parent unit"
-                      :items="parentSelectItems"
-                      item-title="title"
-                      item-value="value"
-                      placeholder="Search code, name, or description…"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      clearable
-                      hide-details="auto"
-                      hide-no-data
-                      no-filter
-                      hint="Optional — leave empty for a root unit"
-                      persistent-hint
-                      :loading="parentSearchLoading"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-switch v-model="createForm.isActive" color="primary" label="Active" hide-details />
-                  </div>
-                </v-form>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn
-                  color="success"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  type="submit"
-                  form="create-unit-form"
-                  :loading="actionLoading"
-                >
-                  Save
-                </v-btn>
-                <v-btn
-                  color="secondary"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  :disabled="actionLoading"
-                  @click="createDialog = false"
-                >
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
-
-          <v-dialog v-model="viewDialog" max-width="520">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Detail Unit</v-card-title>
-              <v-card-text class="pa-5">
-                <v-row dense>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Code</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedUnit?.code || "—" }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Name</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedUnit?.name || "—" }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Description</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedUnit?.description || "—" }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Parent</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{
-                      selectedUnit?.parentId
-                        ? codeByUnitId[selectedUnit.parentId] || selectedUnit.parentId
-                        : "—"
-                    }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Active</v-col>
-                  <v-col
-                    cols="8"
-                    class="text-body-1 font-weight-medium detail-row"
-                    :class="{
-                      'text-success': selectedUnit?.isActive === true,
-                    }"
-                  >
-                    {{ selectedUnit?.isActive ? "Yes" : "No" }}
-                  </v-col>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Created</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{
-                      selectedUnit?.createdAt
-                        ? new Date(selectedUnit.createdAt).toLocaleString()
-                        : "—"
-                    }}
-                  </v-col>
-                </v-row>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn color="secondary" variant="tonal" class="px-4 rounded-pill" @click="viewDialog = false">
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
-
-          <v-dialog v-model="editDialog" max-width="560">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Update Unit</v-card-title>
-              <v-card-text class="pa-5">
-                <v-alert
-                  v-if="unitFormError && editDialog"
-                  type="error"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-4"
-                  rounded="md"
-                >
-                  {{ unitFormError }}
-                </v-alert>
-                <v-form
-                  id="edit-unit-form"
-                  ref="editUnitFormRef"
-                  validate-on="input lazy"
-                  @submit.prevent="submitEdit"
-                >
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="editForm.code"
-                      label="Code"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Required, max 50 characters"
-                      persistent-hint
-                      :rules="unitCodeRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="editForm.name"
-                      label="Name"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Required, max 100 characters"
-                      persistent-hint
-                      :rules="unitNameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-textarea
-                      v-model="editForm.description"
-                      label="Description"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      hint="Optional"
-                      persistent-hint
-                      :rules="unitDescriptionRules"
-                      rows="2"
-                    />
-                  </div>
-                  <v-alert
-                    v-if="parentOptionsError"
-                    type="warning"
-                    variant="tonal"
-                    density="compact"
-                    class="mb-3"
-                  >
-                    {{ parentOptionsError }} Parent list falls back to loaded table data when available.
-                  </v-alert>
-                  <div class="mb-3">
-                    <v-autocomplete
-                      v-model="editForm.parentId"
-                      v-model:search="parentSearchQuery"
-                      label="Parent unit"
-                      :items="parentSelectItems"
-                      item-title="title"
-                      item-value="value"
-                      placeholder="Search code, name, or description…"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      clearable
-                      hide-details="auto"
-                      hide-no-data
-                      no-filter
-                      hint="Optional — leave empty for a root unit"
-                      persistent-hint
-                      :loading="parentSearchLoading"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-switch v-model="editForm.isActive" color="primary" label="Active" hide-details />
-                  </div>
-                </v-form>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn
-                  color="success"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  type="submit"
-                  form="edit-unit-form"
-                  :loading="actionLoading"
-                >
-                  Save
-                </v-btn>
-                <v-btn
-                  color="secondary"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  :disabled="actionLoading"
-                  @click="editDialog = false"
-                >
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
 
           <v-dialog v-model="deleteDialog" max-width="460">
             <v-card>
@@ -1102,10 +607,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.detail-row {
-  padding-bottom: 10px;
-}
-
 .snackbar-error-text {
   max-width: 340px;
   word-break: break-word;

@@ -3,31 +3,39 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { WinstonModule } from 'nest-winston';
 import { AppModule } from './app.module.js';
 import helmet from '@fastify/helmet';
-import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import * as path from 'path';
 import * as fs from 'fs/promises';
 import { ConfigService } from '@nestjs/config';
-import { Redis } from 'ioredis';
 import {
   registerGraphqlUpload,
   registerGraphqlMultipartUploadDrainOnSend,
 } from './common/middleware/graphql-upload.middleware.js';
 import { UploadService } from './storage/upload.service.js';
 import { normalizeGraphqlPath } from './config/configuration.js';
+import { createAppWinstonLogger, LOGS_DIR } from './common/logger/app-logger.js';
 
 async function bootstrap() {
   const graphqlPath = normalizeGraphqlPath(process.env.GRAPHQL_PATH);
   const adapter = new FastifyAdapter();
   registerGraphqlUpload(adapter.getInstance(), graphqlPath);
 
+  await fs.mkdir(LOGS_DIR, { recursive: true });
+
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     adapter,
+    {
+      logger: WinstonModule.createLogger({
+        instance: createAppWinstonLogger(),
+      }),
+    },
   );
+  const logger = new Logger('Bootstrap');
   const fastify = app.getHttpAdapter().getInstance();
 
   registerGraphqlMultipartUploadDrainOnSend(fastify, graphqlPath, () =>
@@ -78,51 +86,6 @@ async function bootstrap() {
   };
   await app.register(helmet, helmetOptions);
 
-  // Rate limiting (Redis-backed when REDIS_HOST set, else in-memory)
-  const rateLimitConfig = configService.get<any>('app.rateLimit');
-  const redisConfig = configService.get<{
-    host?: string;
-    port?: number;
-    password?: string;
-    keyPrefix?: string;
-  }>('app.redis');
-  let rateLimitRedis: Redis | null = null;
-  if (redisConfig?.host) {
-    rateLimitRedis = new Redis({
-      host: redisConfig.host,
-      port: redisConfig.port ?? 6379,
-      password: redisConfig.password || undefined,
-      connectTimeout: 5000,
-      maxRetriesPerRequest: 2,
-      retryStrategy: (times) => (times <= 2 ? 500 : null),
-    });
-    rateLimitRedis.on('error', () => {});
-  }
-
-  await app.register(rateLimit, {
-    max: rateLimitConfig?.max || 100,
-    timeWindow: parseInt(rateLimitConfig?.timeWindow || '60000', 10),
-    redis: rateLimitRedis ?? undefined,
-    nameSpace: redisConfig?.keyPrefix
-      ? `${redisConfig.keyPrefix}ratelimit:`
-      : 'nestapi:ratelimit:',
-    errorResponseBuilder: (request, context) => {
-      return {
-        code: 429,
-        error: 'Too Many Requests',
-        message: `Rate limit exceeded, retry in ${Math.ceil(context.ttl / 1000)} seconds`,
-        date: Date.now(),
-        expiresIn: Math.ceil(context.ttl / 1000),
-      };
-    },
-    skipOnError: true,
-    addHeaders: {
-      'x-ratelimit-limit': true,
-      'x-ratelimit-remaining': true,
-      'x-ratelimit-reset': true,
-    },
-  });
-
   // Global validation pipe
   app.useGlobalPipes(
     new ValidationPipe({
@@ -158,19 +121,12 @@ async function bootstrap() {
         credentials: true,
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
         allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-        exposedHeaders: [
-          'x-ratelimit-limit',
-          'x-ratelimit-remaining',
-          'x-ratelimit-reset',
-        ],
       });
-      console.log(
-        `🔒 CORS enabled for production with origins: ${corsOrigin.join(', ')}`,
+      logger.log(
+        `CORS enabled for production with origins: ${corsOrigin.join(', ')}`,
       );
     } else {
-      console.log(
-        '⚠️  CORS disabled: No CORS_ORIGIN configured for production',
-      );
+      logger.warn('CORS disabled: No CORS_ORIGIN configured for production');
     }
   } else {
     // Development: Allow all origins untuk GraphQL Playground dan testing
@@ -179,18 +135,14 @@ async function bootstrap() {
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-      exposedHeaders: [
-        'x-ratelimit-limit',
-        'x-ratelimit-remaining',
-        'x-ratelimit-reset',
-      ],
     });
-    console.log('🔓 CORS enabled in development mode (allow all origins)');
+    logger.log('CORS enabled in development mode (allow all origins)');
   }
 
   const port = configService.get<number>('app.port') ?? 3000;
   await app.listen(port, '0.0.0.0');
-  console.log(`🚀 Application is running on: http://localhost:${port}`);
-  console.log(`📊 GraphQL Explorer: http://localhost:${port}${graphqlPath}`);
+  logger.log(`Application is running on: http://localhost:${port}`);
+  logger.log(`GraphQL Explorer: http://localhost:${port}${graphqlPath}`);
+  logger.log(`File logs directory: ${LOGS_DIR}`);
 }
 bootstrap();

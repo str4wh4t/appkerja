@@ -31,7 +31,7 @@ type UnitsPaginatedVariables = {
     search?: string;
     sortBy?: string;
     descending?: boolean;
-    withDeleted?: boolean;
+    isDeleted?: boolean;
   };
 };
 
@@ -64,12 +64,12 @@ type UnitOneResponse = {
 
 type UnitOneVariables = {
   id: string;
-  withDeleted?: boolean;
+  isDeleted?: boolean;
 };
 
 const UNIT_ONE_QUERY = gql`
-  query UnitsFindOne($id: ID!, $withDeleted: Boolean) {
-    unitsFindOne(id: $id, withDeleted: $withDeleted) {
+  query UnitsFindOne($id: ID!, $isDeleted: Boolean) {
+    unitsFindOne(id: $id, isDeleted: $isDeleted) {
       id
       code
       name
@@ -184,7 +184,7 @@ export const getUnitsPaginated = async (
   search?: string,
   sortBy?: string,
   descending?: boolean,
-  withDeleted?: boolean
+  isDeleted?: boolean
 ) => {
   return gqlQuery<UnitsPaginatedResponse, UnitsPaginatedVariables>(UNITS_PAGINATED_QUERY, {
     paginationInput: {
@@ -193,15 +193,15 @@ export const getUnitsPaginated = async (
       search: search || undefined,
       sortBy: sortBy || undefined,
       descending,
-      withDeleted: Boolean(withDeleted),
+      isDeleted: Boolean(isDeleted),
     },
   });
 };
 
-export const getUnitById = async (id: string, withDeleted = false) => {
+export const getUnitById = async (id: string, isDeleted = false) => {
   return gqlQuery<UnitOneResponse, UnitOneVariables>(UNIT_ONE_QUERY, {
     id,
-    withDeleted,
+    isDeleted,
   });
 };
 

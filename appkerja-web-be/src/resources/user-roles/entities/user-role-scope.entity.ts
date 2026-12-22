@@ -9,12 +9,13 @@ import {
   JoinColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { ObjectType, Field, Int } from '@nestjs/graphql';
+import { ObjectType, Field, Int, ID } from '@nestjs/graphql';
 import { UserRole } from './user-role.entity.js';
+import { SHARED_DB_SCHEMA } from '../../../common/tenancy/schema-name.js';
 
 /** Scope per pasangan user–role: FK ke baris `user_roles`, bukan ke `users` / `roles` langsung. */
 @ObjectType()
-@Entity('user_role_scopes')
+@Entity({ name: 'user_role_scopes', schema: SHARED_DB_SCHEMA })
 @Index(['userRoleId', 'scopeType', 'scopeId'], { unique: true })
 export class UserRoleScope {
   @Field(() => Int)
@@ -45,20 +46,16 @@ export class UserRoleScope {
   @Field(() => String, { nullable: true })
   scope?: string | null;
 
-  @Field(() => String)
-  @Column({ type: 'char', length: 36, nullable: false })
+  @Field(() => ID)
+  @Column({ type: 'uuid', nullable: false })
   @Index()
   tenantId: string;
 
   @Field()
-  @CreateDateColumn({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
   @Field()
-  @UpdateDateColumn({
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    onUpdate: 'CURRENT_TIMESTAMP',
-  })
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

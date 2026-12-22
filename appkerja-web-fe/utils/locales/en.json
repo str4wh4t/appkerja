@@ -96,6 +96,8 @@
     "Material":"Material",
     "Tabler":"Tabler",
     "Dashboard":"Dashboard",
+    "Messages": "Messages",
+    "Notifications": "Notifications",
     "Apps":"Apps",
     "Pages":"Pages",
     "Forms":"Forms",
@@ -133,5 +135,7 @@
     "Roles": "Roles",
     "Units": "Units",
     "Tenancy": "Tenancy",
-    "Tenants": "Tenants"
+    "Tenants": "Tenants",
+    "Job queues": "Job queues",
+    "Logs": "Logs"
 }

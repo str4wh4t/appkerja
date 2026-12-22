@@ -12,7 +12,7 @@ export class AuthQuery {
   @Query(() => [Tenant], {
     name: 'authMyTenants',
     description:
-      'Mengambil daftar tenant yang bisa diakses user saat ini (superadmin: semua tenant).',
+      'Mengambil daftar tenant yang bisa dipilih user saat ini. Superadmin: semua tenant. Non-superadmin: keanggotaan yang sudah punya role.',
   })
   async authMyTenants(@CurrentUser() currentUser: User): Promise<Tenant[]> {
     return this.authService.findAccessibleTenants(currentUser);
@@ -38,4 +38,5 @@ export class AuthQuery {
       currentUser as User & { jwtSessionId?: string | null },
     );
   }
+
 }

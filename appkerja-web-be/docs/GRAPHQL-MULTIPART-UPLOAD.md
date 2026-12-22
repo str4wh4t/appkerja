@@ -26,7 +26,7 @@ Dokumen ini menjelaskan bagaimana server menangani `multipart/form-data` untuk G
 
 ## Request multipart GraphQL (klien)
 
-Format mengikuti [GraphQL multipart request](https://github.com/jaydenseric/graphql-multipart-request-spec): field `operations`, `map`, dan file sebagai part terpisah. Urutan dan `map` harus konsisten; sandbox browser sering tidak cocok untuk uji upload — lebih aman pakai skrip/HTTP client (mis. `scripts/run-achievements-create-upload.mjs`).
+Format mengikuti [GraphQL multipart request](https://github.com/jaydenseric/graphql-multipart-request-spec): field `operations`, lalu `map`, lalu file sebagai part terpisah. File yang muncul sebelum `map` ditolak dengan `Disordered multipart fields; files should follow ‘map’`. Klien `gqlMultipartMutate` memakai urutan itu. Sandbox browser sering tidak cocok untuk uji upload — lebih aman pakai skrip/HTTP client (mis. `scripts/run-achievements-create-upload.mjs`).
 
 ## Validasi Nest & field upload di input
 

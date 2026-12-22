@@ -18,15 +18,16 @@ export class UnitsQuery {
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID, nullable: true }) id?: string,
     @Args('code', { type: () => String, nullable: true }) code?: string,
-    @Args('withDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
-    withDeleted?: boolean,
+    @Args('isDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
+    isDeleted?: boolean,
   ): Promise<Unit | null> {
-    const includeDeleted = Boolean(withDeleted);
+    const includeDeleted = Boolean(isDeleted);
     if (id != null) {
       return this.unitsService.findOne(
         id,
         currentUser.activeTenantId,
         includeDeleted,
+        currentUser.activeUnitId,
       );
     }
     if (code != null) {
@@ -34,6 +35,7 @@ export class UnitsQuery {
         code,
         currentUser.activeTenantId,
         includeDeleted,
+        currentUser.activeUnitId,
       );
     }
     return null;
@@ -52,7 +54,7 @@ export class UnitsQuery {
     const search = paginationInput?.search;
     const sortBy = paginationInput?.sortBy || 'createdAt';
     const descending = paginationInput?.descending ?? true;
-    const withDeletedList = paginationInput?.withDeleted ?? false;
+    const isDeletedList = paginationInput?.isDeleted ?? false;
 
     return this.unitsService.findAllPaginated(
       page,
@@ -61,7 +63,8 @@ export class UnitsQuery {
       sortBy,
       descending,
       currentUser.activeTenantId,
-      withDeletedList,
+      isDeletedList,
+      currentUser.activeUnitId,
     );
   }
 
@@ -71,13 +74,14 @@ export class UnitsQuery {
   async findDescendants(
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID }) id: string,
-    @Args('withDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
-    withDeleted?: boolean,
+    @Args('isDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
+    isDeleted?: boolean,
   ): Promise<Unit[]> {
     return this.unitsService.findDescendants(
       id,
       currentUser.activeTenantId,
-      Boolean(withDeleted),
+      Boolean(isDeleted),
+      currentUser.activeUnitId,
     );
   }
 
@@ -87,13 +91,14 @@ export class UnitsQuery {
   async findAncestors(
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID }) id: string,
-    @Args('withDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
-    withDeleted?: boolean,
+    @Args('isDeleted', { type: () => Boolean, nullable: true, defaultValue: false })
+    isDeleted?: boolean,
   ): Promise<Unit | null> {
     return this.unitsService.findAncestors(
       id,
       currentUser.activeTenantId,
-      Boolean(withDeleted),
+      Boolean(isDeleted),
+      currentUser.activeUnitId,
     );
   }
 }

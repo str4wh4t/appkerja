@@ -1,6 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull } from 'typeorm';
+import { Repository, IsNull, Not } from 'typeorm';
 import { Unit } from './entities/unit.entity.js';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
 
@@ -17,12 +22,31 @@ export class UnitsService {
     return normalized.length > 0 ? normalized : null;
   }
 
-  async findAll(tenantId?: string | null): Promise<Unit[]> {
+  private normalizeScopeUnitId(scopeUnitId?: string | null): string | null {
+    if (!scopeUnitId) return null;
+    const normalized = String(scopeUnitId).trim();
+    return normalized.length > 0 ? normalized : null;
+  }
+
+  /** Role berscope hanya boleh menyentuh unit sesi, bukan anak atau induknya. */
+  private assertSessionUnit(id: string, scopeUnitId?: string | null): void {
+    const scope = this.normalizeScopeUnitId(scopeUnitId);
+    if (scope && scope !== id) {
+      throw new ForbiddenException('Unit ini di luar unit sesi aktif.');
+    }
+  }
+
+  async findAll(
+    tenantId?: string | null,
+    scopeUnitId?: string | null,
+  ): Promise<Unit[]> {
     const activeTenantId = this.normalizeTenantId(tenantId);
+    const scope = this.normalizeScopeUnitId(scopeUnitId);
     return this.unitRepository.find({
       where: {
         deletedAt: IsNull(),
         ...(activeTenantId ? { tenantId: activeTenantId } : {}),
+        ...(scope ? { id: scope } : {}),
       },
       order: { code: 'ASC' },
     });
@@ -31,49 +55,63 @@ export class UnitsService {
   async findOne(
     id: string,
     tenantId?: string | null,
-    withDeleted = false,
+    isDeleted = false,
+    scopeUnitId?: string | null,
   ): Promise<Unit | null> {
+    const scope = this.normalizeScopeUnitId(scopeUnitId);
+    if (scope && scope !== id) {
+      return null;
+    }
     const activeTenantId = this.normalizeTenantId(tenantId);
     return this.unitRepository.findOne({
       where: {
         id,
-        ...(!withDeleted ? { deletedAt: IsNull() } : {}),
+        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
         ...(activeTenantId ? { tenantId: activeTenantId } : {}),
       },
-      ...(withDeleted ? { withDeleted: true } : {}),
+      ...(isDeleted ? { withDeleted: true } : {}),
     });
   }
 
   async findByCode(
     code: string,
     tenantId?: string | null,
-    withDeleted = false,
+    isDeleted = false,
+    scopeUnitId?: string | null,
   ): Promise<Unit | null> {
     const activeTenantId = this.normalizeTenantId(tenantId);
-    return this.unitRepository.findOne({
+    const scope = this.normalizeScopeUnitId(scopeUnitId);
+    const unit = await this.unitRepository.findOne({
       where: {
         code,
-        ...(!withDeleted ? { deletedAt: IsNull() } : {}),
+        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
         ...(activeTenantId ? { tenantId: activeTenantId } : {}),
       },
-      ...(withDeleted ? { withDeleted: true } : {}),
+      ...(isDeleted ? { withDeleted: true } : {}),
     });
+    if (!unit) return null;
+    if (scope && unit.id !== scope) return null;
+    return unit;
   }
 
   async findDescendants(
     id: string,
     tenantId?: string | null,
-    withDeleted = false,
+    isDeleted = false,
+    scopeUnitId?: string | null,
   ): Promise<Unit[]> {
+    if (this.normalizeScopeUnitId(scopeUnitId)) {
+      return [];
+    }
     const activeTenantId = this.normalizeTenantId(tenantId);
     // One level only: direct children where parentId = id
     return this.unitRepository.find({
       where: {
         parentId: id,
-        ...(!withDeleted ? { deletedAt: IsNull() } : {}),
+        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
         ...(activeTenantId ? { tenantId: activeTenantId } : {}),
       },
-      ...(withDeleted ? { withDeleted: true } : {}),
+      ...(isDeleted ? { withDeleted: true } : {}),
       order: { code: 'ASC' },
     });
   }
@@ -81,18 +119,22 @@ export class UnitsService {
   async findAncestors(
     id: string,
     tenantId?: string | null,
-    withDeleted = false,
+    isDeleted = false,
+    scopeUnitId?: string | null,
   ): Promise<Unit | null> {
+    if (this.normalizeScopeUnitId(scopeUnitId)) {
+      return null;
+    }
     const activeTenantId = this.normalizeTenantId(tenantId);
     // One level only: direct parent only
     const unit = await this.unitRepository.findOne({
       where: {
         id,
-        ...(!withDeleted ? { deletedAt: IsNull() } : {}),
+        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
         ...(activeTenantId ? { tenantId: activeTenantId } : {}),
       },
       select: ['id', 'parentId'],
-      ...(withDeleted ? { withDeleted: true } : {}),
+      ...(isDeleted ? { withDeleted: true } : {}),
     });
 
     if (!unit?.parentId) return null;
@@ -100,10 +142,10 @@ export class UnitsService {
     const parent = await this.unitRepository.findOne({
       where: {
         id: unit.parentId,
-        ...(!withDeleted ? { deletedAt: IsNull() } : {}),
+        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
         ...(activeTenantId ? { tenantId: activeTenantId } : {}),
       },
-      ...(withDeleted ? { withDeleted: true } : {}),
+      ...(isDeleted ? { withDeleted: true } : {}),
       order: { code: 'ASC' },
     });
 
@@ -113,7 +155,13 @@ export class UnitsService {
   async create(
     unitData: Partial<Unit>,
     tenantId?: string | null,
+    scopeUnitId?: string | null,
   ): Promise<Unit> {
+    if (this.normalizeScopeUnitId(scopeUnitId)) {
+      throw new ForbiddenException(
+        'Role dengan unit scope tidak dapat membuat unit lain.',
+      );
+    }
     const tid = this.normalizeTenantId(tenantId);
     if (!tid) {
       throw new BadRequestException(
@@ -123,6 +171,14 @@ export class UnitsService {
     const { tenantId: _drop, ...rest } = unitData as Partial<Unit> & {
       tenantId?: string;
     };
+    if (rest.parentId) {
+      const parent = await this.findOne(rest.parentId, tid);
+      if (!parent) {
+        throw new BadRequestException(
+          'parentId bukan unit pada tenant yang sedang aktif',
+        );
+      }
+    }
     const unit = this.unitRepository.create({
       ...rest,
       tenantId: tid,
@@ -134,18 +190,36 @@ export class UnitsService {
     id: string,
     unitData: Partial<Unit>,
     tenantId?: string | null,
+    scopeUnitId?: string | null,
   ): Promise<Unit | null> {
+    this.assertSessionUnit(id, scopeUnitId);
     const existing = await this.findOne(id, tenantId);
     if (!existing) {
       return null;
     }
     const patch = { ...unitData } as Partial<Unit>;
     delete (patch as { tenantId?: string }).tenantId;
+    if (patch.parentId) {
+      if (patch.parentId === id) {
+        throw new BadRequestException('Unit tidak boleh menjadi induk dirinya sendiri');
+      }
+      const parent = await this.findOne(patch.parentId, tenantId);
+      if (!parent) {
+        throw new BadRequestException(
+          'parentId bukan unit pada tenant yang sedang aktif',
+        );
+      }
+    }
     await this.unitRepository.update(id, patch);
     return this.findOne(id, tenantId);
   }
 
-  async remove(id: string, tenantId?: string | null): Promise<void> {
+  async remove(
+    id: string,
+    tenantId?: string | null,
+    scopeUnitId?: string | null,
+  ): Promise<void> {
+    this.assertSessionUnit(id, scopeUnitId);
     const existing = await this.findOne(id, tenantId);
     if (!existing) {
       return;
@@ -157,7 +231,12 @@ export class UnitsService {
     await this.unitRepository.softDelete(id);
   }
 
-  async restore(id: string, tenantId?: string | null): Promise<Unit | null> {
+  async restore(
+    id: string,
+    tenantId?: string | null,
+    scopeUnitId?: string | null,
+  ): Promise<Unit | null> {
+    this.assertSessionUnit(id, scopeUnitId);
     const activeTenantId = this.normalizeTenantId(tenantId);
     const qb = this.unitRepository
       .createQueryBuilder('unit')
@@ -180,7 +259,12 @@ export class UnitsService {
   /**
    * Hapus permanen unit yang **sudah** soft-deleted. Anak dengan parentId mengikuti aturan FK di DB.
    */
-  async forceDelete(id: string, tenantId?: string | null): Promise<void> {
+  async forceDelete(
+    id: string,
+    tenantId?: string | null,
+    scopeUnitId?: string | null,
+  ): Promise<void> {
+    this.assertSessionUnit(id, scopeUnitId);
     const activeTenantId = this.normalizeTenantId(tenantId);
     const qb = this.unitRepository
       .createQueryBuilder('unit')
@@ -217,7 +301,8 @@ export class UnitsService {
     sortBy: string = 'createdAt',
     descending: boolean = true,
     tenantId?: string | null,
-    withDeleted: boolean = false,
+    isDeleted: boolean = false,
+    scopeUnitId?: string | null,
   ): Promise<{
     data: Unit[];
     total: number;
@@ -233,7 +318,7 @@ export class UnitsService {
 
     // Build query builder for flexible search
     const queryBuilder = this.unitRepository.createQueryBuilder('unit');
-    if (withDeleted) {
+    if (isDeleted) {
       queryBuilder.withDeleted().where('unit.deletedAt IS NOT NULL');
     } else {
       queryBuilder.where('unit.deletedAt IS NULL');
@@ -243,11 +328,15 @@ export class UnitsService {
         tenantId: activeTenantId,
       });
     }
+    const scope = this.normalizeScopeUnitId(scopeUnitId);
+    if (scope) {
+      queryBuilder.andWhere('unit.id = :scopeUnitId', { scopeUnitId: scope });
+    }
 
     // Add search condition if provided
     if (search) {
       queryBuilder.andWhere(
-        '(unit.code LIKE :search OR unit.name LIKE :search OR unit.description LIKE :search)',
+        '(unit.code ILIKE :search OR unit.name ILIKE :search OR unit.description ILIKE :search)',
         { search: `%${search}%` },
       );
     }

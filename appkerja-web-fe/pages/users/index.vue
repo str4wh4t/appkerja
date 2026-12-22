@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
-  assignUserRolesById,
-  createUser,
-  getUserById,
   getUserStatuses,
   getUsersPaginated,
   forceDeleteUserById,
   deleteUserById,
-  resetUserPasswordById,
   restoreUserById,
-  updateUserById,
 } from "@/services/graphql/users.service";
 import { impersonateUser } from "@/services/graphql/auth.service";
 import { getRoles } from "@/services/graphql/roles.service";
@@ -18,11 +13,20 @@ import {
   getCurrentUserPermissionCodes,
   hasAnyPermission,
   hasPermission,
+  isSessionImpersonating,
+  isSuperAdminPermissionSet,
+  readSessionUserId,
 } from "@/services/graphql/user-permissions.service";
+import { isAllowedPageSize } from "@/utils/page-size";
 
 definePageMeta({
   middleware: ["auth"],
 });
+
+const router = useRouter();
+const USERS_LIST_STATE_KEY = "appkerja:users-list";
+const USERS_LIST_PENDING_KEY = "appkerja:users-list-pending";
+const USERS_LIST_NOTICE_KEY = "appkerja:users-notice";
 
 type UserRow = {
   id?: string;
@@ -43,11 +47,8 @@ const page = ref(1);
 const limit = ref(10);
 const total = ref(0);
 const tableSearch = ref("");
-const roleFilterMenu = ref(false);
 const selectedRoleFilterIds = ref<number[]>([]);
-const draftRoleFilterIds = ref<number[]>([]);
 const selectedUserStatusFilterIds = ref<number[]>([]);
-const draftUserStatusFilterIds = ref<number[]>([]);
 const sortBy = ref("createdAt");
 const descending = ref(true);
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -55,90 +56,37 @@ const actionLoading = ref(false);
 const actionError = ref("");
 const successSnackbar = ref(false);
 const successMessage = ref("");
-const createDialog = ref(false);
-const viewDialog = ref(false);
-const editDialog = ref(false);
-const createUserFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
-const editUserFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
-
-const firstNameRules = [
-  (v: string) => !!String(v || "").trim() || "First name is required",
-  (v: string) =>
-    String(v || "").trim().length <= 255 || "First name must be at most 255 characters",
-];
-
-const lastNameRules = [
-  (v: string) =>
-    String(v || "").trim().length <= 255 || "Last name must be at most 255 characters",
-];
-
-const phoneRules = [
-  (v: string) => !!String(v || "").trim() || "Phone is required",
-  (v: string) =>
-    String(v || "").trim().length >= 8 || "Phone must be at least 8 characters",
-  (v: string) =>
-    String(v || "").trim().length <= 20 || "Phone must be at most 20 characters",
-  (v: string) =>
-    /^\+?[0-9][0-9\s-]{7,19}$/.test(String(v || "").trim()) ||
-    "Invalid phone number",
-];
-
-const usernameRules = [
-  (v: string) => !!String(v || "").trim() || "Username is required",
-  (v: string) =>
-    String(v || "").trim().length >= 3 || "Username must be at least 3 characters",
-  (v: string) =>
-    String(v || "").trim().length <= 100 || "Username must be at most 100 characters",
-  (v: string) =>
-    /^[a-zA-Z0-9._-]+$/.test(String(v || "").trim()) ||
-    "Only letters, numbers, dot, underscore, hyphen",
-];
-
-const emailRules = [
-  (v: string) => !!String(v || "").trim() || "Email is required",
-  (v: string) => {
-    const s = String(v || "").trim();
-    if (!s) return true;
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) || "Enter a valid email address";
-  },
-];
+const skipScopeReload = ref(false);
 const deleteDialog = ref(false);
 const forceDeleteDialog = ref(false);
 const selectedUser = ref<UserRow | null>(null);
 const roleOptions = ref<Array<{ title: string; value: number }>>([]);
 const statusOptions = ref<Array<{ title: string; value: number }>>([]);
-const editForm = ref({
-  firstName: "",
-  lastName: "",
-  phone: "",
-  statusId: 1,
-  roleIds: [] as number[],
-});
-const createForm = ref({
-  username: "",
-  email: "",
-  firstName: "",
-  lastName: "",
-  phone: "",
-  statusId: 1,
-  roleIds: [] as number[],
-});
 const headers = ref([
+  { title: "Actions", key: "actions", sortable: false, align: "center" as const, width: 72 },
   { title: "Name", key: "fullname" },
   { title: "Username", key: "username" },
   { title: "Email", key: "email" },
   { title: "Status", key: "statusName" },
   { title: "Roles", key: "rolesText", sortable: false },
-  { title: "Actions", key: "actions", sortable: false, align: "center" as const },
 ]);
 const activeFilterCount = computed(
-  () => selectedRoleFilterIds.value.length + selectedUserStatusFilterIds.value.length,
+  () =>
+    (selectedRoleFilterIds.value.length > 0 ? 1 : 0) +
+    (selectedUserStatusFilterIds.value.length > 0 ? 1 : 0),
 );
 
 /** `active` = not soft-deleted; `deleted` = trashed (soft-deleted). */
 const userListScope = ref<"active" | "deleted">("active");
 const isDeletedUserList = computed(() => userListScope.value === "deleted");
 const permissionCodes = ref<Set<string>>(new Set());
+const sessionUserId = ref(readSessionUserId());
+const sessionImpersonating = ref(isSessionImpersonating());
+const isOwnRecord = (id?: string | null) => {
+  const own = sessionUserId.value.trim();
+  const target = String(id || "").trim();
+  return own !== "" && own === target;
+};
 const canCreate = computed(() => hasPermission(permissionCodes.value, "users.create"));
 const canUpdate = computed(() => hasPermission(permissionCodes.value, "users.update"));
 const canDelete = computed(() => hasPermission(permissionCodes.value, "users.delete"));
@@ -147,15 +95,19 @@ const canForceDelete = computed(() =>
   hasPermission(permissionCodes.value, "users.force_delete"),
 );
 const canImpersonate = computed(() =>
-  hasPermission(permissionCodes.value, "users.impersonate"),
+  hasPermission(permissionCodes.value, "users.impersonate") && !sessionImpersonating.value,
 );
-const hasAnyActiveAction = computed(() =>
-  hasAnyPermission(permissionCodes.value, [
-    "users.read",
-    "users.update",
-    "users.delete",
-    "users.impersonate",
-  ]),
+const canImpersonateRow = (id?: string | null) =>
+  canImpersonate.value && !isOwnRecord(id);
+const canMoveTenant = computed(() => isSuperAdminPermissionSet(permissionCodes.value));
+const canMoveRow = (id?: string | null) => canMoveTenant.value && !isOwnRecord(id);
+const hasAnyActiveAction = computed(
+  () =>
+    hasAnyPermission(permissionCodes.value, [
+      "users.read",
+      "users.update",
+      "users.delete",
+    ]) || canImpersonate.value,
 );
 const hasAnyDeletedAction = computed(() =>
   hasAnyPermission(permissionCodes.value, [
@@ -165,17 +117,6 @@ const hasAnyDeletedAction = computed(() =>
   ]),
 );
 
-const selectedUserInitial = computed(() => {
-  const fullName = selectedUser.value?.fullname?.trim();
-  if (fullName) {
-    return fullName.charAt(0).toUpperCase();
-  }
-  const username = selectedUser.value?.username?.trim();
-  if (username) {
-    return username.charAt(0).toUpperCase();
-  }
-  return "U";
-});
 const tableRows = computed(() =>
   rows.value.map((user) => ({
     ...user,
@@ -218,37 +159,30 @@ const triggerServerSearch = () => {
   }, 350);
 };
 
-const openRoleFilterMenu = () => {
-  draftRoleFilterIds.value = [...selectedRoleFilterIds.value];
-  draftUserStatusFilterIds.value = [...selectedUserStatusFilterIds.value];
-};
+const sanitizeFilterIds = (ids: number[] | null | undefined) =>
+  Array.from(
+    new Set(
+      (ids || [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id) && id > 0),
+    ),
+  );
 
-const applyRoleFilter = async () => {
-  selectedRoleFilterIds.value = Array.from(
-    new Set(
-      (draftRoleFilterIds.value || [])
-        .map((roleId) => Number(roleId))
-        .filter((roleId) => Number.isFinite(roleId) && roleId > 0),
-    ),
-  );
-  selectedUserStatusFilterIds.value = Array.from(
-    new Set(
-      (draftUserStatusFilterIds.value || [])
-        .map((statusId) => Number(statusId))
-        .filter((statusId) => Number.isFinite(statusId) && statusId > 0),
-    ),
-  );
-  roleFilterMenu.value = false;
+const onStatusFilterChange = async (value: number[] | null) => {
+  selectedUserStatusFilterIds.value = sanitizeFilterIds(value);
   page.value = 1;
   await loadUsers();
 };
 
-const clearRoleFilter = async () => {
-  draftRoleFilterIds.value = [];
-  draftUserStatusFilterIds.value = [];
+const onRoleFilterChange = async (value: number[] | null) => {
+  selectedRoleFilterIds.value = sanitizeFilterIds(value);
+  page.value = 1;
+  await loadUsers();
+};
+
+const resetFilters = async () => {
   selectedRoleFilterIds.value = [];
   selectedUserStatusFilterIds.value = [];
-  roleFilterMenu.value = false;
   page.value = 1;
   await loadUsers();
 };
@@ -267,7 +201,7 @@ const onTableOptionsUpdate = async (options: {
   }
 
   const nextLimit = Number(options.itemsPerPage || limit.value);
-  if (nextLimit !== limit.value) {
+  if (isAllowedPageSize(nextLimit) && nextLimit !== limit.value) {
     limit.value = nextLimit;
     page.value = 1;
     shouldReload = true;
@@ -287,17 +221,35 @@ const onTableOptionsUpdate = async (options: {
   }
 };
 
-const handleView = (id: string) => {
-  openViewDialog(id);
+const goView = (id: string) => {
+  if (!id) return;
+  captureUsersListState();
+  router.push({
+    path: `/users/${id}`,
+    query: isDeletedUserList.value ? { trashed: "1" } : undefined,
+  });
+};
+
+const goCreate = () => {
+  captureUsersListState();
+  router.push("/users/create");
 };
 
 const handleEdit = (id: string) => {
-  openEditDialog(id);
+  if (!id) return;
+  captureUsersListState();
+  router.push(`/users/${id}/edit`);
+};
+
+const handleMoveTenant = (id: string) => {
+  if (!id) return;
+  captureUsersListState();
+  router.push(`/users/${id}/move-tenant`);
 };
 
 const canEditRow = (item: UserRow & { statusName?: string | null }) => {
   const statusName = String(item?.statusName ?? item?.status?.name ?? "").trim().toLowerCase();
-  return canUpdate.value && statusName !== "inactive";
+  return canUpdate.value && statusName !== "inactive" && !isOwnRecord(item?.id);
 };
 
 const handleDelete = (id: string) => {
@@ -312,31 +264,68 @@ const handleForceDeleteOpen = (id: string) => {
   forceDeleteDialog.value = true;
 };
 
-const handleResetPassword = async (id: string) => {
-  if (!id) return;
-  await resetPasswordById(id);
+const captureUsersListState = () => {
+  if (!import.meta.client) return;
+  sessionStorage.setItem(
+    USERS_LIST_STATE_KEY,
+    JSON.stringify({
+      page: page.value,
+      limit: limit.value,
+      search: tableSearch.value,
+      sortBy: sortBy.value,
+      descending: descending.value,
+      roleIds: selectedRoleFilterIds.value,
+      statusIds: selectedUserStatusFilterIds.value,
+      scope: userListScope.value,
+    }),
+  );
 };
 
+const restoreUsersListState = () => {
+  if (!import.meta.client) return;
+  if (sessionStorage.getItem(USERS_LIST_PENDING_KEY) !== "1") return;
+  sessionStorage.removeItem(USERS_LIST_PENDING_KEY);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(USERS_LIST_STATE_KEY) || "{}") as {
+      page?: number;
+      limit?: number;
+      search?: string;
+      sortBy?: string;
+      descending?: boolean;
+      roleIds?: number[];
+      statusIds?: number[];
+      scope?: "active" | "deleted";
+    };
+    const nextPage = Number(saved.page || 1);
+    const nextLimit = Number(saved.limit || limit.value);
+    if (Number.isFinite(nextPage) && nextPage > 0) page.value = nextPage;
+    if (isAllowedPageSize(nextLimit)) limit.value = nextLimit;
+    if (typeof saved.search === "string") tableSearch.value = saved.search;
+    if (saved.sortBy) sortBy.value = saved.sortBy;
+    if (typeof saved.descending === "boolean") descending.value = saved.descending;
+    if (Array.isArray(saved.roleIds)) selectedRoleFilterIds.value = saved.roleIds.map(Number);
+    if (Array.isArray(saved.statusIds)) {
+      selectedUserStatusFilterIds.value = saved.statusIds.map(Number);
+    }
+    if (saved.scope === "active" || saved.scope === "deleted") {
+      if (saved.scope !== userListScope.value) skipScopeReload.value = true;
+      userListScope.value = saved.scope;
+    }
+  } catch {
+    // Keep the default list when stored state is unreadable.
+  }
+};
+
+restoreUsersListState();
+
 watch(userListScope, async () => {
+  if (skipScopeReload.value) {
+    skipScopeReload.value = false;
+    return;
+  }
   page.value = 1;
   await loadUsers();
 });
-
-const openViewFromRow = (item: UserRow & { statusName?: string; rolesText?: string }) => {
-  selectedUser.value = {
-    id: item.id,
-    username: item.username,
-    email: item.email,
-    fullname: item.fullname,
-    phone: item.phone,
-    isEmailVerified: item.isEmailVerified,
-    lastLoginAt: item.lastLoginAt,
-    status: item.status,
-    roles: item.roles,
-  };
-  actionError.value = "";
-  viewDialog.value = true;
-};
 
 const handleRestoreUser = async (id: string) => {
   if (!id) return;
@@ -379,63 +368,6 @@ const handleImpersonate = async (id: string) => {
   }
 };
 
-const openCreateDialog = () => {
-  actionError.value = "";
-  createForm.value = {
-    username: "",
-    email: "",
-    firstName: "",
-    lastName: "",
-    phone: "",
-    statusId: statusOptions.value[0]?.value || 1,
-    roleIds: [],
-  };
-  createDialog.value = true;
-};
-
-const openViewDialog = async (id: string) => {
-  actionLoading.value = true;
-  actionError.value = "";
-  try {
-    const response = await getUserById(id, isDeletedUserList.value);
-    const detail = response.data?.usersFindOne;
-    if (!detail) {
-      throw new Error("User not found.");
-    }
-    selectedUser.value = detail;
-    viewDialog.value = true;
-  } catch (error: any) {
-    actionError.value = error?.message || "Failed to load user details.";
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-const openEditDialog = async (id: string) => {
-  actionLoading.value = true;
-  actionError.value = "";
-  try {
-    const response = await getUserById(id);
-    const detail = response.data?.usersFindOne;
-    if (!detail) {
-      throw new Error("User not found.");
-    }
-    selectedUser.value = detail;
-    editForm.value = {
-      firstName: detail.firstName || "",
-      lastName: detail.lastName || "",
-      phone: detail.phone || "",
-      statusId: detail.statusId || 1,
-      roleIds: (detail.roles || []).map((role) => Number(role.id)).filter((roleId) => Number.isFinite(roleId)),
-    };
-    editDialog.value = true;
-  } catch (error: any) {
-    actionError.value = error?.message || "Failed to load user for editing.";
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
 const loadRoleOptions = async () => {
   try {
     const response = await getRoles();
@@ -463,90 +395,6 @@ const loadStatusOptions = async () => {
       }));
   } catch (error) {
     statusOptions.value = [];
-  }
-};
-
-const submitEdit = async () => {
-  if (!selectedUser.value?.id) return;
-  const form = editUserFormRef.value;
-  if (form) {
-    const { valid } = await form.validate();
-    if (!valid) {
-      return;
-    }
-  }
-  const firstTrim = editForm.value.firstName.trim();
-  const phoneTrim = editForm.value.phone.trim();
-  actionLoading.value = true;
-  actionError.value = "";
-  try {
-    const sanitizedRoleIds = Array.from(
-      new Set(
-        (editForm.value.roleIds || [])
-          .map((roleId) => Number(roleId))
-          .filter((roleId) => Number.isFinite(roleId) && roleId > 0),
-      ),
-    );
-
-    await updateUserById(String(selectedUser.value.id), {
-      firstName: firstTrim,
-      lastName: editForm.value.lastName.trim() || undefined,
-      phone: phoneTrim,
-      statusId: Number(editForm.value.statusId) || undefined,
-    });
-
-    await assignUserRolesById(String(selectedUser.value.id), sanitizedRoleIds);
-
-    successMessage.value = "User has been updated.";
-    successSnackbar.value = true;
-    editDialog.value = false;
-    await loadUsers();
-  } catch (error: any) {
-    actionError.value = error?.message || "Failed to update user.";
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-const submitCreate = async () => {
-  const form = createUserFormRef.value;
-  if (form) {
-    const { valid } = await form.validate();
-    if (!valid) {
-      return;
-    }
-  }
-  const firstTrim = createForm.value.firstName.trim();
-  const phoneTrim = createForm.value.phone.trim();
-  actionLoading.value = true;
-  actionError.value = "";
-  try {
-    const sanitizedRoleIds = Array.from(
-      new Set(
-        (createForm.value.roleIds || [])
-          .map((roleId) => Number(roleId))
-          .filter((roleId) => Number.isFinite(roleId) && roleId > 0),
-      ),
-    );
-
-    await createUser({
-      username: createForm.value.username.trim(),
-      email: createForm.value.email.trim(),
-      firstName: firstTrim,
-      lastName: createForm.value.lastName.trim() || undefined,
-      phone: phoneTrim,
-      statusId: Number(createForm.value.statusId) || undefined,
-      roleIds: sanitizedRoleIds.length ? sanitizedRoleIds : undefined,
-    });
-
-    createDialog.value = false;
-    successMessage.value = "User has been created.";
-    successSnackbar.value = true;
-    await loadUsers();
-  } catch (error: any) {
-    actionError.value = error?.message || "Failed to create user.";
-  } finally {
-    actionLoading.value = false;
   }
 };
 
@@ -585,28 +433,17 @@ const confirmForceDelete = async () => {
   }
 };
 
-const resetPasswordById = async (id: string) => {
-  if (!id) return;
-  actionLoading.value = true;
-  actionError.value = "";
-  try {
-    await resetUserPasswordById(String(id));
-    successMessage.value = "User password has been reset.";
-    successSnackbar.value = true;
-    await loadUsers();
-  } catch (error: any) {
-    actionError.value = error?.message || "Failed to reset user password.";
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-const resetPassword = async () => {
-  if (!selectedUser.value?.id) return;
-  await resetPasswordById(String(selectedUser.value.id));
-};
-
 onMounted(async () => {
+  sessionUserId.value = readSessionUserId();
+  sessionImpersonating.value = isSessionImpersonating();
+  if (import.meta.client) {
+    const notice = sessionStorage.getItem(USERS_LIST_NOTICE_KEY);
+    if (notice) {
+      sessionStorage.removeItem(USERS_LIST_NOTICE_KEY);
+      successMessage.value = notice;
+      successSnackbar.value = true;
+    }
+  }
   permissionCodes.value = await getCurrentUserPermissionCodes();
   await Promise.all([loadUsers(), loadRoleOptions(), loadStatusOptions()]);
 });
@@ -623,17 +460,18 @@ onBeforeUnmount(() => {
   <v-row>
     <v-col cols="12">
       <v-card elevation="10">
-        <v-card-text class="py-6 px-6">
-          <h3 class="text-h4 font-weight-bold mb-2">Users</h3>
-          <p class="text-subtitle-1 text-medium-emphasis mb-4">
+        <div class="pa-6 border-b">
+          <h3 class="text-h4 font-weight-bold mb-1">Users</h3>
+          <p class="text-subtitle-1 text-medium-emphasis mb-0">
             Users for the active tenant context, including roles.
           </p>
-
+        </div>
+        <v-card-text class="py-6 px-6">
           <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
             {{ errorMessage }}
           </v-alert>
           <v-alert
-            v-if="actionError && !createDialog && !editDialog"
+            v-if="actionError"
             type="error"
             variant="tonal"
             class="mb-4"
@@ -644,12 +482,12 @@ onBeforeUnmount(() => {
           <div class="d-flex flex-wrap align-center justify-center ga-3 mb-4">
             <v-btn-toggle
               v-model="userListScope"
+              class="list-scope-toggle"
               mandatory
-              divided
               variant="outlined"
               color="primary"
             >
-              <v-btn value="active" prepend-icon="mdi-account-outline"> All </v-btn>
+              <v-btn value="active"> All </v-btn>
               <v-btn value="deleted" prepend-icon="mdi-delete-outline"> Trashed </v-btn>
             </v-btn-toggle>
           </div>
@@ -666,9 +504,7 @@ onBeforeUnmount(() => {
             @update:options="onTableOptionsUpdate"
           >
             <template #top>
-              <v-toolbar flat elevation="0" class="border-bottom px-2">
-                <v-toolbar-title></v-toolbar-title>
-                <v-spacer />
+              <v-toolbar flat elevation="0" class="border-bottom px-2 list-toolbar">
                 <v-text-field
                   v-model="tableSearch"
                   prepend-inner-icon="mdi-magnify"
@@ -677,99 +513,99 @@ onBeforeUnmount(() => {
                   hide-details
                   density="compact"
                   variant="outlined"
-                  style="max-width: 300px"
+                  class="list-search-field"
                   clearable
                   @update:model-value="triggerServerSearch"
                 />
-                <v-menu
-                  v-model="roleFilterMenu"
-                  location="bottom end"
-                  :close-on-content-click="false"
-                >
-                  <template #activator="{ props }">
-                    <v-badge
-                      :model-value="activeFilterCount > 0"
-                      :content="activeFilterCount"
-                      color="error"
-                      location="top right"
-                      offset-x="1"
-                      offset-y="1"
+                <v-menu :close-on-content-click="false" location="bottom end" offset="8">
+                  <template #activator="{ props: menuProps, isActive }">
+                    <v-btn
+                      v-bind="menuProps"
+                      icon
+                      variant="outlined"
+                      density="comfortable"
+                      class="users-filter-btn"
+                      :class="{
+                        'users-filter-btn--active': isActive || activeFilterCount > 0,
+                      }"
                     >
-                      <v-btn
-                        v-bind="props"
-                        color="primary"
-                        class="ml-3"
-                        prepend-icon="mdi-filter-variant"
-                        variant="tonal"
-                        density="compact"
-                        height="40"
-                        @click="openRoleFilterMenu"
+                      <v-badge
+                        v-if="activeFilterCount > 0"
+                        :content="String(activeFilterCount)"
+                        color="warning"
+                        floating
                       >
-                        Filter
-                      </v-btn>
-                    </v-badge>
+                        <v-icon size="20">mdi-filter-outline</v-icon>
+                      </v-badge>
+                      <v-icon v-else size="20">mdi-filter-outline</v-icon>
+                    </v-btn>
                   </template>
-                  <v-card min-width="320">
-                    <v-card-title class="text-subtitle-1 pa-5 border-b bg-primary text-white">
-                      Filter Users
-                    </v-card-title>
-                    <v-card-text class="pa-5">
-                      <div class="mb-3">
-                        <v-select
-                          v-model="draftUserStatusFilterIds"
-                          label="Status"
-                          :items="statusOptions"
-                          item-title="title"
-                          item-value="value"
-                          variant="outlined"
-                          density="compact"
-                          color="primary"
-                          hide-details="auto"
-                          multiple
-                          clearable
-                        />
-                      </div>
-                      <div class="mb-3">
-                        <v-select
-                          v-model="draftRoleFilterIds"
-                          label="Roles"
-                          :items="roleOptions"
-                          item-title="title"
-                          item-value="value"
-                          variant="outlined"
-                          density="compact"
-                          color="primary"
-                          hide-details="auto"
-                          multiple
-                          clearable
-                        />
-                      </div>
-                    </v-card-text>
-                    <v-card-actions class="pa-5 border-t">
-                      <v-spacer />
-                      <v-btn variant="text" @click="clearRoleFilter">Clear</v-btn>
-                      <v-btn color="primary" variant="tonal" @click="applyRoleFilter">
-                        Apply
-                      </v-btn>
-                    </v-card-actions>
+                  <v-card class="users-filter-panel" rounded="lg" elevation="8" min-width="280">
+                    <div class="d-flex align-center justify-space-between px-4 pt-4 pb-2">
+                      <span class="text-subtitle-1 font-weight-bold">Filters</span>
+                      <button type="button" class="users-filter-reset" @click="resetFilters">
+                        Reset
+                      </button>
+                    </div>
+                    <div class="px-4 pb-4">
+                      <div class="text-body-2 font-weight-medium mb-1">Status</div>
+                      <v-select
+                        v-model="selectedUserStatusFilterIds"
+                        :items="statusOptions"
+                        item-title="title"
+                        item-value="value"
+                        placeholder="All"
+                        hide-details
+                        density="compact"
+                        variant="outlined"
+                        rounded="lg"
+                        multiple
+                        clearable
+                        class="mb-3"
+                        @update:model-value="onStatusFilterChange"
+                      />
+                      <div class="text-body-2 font-weight-medium mb-1">Roles</div>
+                      <v-select
+                        v-model="selectedRoleFilterIds"
+                        :items="roleOptions"
+                        item-title="title"
+                        item-value="value"
+                        placeholder="All"
+                        hide-details
+                        density="compact"
+                        variant="outlined"
+                        rounded="lg"
+                        multiple
+                        clearable
+                        @update:model-value="onRoleFilterChange"
+                      />
+                    </div>
                   </v-card>
                 </v-menu>
                 <v-btn
                   v-if="!isDeletedUserList && canCreate"
                   color="success"
-                  class="ml-3"
+                  class="mobile-icon-btn"
                   prepend-icon="mdi-plus"
                   variant="tonal"
                   density="compact"
                   height="40"
-                  @click="openCreateDialog"
+                  aria-label="Create Record"
+                  @click="goCreate"
                 >
                   Create Record
                 </v-btn>
               </v-toolbar>
             </template>
             <template #item.fullname="{ item }">
-              {{ item.fullname || "-" }}
+              <span
+                v-if="hasPermission(permissionCodes, 'users.read')"
+                class="list-record-link"
+                @click="goView(String(item.id || ''))"
+              >
+                {{ item.fullname || "-" }}
+              </span>
+              <span v-else>{{ item.fullname || "-" }}</span>
             </template>
             <template #item.statusName="{ item }">
               <span
@@ -801,16 +637,16 @@ onBeforeUnmount(() => {
                         v-if="hasPermission(permissionCodes, 'users.read')"
                         density="compact"
                         min-height="30"
-                        @click="openViewFromRow(item)"
+                        @click="goView(String(item.id || ''))"
                       >
                         <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                         <v-list-item-title>View</v-list-item-title>
                       </v-list-item>
-                      <v-list-item v-if="canRestore" density="compact" min-height="30" @click="handleRestoreUser(String(item.id || ''))">
+                      <v-list-item v-if="canRestore && !isOwnRecord(item.id)" density="compact" min-height="30" @click="handleRestoreUser(String(item.id || ''))">
                         <template #prepend><v-icon size="16" color="success">mdi-restore</v-icon></template>
                         <v-list-item-title>Restore</v-list-item-title>
                       </v-list-item>
-                      <v-list-item v-if="canForceDelete" density="compact" min-height="30" @click="handleForceDeleteOpen(String(item.id || ''))">
+                      <v-list-item v-if="canForceDelete && !isOwnRecord(item.id)" density="compact" min-height="30" @click="handleForceDeleteOpen(String(item.id || ''))">
                         <template #prepend><v-icon size="16" color="error">mdi-delete-forever</v-icon></template>
                         <v-list-item-title>Force Delete</v-list-item-title>
                       </v-list-item>
@@ -820,7 +656,7 @@ onBeforeUnmount(() => {
                         v-if="hasPermission(permissionCodes, 'users.read')"
                         density="compact"
                         min-height="30"
-                        @click="handleView(String(item.id || ''))"
+                        @click="goView(String(item.id || ''))"
                       >
                         <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                         <v-list-item-title>View</v-list-item-title>
@@ -829,11 +665,15 @@ onBeforeUnmount(() => {
                         <template #prepend><v-icon size="16" color="warning">mdi-pencil</v-icon></template>
                         <v-list-item-title>Update</v-list-item-title>
                       </v-list-item>
-                      <v-list-item v-if="canImpersonate" density="compact" min-height="30" @click="handleImpersonate(String(item.id || ''))">
+                      <v-list-item v-if="canMoveRow(item.id)" density="compact" min-height="30" @click="handleMoveTenant(String(item.id || ''))">
+                        <template #prepend><v-icon size="16" color="darkgreen">mdi-swap-horizontal</v-icon></template>
+                        <v-list-item-title>Move tenant</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item v-if="canImpersonateRow(item.id)" density="compact" min-height="30" @click="handleImpersonate(String(item.id || ''))">
                         <template #prepend><v-icon size="16" color="primary">mdi-account-lock-open-outline</v-icon></template>
                         <v-list-item-title>Impersonate</v-list-item-title>
                       </v-list-item>
-                      <v-list-item v-if="canDelete" density="compact" min-height="30" @click="handleDelete(String(item.id || ''))">
+                      <v-list-item v-if="canDelete && !isOwnRecord(item.id)" density="compact" min-height="30" @click="handleDelete(String(item.id || ''))">
                         <template #prepend><v-icon size="16" color="error">mdi-delete</v-icon></template>
                         <v-list-item-title>Delete</v-list-item-title>
                       </v-list-item>
@@ -846,354 +686,6 @@ onBeforeUnmount(() => {
               <div class="text-medium-emphasis py-4">No users to display.</div>
             </template>
           </v-data-table-server>
-
-          <v-dialog v-model="createDialog" max-width="620">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Create User</v-card-title>
-              <v-card-text class="pa-5">
-                <v-alert
-                  v-if="actionError && createDialog"
-                  type="error"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-4"
-                  rounded="md"
-                >
-                  {{ actionError }}
-                </v-alert>
-                <v-form
-                  id="create-user-form"
-                  ref="createUserFormRef"
-                  validate-on="input lazy"
-                  @submit.prevent="submitCreate"
-                >
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.username"
-                      label="Username"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      autocomplete="username"
-                      hint="3–100 characters: letters, numbers, . _ -"
-                      persistent-hint
-                      :rules="usernameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.email"
-                      label="Email"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      type="email"
-                      autocomplete="email"
-                      :rules="emailRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.firstName"
-                      label="First name"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      autocomplete="given-name"
-                      hint="Required"
-                      persistent-hint
-                      :rules="firstNameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.lastName"
-                      label="Last name"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      autocomplete="family-name"
-                      hint=""
-                      persistent-hint
-                      :rules="lastNameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="createForm.phone"
-                      label="Phone"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      autocomplete="tel"
-                      hint="Required, at least 8 characters"
-                      persistent-hint
-                      :rules="phoneRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-select
-                      v-model="createForm.statusId"
-                      label="Status"
-                      :items="statusOptions"
-                      item-title="title"
-                      item-value="value"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-select
-                      v-model="createForm.roleIds"
-                      label="Roles"
-                      :items="roleOptions"
-                      item-title="title"
-                      item-value="value"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      multiple
-                    />
-                  </div>
-                </v-form>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn
-                  color="success"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  type="submit"
-                  form="create-user-form"
-                  :loading="actionLoading"
-                >
-                  Save
-                </v-btn>
-                <v-btn
-                  color="secondary"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  :disabled="actionLoading"
-                  @click="createDialog = false"
-                >
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
-
-          <v-dialog v-model="viewDialog" max-width="520">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Detail User</v-card-title>
-              <v-card-text class="pa-5">
-                <div class="d-flex align-center ga-3 mb-5">
-                  <v-avatar color="primary" size="56" variant="tonal">
-                    <span class="text-h6 font-weight-bold">{{ selectedUserInitial }}</span>
-                  </v-avatar>
-                  <div>
-                    <div class="text-body-1 font-weight-bold">
-                      {{ selectedUser?.username || "-" }}
-                    </div>
-                    <div class="text-body-1 text-medium-emphasis">
-                      {{ selectedUser?.email || "-" }}
-                    </div>
-                  </div>
-                </div>
-
-                <v-row dense>
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Full name</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedUser?.fullname || "-" }}
-                  </v-col>
-
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Phone</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedUser?.phone || "-" }}
-                  </v-col>
-
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Email Verified</v-col>
-                  <v-col
-                    cols="8"
-                    class="text-body-1 font-weight-medium detail-row"
-                    :class="{ 'text-success': selectedUser?.isEmailVerified }"
-                  >
-                    {{ selectedUser?.isEmailVerified ? "Yes" : "No" }}
-                  </v-col>
-
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Status</v-col>
-                  <v-col
-                    cols="8"
-                    class="text-body-1 font-weight-medium detail-row"
-                    :class="{
-                      'text-success': selectedUser?.status?.name?.toLowerCase() === 'active',
-                    }"
-                  >
-                    {{ selectedUser?.status?.name || "-" }}
-                  </v-col>
-
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Last Login At</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ selectedUser?.lastLoginAt ? new Date(selectedUser.lastLoginAt).toLocaleString() : "-" }}
-                  </v-col>
-
-                  <v-col cols="4" class="text-body-1 text-medium-emphasis detail-row">Roles</v-col>
-                  <v-col cols="8" class="text-body-1 font-weight-medium detail-row">
-                    {{ (selectedUser?.roles || []).map((role) => role.name || "-").join(", ") || "-" }}
-                  </v-col>
-                </v-row>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn
-                  v-if="!isDeletedUserList && canUpdate"
-                  color="warning"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  :loading="actionLoading"
-                  @click="resetPassword"
-                >
-                  Reset Password
-                </v-btn>
-                <v-btn color="secondary" variant="tonal" class="px-4 rounded-pill" @click="viewDialog = false">
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
-
-          <v-dialog v-model="editDialog" max-width="560">
-            <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Update User</v-card-title>
-              <v-card-text class="pa-5">
-                <v-alert
-                  v-if="actionError && editDialog"
-                  type="error"
-                  variant="tonal"
-                  density="compact"
-                  class="mb-4"
-                  rounded="md"
-                >
-                  {{ actionError }}
-                </v-alert>
-                <v-form
-                  id="edit-user-form"
-                  ref="editUserFormRef"
-                  validate-on="input lazy"
-                  @submit.prevent="submitEdit"
-                >
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="editForm.firstName"
-                      label="First name"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      autocomplete="given-name"
-                      hint="Required"
-                      persistent-hint
-                      :rules="firstNameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="editForm.lastName"
-                      label="Last name"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      autocomplete="family-name"
-                      hint=""
-                      persistent-hint
-                      :rules="lastNameRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-text-field
-                      v-model="editForm.phone"
-                      label="Phone"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      autocomplete="tel"
-                      hint="Required, at least 8 characters"
-                      persistent-hint
-                      :rules="phoneRules"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-select
-                      v-model="editForm.statusId"
-                      label="Status"
-                      :items="statusOptions"
-                      item-title="title"
-                      item-value="value"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                    />
-                  </div>
-                  <div class="mb-3">
-                    <v-select
-                      v-model="editForm.roleIds"
-                      label="Roles"
-                      :items="roleOptions"
-                      item-title="title"
-                      item-value="value"
-                      color="primary"
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      multiple
-                    />
-                  </div>
-                </v-form>
-              </v-card-text>
-              <v-card-actions class="pa-5 border-t">
-                <v-spacer />
-                <v-btn
-                  color="success"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  type="submit"
-                  form="edit-user-form"
-                  :loading="actionLoading"
-                >
-                  Save
-                </v-btn>
-                <v-btn
-                  v-if="canUpdate"
-                  color="warning"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  :loading="actionLoading"
-                  @click="resetPassword"
-                >
-                  Reset Password
-                </v-btn>
-                <v-btn
-                  color="secondary"
-                  variant="tonal"
-                  class="px-4 rounded-pill"
-                  :disabled="actionLoading"
-                  @click="editDialog = false"
-                >
-                  Close
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
 
           <v-dialog v-model="deleteDialog" max-width="460">
             <v-card>
@@ -1278,12 +770,36 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.detail-row {
-  padding-bottom: 10px;
-}
-
 .action-menu-compact :deep(.v-list-item-title) {
   font-size: 0.8125rem;
   line-height: 1.2;
+}
+
+.users-filter-btn {
+  border-color: rgba(var(--v-theme-on-surface), 0.22) !important;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.users-filter-btn--active {
+  border-color: rgb(var(--v-theme-primary)) !important;
+  color: rgb(var(--v-theme-primary));
+}
+
+.users-filter-panel {
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+
+.users-filter-reset {
+  border: 0;
+  background: transparent;
+  color: rgb(var(--v-theme-error));
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.users-filter-reset:hover {
+  text-decoration: underline;
 }
 </style>

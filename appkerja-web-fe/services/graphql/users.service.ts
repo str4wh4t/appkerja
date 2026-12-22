@@ -37,7 +37,7 @@ type UserListVariables = {
     descending?: boolean;
     roleIds?: number[];
     userStatusIds?: number[];
-    withDeleted?: boolean;
+    isDeleted?: boolean;
   };
 };
 
@@ -91,12 +91,13 @@ type UserDetailResponse = {
     statusId?: number;
     status?: { id?: number; name?: string | null } | null;
     roles?: Array<{ id?: number; name?: string; code?: string }> | null;
+    tenants?: Array<{ id: string }> | null;
   } | null;
 };
 
 type UserDetailVariables = {
   id: string;
-  withDeleted?: boolean;
+  isDeleted?: boolean;
 };
 
 type UpdateUserResponse = {
@@ -137,6 +138,21 @@ type AssignRolesVariables = {
   userAssignRolesInput: {
     userId: string;
     roleIds: number[];
+  };
+};
+
+type MoveTenantResponse = {
+  usersMoveTenant: {
+    id: string;
+  } | null;
+};
+
+type MoveTenantVariables = {
+  userMoveTenantInput: {
+    userId: string;
+    destinationTenantId: string;
+    roleIds: number[];
+    removeSourceTenant?: boolean;
   };
 };
 
@@ -181,8 +197,8 @@ type ResetPasswordVariables = {
 };
 
 const USER_DETAIL_QUERY = gql`
-  query UsersFindOne($id: ID, $withDeleted: Boolean) {
-    usersFindOne(id: $id, withDeleted: $withDeleted) {
+  query UsersFindOne($id: ID, $isDeleted: Boolean) {
+    usersFindOne(id: $id, isDeleted: $isDeleted) {
       id
       username
       email
@@ -201,6 +217,9 @@ const USER_DETAIL_QUERY = gql`
         id
         name
         code
+      }
+      tenants {
+        id
       }
     }
   }
@@ -305,6 +324,14 @@ const USER_ASSIGN_ROLES_MUTATION = gql`
   }
 `;
 
+const USER_MOVE_TENANT_MUTATION = gql`
+  mutation UsersMoveTenant($userMoveTenantInput: UserMoveTenantInput!) {
+    usersMoveTenant(userMoveTenantInput: $userMoveTenantInput) {
+      id
+    }
+  }
+`;
+
 const USER_RESET_PASSWORD_MUTATION = gql`
   mutation UsersResetPassword($id: ID!) {
     usersResetPassword(id: $id) {
@@ -335,7 +362,7 @@ export const getUsersPaginated = async (
   descending = true,
   roleIds: number[] = [],
   userStatusIds: number[] = [],
-  withDeleted = false,
+  isDeleted = false,
 ) => {
   return gqlQuery<UserListResponse, UserListVariables>(USERS_PAGINATED_QUERY, {
     paginationInput: {
@@ -346,7 +373,7 @@ export const getUsersPaginated = async (
       descending,
       roleIds: roleIds.length ? roleIds : undefined,
       userStatusIds: userStatusIds.length ? userStatusIds : undefined,
-      ...(withDeleted ? { withDeleted: true } : {}),
+      ...(isDeleted ? { isDeleted: true } : {}),
     },
   });
 };
@@ -355,10 +382,10 @@ export const getUserStatuses = async () => {
   return gqlQuery<UserStatusesResponse>(USER_STATUSES_QUERY);
 };
 
-export const getUserById = async (id: string, withDeleted = false) => {
+export const getUserById = async (id: string, isDeleted = false) => {
   return gqlQuery<UserDetailResponse, UserDetailVariables>(USER_DETAIL_QUERY, {
     id,
-    withDeleted,
+    isDeleted,
   });
 };
 
@@ -433,6 +460,12 @@ export const assignUserRolesById = async (userId: string, roleIds: number[]) => 
       },
     },
   );
+};
+
+export const moveUserTenantById = async (input: MoveTenantVariables["userMoveTenantInput"]) => {
+  return gqlMutation<MoveTenantResponse, MoveTenantVariables>(USER_MOVE_TENANT_MUTATION, {
+    userMoveTenantInput: input,
+  });
 };
 
 export const resetUserPasswordById = async (id: string) => {

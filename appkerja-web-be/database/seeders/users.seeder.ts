@@ -24,8 +24,8 @@ const superAdminData: UserData = {
   email: process.env.SUPERADMIN_EMAIL || 'superadmin@local.com',
   password:
     process.env.SUPERADMIN_PASSWORD || 'superadmin123', // Fallback default password
-  firstName: process.env.SUPERADMIN_FIRST_NAME || 'super',
-  lastName: process.env.SUPERADMIN_LAST_NAME || 'admin',
+  firstName: process.env.SUPERADMIN_FIRST_NAME || 'Super',
+  lastName: process.env.SUPERADMIN_LAST_NAME || 'Admin',
   statusCode: 'active',
   phone: '081234567890',
   isEmailVerified: process.env.SUPERADMIN_EMAIL_VERIFIED === 'true' || true,

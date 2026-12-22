@@ -1,0 +1,20 @@
+{
+  "tenantCode": "pt.prs",
+  "exportedAt": "2026-12-20T05:09:20.898Z",
+  "roleCode": "admin",
+  "permissionCodes": [
+    "roles.read",
+    "units.create",
+    "units.delete",
+    "units.force_delete",
+    "units.read",
+    "units.restore",
+    "units.update",
+    "users.create",
+    "users.delete",
+    "users.force_delete",
+    "users.read",
+    "users.restore",
+    "users.update"
+  ]
+}

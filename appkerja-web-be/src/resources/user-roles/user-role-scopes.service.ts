@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { UserRoleScope } from './entities/user-role-scope.entity.js';
 import { UserRole } from './entities/user-role.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -72,7 +72,6 @@ export class UserRoleScopesService {
       .leftJoinAndSelect('userRoleScope.userRole', 'userRole')
       .leftJoinAndSelect('userRole.user', 'user')
       .leftJoinAndSelect('userRole.role', 'role')
-      .leftJoinAndSelect('role.permissions', 'permission')
       .where('user.deletedAt IS NULL');
     if (activeTenantId) {
       qb.andWhere('userRoleScope.tenantId = :tenantId', {
@@ -114,7 +113,7 @@ export class UserRoleScopesService {
 
     if (search) {
       qb.andWhere(
-        "(TRIM(CONCAT(COALESCE(user.firstName, ''), ' ', COALESCE(user.lastName, ''))) LIKE :search OR role.name LIKE :search)",
+        "(TRIM(CONCAT(COALESCE(user.firstName, ''), ' ', COALESCE(user.lastName, ''))) ILIKE :search OR role.name ILIKE :search)",
         { search: `%${search}%` },
       );
     }
@@ -189,7 +188,7 @@ export class UserRoleScopesService {
   async findUserRole(userId: string, roleId: number): Promise<UserRole | null> {
     return this.userRoleRepository.findOne({
       where: { userId, roleId },
-      relations: ['user', 'role', 'role.permissions', 'userRoleScopes'],
+      relations: ['user', 'role', 'userRoleScopes'],
     });
   }
 
@@ -206,8 +205,48 @@ export class UserRoleScopesService {
       .getMany();
   }
 
+  private async assertUnitScope(
+    scopeType: string,
+    scopeId: string,
+    tenantId: string,
+  ): Promise<void> {
+    if (String(scopeType).toLowerCase() !== UserRoleScopesService.SCOPE_TYPE_UNITS) {
+      throw new BadRequestException(
+        `scopeType harus "${UserRoleScopesService.SCOPE_TYPE_UNITS}"`,
+      );
+    }
+    const unit = await this.unitRepository.findOne({
+      where: { id: scopeId, tenantId, deletedAt: IsNull() },
+    });
+    if (!unit) {
+      throw new BadRequestException(
+        'scopeId bukan unit pada tenant yang sedang aktif',
+      );
+    }
+  }
+
   async create(data: Partial<UserRoleScope>): Promise<UserRoleScope> {
-    const entity = this.userRoleScopeRepository.create(data);
+    const tenantId = String(data.tenantId || '').trim();
+    if (!tenantId) {
+      throw new BadRequestException('tenantId wajib diisi');
+    }
+    if (!data.userRoleId || !data.scopeType || !data.scopeId) {
+      throw new BadRequestException('userRoleId, scopeType, dan scopeId wajib diisi');
+    }
+    const userRole = await this.userRoleRepository.findOne({
+      where: { id: data.userRoleId, tenantId },
+    });
+    if (!userRole) {
+      throw new BadRequestException(
+        'userRoleId bukan penugasan role pada tenant yang sedang aktif',
+      );
+    }
+    await this.assertUnitScope(data.scopeType, data.scopeId, tenantId);
+    const entity = this.userRoleScopeRepository.create({
+      ...data,
+      tenantId,
+      scopeType: UserRoleScopesService.SCOPE_TYPE_UNITS,
+    });
     const saved = await this.userRoleScopeRepository.save(entity);
     const withUserRole = await this.createBaseQuery(saved.tenantId)
       .andWhere('userRoleScope.id = :id', { id: saved.id })
@@ -228,7 +267,15 @@ export class UserRoleScopesService {
       where: { id },
       relations: ['userRole'],
     });
-    await this.userRoleScopeRepository.update(id, data);
+    if (!before) {
+      return null;
+    }
+    const patch = { ...data };
+    delete patch.tenantId;
+    const scopeType = patch.scopeType ?? before.scopeType;
+    const scopeId = patch.scopeId ?? before.scopeId;
+    await this.assertUnitScope(scopeType, scopeId, before.tenantId);
+    await this.userRoleScopeRepository.update(id, patch);
     const updated = await this.findOne(id);
     const userId = before?.userRole?.userId ?? updated?.userRole?.userId;
     if (userId) {

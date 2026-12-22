@@ -2,24 +2,23 @@ import { Resolver, Query, Args, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { PermissionsService } from '../permissions.service.js';
 import { Permission } from '../entities/permission.entity.js';
-import { RolesGuard } from '../../auth/guards/index.js';
-import { Roles } from '../../auth/decorators/index.js';
-import { SUPERADMIN_ROLE_CODE } from '../../roles/entities/role.entity.js';
+import { PermissionsGuard } from '../../auth/guards/index.js';
+import { Permissions } from '../../auth/decorators/index.js';
 
 @Resolver(() => Permission)
 export class PermissionsQuery {
   constructor(private readonly permissionsService: PermissionsService) {}
 
   @Query(() => [Permission], { name: 'permissionsFindAll' })
-  @UseGuards(RolesGuard)
-  @Roles(SUPERADMIN_ROLE_CODE)
+  @UseGuards(PermissionsGuard)
+  @Permissions('permissions.read')
   async findAll(): Promise<Permission[]> {
     return this.permissionsService.findAll();
   }
 
   @Query(() => Permission, { name: 'permissionsFindOne', nullable: true })
-  @UseGuards(RolesGuard)
-  @Roles(SUPERADMIN_ROLE_CODE)
+  @UseGuards(PermissionsGuard)
+  @Permissions('permissions.read')
   async findOne(
     @Args('id', { type: () => Int, nullable: true }) id?: number,
     @Args('code', { type: () => String, nullable: true }) code?: string,
@@ -34,8 +33,8 @@ export class PermissionsQuery {
   }
 
   @Query(() => [Permission], { name: 'permissionsFindByResource' })
-  @UseGuards(RolesGuard)
-  @Roles(SUPERADMIN_ROLE_CODE)
+  @UseGuards(PermissionsGuard)
+  @Permissions('permissions.read')
   async findByResource(
     @Args('resource') resource: string,
   ): Promise<Permission[]> {
@@ -43,8 +42,8 @@ export class PermissionsQuery {
   }
 
   @Query(() => [Permission], { name: 'permissionsFindByAction' })
-  @UseGuards(RolesGuard)
-  @Roles(SUPERADMIN_ROLE_CODE)
+  @UseGuards(PermissionsGuard)
+  @Permissions('permissions.read')
   async findByAction(
     @Args('action') action: string,
   ): Promise<Permission[]> {

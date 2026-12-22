@@ -20,7 +20,7 @@ export class UserRolesQuery {
       'Mengambil data user_roles secara paginated beserta relasi user, role, dan scopes.',
   })
   @UseGuards(PermissionsGuard)
-  @Permissions('user_role_scopes.read')
+  @Permissions('user_roles.read')
   async findAllPaginated(
     @CurrentUser() currentUser: User,
     @Args('paginationInput', { nullable: true })

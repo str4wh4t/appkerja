@@ -4,7 +4,7 @@ FROM oven/bun:1.3.12-alpine
 WORKDIR /app
 
 # Install tools required by scripts and entrypoint
-RUN apk add --no-cache mysql-client
+RUN apk add --no-cache postgresql-client
 
 # Copy source code
 COPY . .

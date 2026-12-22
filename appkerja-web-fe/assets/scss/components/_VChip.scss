@@ -1,0 +1,32 @@
+.v-chip {
+    &.v-chip--variant-tonal {
+        border: 1px solid currentColor !important;
+    }
+
+    &.v-chip--variant-outlined {
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: currentColor !important;
+    }
+
+    &.v-chip--variant-flat,
+    &.v-chip--variant-elevated {
+        border: 1px solid rgba(0, 0, 0, 0.28) !important;
+    }
+}
+
+.v-theme--dark {
+    .v-chip.v-chip--variant-flat,
+    .v-chip.v-chip--variant-elevated {
+        border-color: rgba(255, 255, 255, 0.32) !important;
+    }
+}
+
+.v-badge__badge {
+    border: 1px solid rgba(0, 0, 0, 0.28);
+    box-sizing: border-box;
+}
+
+.v-theme--dark .v-badge__badge {
+    border-color: rgba(255, 255, 255, 0.35);
+}

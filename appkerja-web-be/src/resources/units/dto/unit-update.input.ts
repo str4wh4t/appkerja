@@ -1,11 +1,16 @@
 import { InputType, Field, ID } from '@nestjs/graphql';
-import { IsOptional, IsString, IsBoolean, IsUUID } from 'class-validator';
+import { IsOptional, IsString, IsBoolean, IsUUID, Matches, MaxLength } from 'class-validator';
 
 @InputType()
 export class UnitUpdateInput {
   @Field({ nullable: true })
   @IsOptional()
   @IsString()
+  @MaxLength(50)
+  @Matches(/^[A-Za-z0-9.-]+$/, {
+    message:
+      'Code hanya boleh huruf, angka, titik, dan tanda hubung. Spasi tidak diperbolehkan.',
+  })
   code?: string;
 
   @Field({ nullable: true })

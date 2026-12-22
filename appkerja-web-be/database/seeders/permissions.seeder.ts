@@ -14,6 +14,7 @@ const resources = [
   'users',
   'units',
   'roles',
+  'permissions',
   'tenants',
   'user_role_scopes',
   'user_roles',
@@ -21,8 +22,8 @@ const resources = [
 
 const actions = ['create', 'read', 'update', 'delete'];
 
-/** CRUD subset: only `read` (e.g. list roles); no create/update/delete permissions. */
-const readOnlyResources: string[] = ['roles'];
+/** CRUD subset: only `read` (e.g. list roles, view the permission catalog, list user–role pairs). */
+const readOnlyResources: string[] = ['roles', 'permissions', 'user_roles'];
 
 // Resources that have deletedAt (soft delete) and need restore permission
 const resourcesWithRestore = [

@@ -1,6 +1,7 @@
 import { ApolloClient, ApolloLink, HttpLink, InMemoryCache, Observable } from "@apollo/client/core";
 import { setContext } from "@apollo/client/link/context";
 import { onError } from "@apollo/client/link/error";
+import { isAppPolling } from "@/composables/useAppPolling";
 
 const REFRESH_TOKEN_MUTATION = `
   mutation AuthRefreshToken($authRefreshTokenInput: AuthRefreshTokenInput!) {
@@ -145,12 +146,14 @@ export default defineNuxtPlugin(() => {
 
     return new Observable((observer) => {
       let settled = false;
-      startGraphqlLoading();
+      const skipLoading =
+        Boolean(operation.getContext()?.skipGraphqlLoading) || isAppPolling();
+      if (!skipLoading) startGraphqlLoading();
 
       const settle = () => {
         if (settled) return;
         settled = true;
-        stopGraphqlLoading();
+        if (!skipLoading) stopGraphqlLoading();
       };
 
       const subscription = forward(operation).subscribe({

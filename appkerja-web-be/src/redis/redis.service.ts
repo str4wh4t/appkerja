@@ -104,6 +104,19 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  async delByPrefix(prefix: string): Promise<void> {
+    if (!this.client) return;
+    try {
+      const pattern = `${this.key(prefix)}*`;
+      const keys = await this.client.keys(pattern);
+      if (keys.length) {
+        await this.client.del(...keys);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   async getDel<T = string>(key: string): Promise<T | null> {
     if (!this.client) return null;
     try {

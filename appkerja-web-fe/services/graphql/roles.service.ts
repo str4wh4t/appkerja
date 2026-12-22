@@ -34,11 +34,48 @@ type AssignPermissionsResponse = {
   } | null;
 };
 
+type AssignPermissionsAllTenantsResponse = {
+  rolesAssignPermissionsForAllTenants: {
+    id: number;
+    code: string;
+    permissions: Array<{ id: number }>;
+  } | null;
+};
+
 type AssignPermissionsVariables = {
   roleAssignPermissionsInput: {
     roleId: number;
     permissionIds: number[];
   };
+};
+
+type ExportPermissionsResponse = {
+  rolesExportPermissions: string;
+};
+
+type ImportPermissionsResponse = {
+  rolesImportPermissions: boolean;
+};
+
+type ImportPermissionsVariables = {
+  payload: string;
+};
+
+type ExportRolePermissionsResponse = {
+  rolesExportRolePermissions: string;
+};
+
+type ExportRolePermissionsVariables = {
+  roleId: number;
+};
+
+type ImportRolePermissionsResponse = {
+  rolesImportRolePermissions: boolean;
+};
+
+type ImportRolePermissionsVariables = {
+  roleId: number;
+  payload: string;
 };
 
 const ROLES_QUERY = gql`
@@ -81,6 +118,46 @@ const ROLES_ASSIGN_PERMISSIONS_MUTATION = gql`
   }
 `;
 
+const ROLES_ASSIGN_PERMISSIONS_ALL_TENANTS_MUTATION = gql`
+  mutation RolesAssignPermissionsForAllTenants(
+    $roleAssignPermissionsInput: RoleAssignPermissionsInput!
+  ) {
+    rolesAssignPermissionsForAllTenants(
+      roleAssignPermissionsInput: $roleAssignPermissionsInput
+    ) {
+      id
+      code
+      permissions {
+        id
+      }
+    }
+  }
+`;
+
+const ROLES_EXPORT_PERMISSIONS_QUERY = gql`
+  query RolesExportPermissions {
+    rolesExportPermissions
+  }
+`;
+
+const ROLES_IMPORT_PERMISSIONS_MUTATION = gql`
+  mutation RolesImportPermissions($payload: String!) {
+    rolesImportPermissions(payload: $payload)
+  }
+`;
+
+const ROLES_EXPORT_ROLE_PERMISSIONS_QUERY = gql`
+  query RolesExportRolePermissions($roleId: Int!) {
+    rolesExportRolePermissions(roleId: $roleId)
+  }
+`;
+
+const ROLES_IMPORT_ROLE_PERMISSIONS_MUTATION = gql`
+  mutation RolesImportRolePermissions($roleId: Int!, $payload: String!) {
+    rolesImportRolePermissions(roleId: $roleId, payload: $payload)
+  }
+`;
+
 export const getRoles = async () => {
   return gqlQuery<RoleListResponse>(ROLES_QUERY);
 };
@@ -98,5 +175,45 @@ export const assignRolePermissions = async (roleId: number, permissionIds: numbe
         permissionIds,
       },
     },
+  );
+};
+
+export const assignRolePermissionsForAllTenants = async (
+  roleId: number,
+  permissionIds: number[],
+) => {
+  return gqlMutation<
+    AssignPermissionsAllTenantsResponse,
+    AssignPermissionsVariables
+  >(ROLES_ASSIGN_PERMISSIONS_ALL_TENANTS_MUTATION, {
+    roleAssignPermissionsInput: {
+      roleId,
+      permissionIds,
+    },
+  });
+};
+
+export const exportRolePermissions = async () => {
+  return gqlQuery<ExportPermissionsResponse>(ROLES_EXPORT_PERMISSIONS_QUERY);
+};
+
+export const importRolePermissions = async (payload: string) => {
+  return gqlMutation<ImportPermissionsResponse, ImportPermissionsVariables>(
+    ROLES_IMPORT_PERMISSIONS_MUTATION,
+    { payload },
+  );
+};
+
+export const exportOneRolePermissions = async (roleId: number) => {
+  return gqlQuery<ExportRolePermissionsResponse, ExportRolePermissionsVariables>(
+    ROLES_EXPORT_ROLE_PERMISSIONS_QUERY,
+    { roleId },
+  );
+};
+
+export const importOneRolePermissions = async (roleId: number, payload: string) => {
+  return gqlMutation<ImportRolePermissionsResponse, ImportRolePermissionsVariables>(
+    ROLES_IMPORT_ROLE_PERMISSIONS_MUTATION,
+    { roleId, payload },
   );
 };

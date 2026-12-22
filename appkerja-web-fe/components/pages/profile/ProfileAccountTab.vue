@@ -267,7 +267,7 @@ onMounted(() => {
 
     <v-row class="ma-sm-n2 ma-n1">
         <v-col cols="12" :sm="isSsoAccount ? 12 : 6">
-          <v-card elevation="10">
+          <v-card variant="outlined">
             <v-card-item>
               <h5 class="text-h5">Change profile</h5>
               <div class="text-subtitle-1 text-grey100 mt-2">
@@ -328,7 +328,7 @@ onMounted(() => {
           </v-card>
         </v-col>
         <v-col v-if="!isSsoAccount" cols="12" sm="6">
-          <v-card elevation="10">
+          <v-card variant="outlined">
             <v-card-item>
               <h5 class="text-h5">Change password</h5>
               <v-alert
@@ -406,7 +406,7 @@ onMounted(() => {
           </v-card>
         </v-col>
         <v-col cols="12">
-          <v-card elevation="10">
+          <v-card variant="outlined">
             <v-card-item>
               <h5 class="text-h5">Personal details</h5>
               <div class="text-subtitle-1 text-grey100 mt-2">
@@ -431,7 +431,12 @@ onMounted(() => {
                 {{ profileSaveError }}
               </v-alert>
               <div class="mt-5">
-                <v-form ref="profileDetailsFormRef" validate-on="input lazy" @submit.prevent="saveProfile">
+                <v-form
+                  id="profile-personal-details-form"
+                  ref="profileDetailsFormRef"
+                  validate-on="input lazy"
+                  @submit.prevent="saveProfile"
+                >
                   <v-row dense>
                     <v-col cols="12" md="6">
                       <div class="mb-3">
@@ -441,7 +446,7 @@ onMounted(() => {
                           density="compact"
                           label="Username"
                           :model-value="username"
-                          readonly
+                          disabled
                           autocomplete="username"
                           hide-details="auto"
                         />
@@ -455,7 +460,7 @@ onMounted(() => {
                           density="compact"
                           label="Email"
                           :model-value="email"
-                          readonly
+                          disabled
                           autocomplete="email"
                           hide-details="auto"
                         />
@@ -508,7 +513,6 @@ onMounted(() => {
                           hint="Required, at least 8 characters"
                           persistent-hint
                           :rules="phoneRules"
-                          required
                           @update:model-value="profileSaveError = ''"
                         />
                       </div>
@@ -520,11 +524,12 @@ onMounted(() => {
             <v-card-actions class="pa-5 border-t">
               <v-spacer />
               <v-btn
+                type="submit"
+                form="profile-personal-details-form"
                 color="success"
                 variant="tonal"
                 class="px-4 rounded-pill"
                 :loading="profileLoading"
-                @click="saveProfile"
               >
                 Save
               </v-btn>

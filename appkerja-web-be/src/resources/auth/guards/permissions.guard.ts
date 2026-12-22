@@ -8,7 +8,10 @@ import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator.js';
 import { User } from '../../users/entities/user.entity.js';
-import { SUPERADMIN_ROLE_CODE } from '../../roles/entities/role.entity.js';
+import {
+  activeRolePermissionCodes,
+  isActiveSuperadmin,
+} from '../session-access.js';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -41,21 +44,11 @@ export class PermissionsGuard implements CanActivate {
       );
     }
 
-    if (user.roles?.some((r) => r.code === SUPERADMIN_ROLE_CODE)) {
+    if (isActiveSuperadmin(user)) {
       return true;
     }
 
-    // Collect all permissions from user's roles
-    const userPermissions = new Set<string>();
-    if (user.roles) {
-      for (const role of user.roles) {
-        if (role.permissions) {
-          for (const permission of role.permissions) {
-            userPermissions.add(permission.code);
-          }
-        }
-      }
-    }
+    const userPermissions = activeRolePermissionCodes(user);
 
     // Check if user has any of the required permissions (OR logic)
     const hasPermission = requiredPermissions.some((permission) =>

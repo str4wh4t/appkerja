@@ -28,7 +28,7 @@ export class {Module}PaginationInput {
   @Field(() => Int, { nullable: true, defaultValue: 10 })
   @IsOptional()
   @Min(1)
-  @Max(100)
+  @Max(250)
   limit?: number = 10;
 
   @Field({ nullable: true })
@@ -48,7 +48,7 @@ export class {Module}PaginationInput {
 
 **Aturan:**
 - `page`: Minimal 1, default 1
-- `limit`: Minimal 1, maksimal 100, default 10
+- `limit`: Minimal 1, maksimal 250, default 10. Tidak ada opsi memuat semua baris.
 - `search`: Opsional, untuk pencarian teks
 - `sortBy`: Default 'createdAt', harus divalidasi di service dengan whitelist
 - `descending`: Default true (DESC), false untuk ASC
@@ -219,7 +219,7 @@ async findAllPaginated(
 
 **Service:** `src/users/users.service.ts`
 - Method: `findAllPaginated`
-- Relations: status, roles, roles.permissions
+- Relasi yang di-join: status. Role dan permission diisi setelah query, hanya untuk tenant aktif.
 
 **Query:** `usersFindAllPaginated`
 
@@ -234,6 +234,18 @@ async findAllPaginated(
 - No relations needed
 
 **Query:** `unitsFindAllPaginated`
+
+### User role scopes
+
+**Input DTO:** `src/resources/user-roles/dto/user-role-scope-pagination.input.ts`
+- Search fields: firstName, lastName, and the combined first name plus last name, plus role name
+- Allowed sort fields: id, userRoleId, scopeType, scopeId, createdAt
+
+**Service:** `src/resources/user-roles/user-role-scopes.service.ts`
+- Method: `findAllPaginated`
+- Search memakai path TypeORM `user.firstName`, `user.lastName`, dan `role.name`. TypeORM mengutip alias `user` menjadi `"user"`.
+
+**Query:** `userRoleScopesFindAllPaginated`
 
 ## Contoh GraphQL Query
 
@@ -294,6 +306,9 @@ Saat menambahkan pagination ke modul baru, pastikan:
 
 - ✅ `users` - Implementasi lengkap dengan search dan sorting
 - ✅ `units` - Implementasi lengkap dengan search dan sorting
+- ✅ `messages` - `messagesFindAllPaginated` (`limit` 1–250, default 10, folder inbox/sent/draft/all). Halaman `/messages` memakai folder `all` dan `draft`, memuat 25 thread per permintaan, dan menambah halaman berikutnya saat daftar digulir. `limit` backend tetap 1–250.
+- ✅ `messageRecipients` - `messageRecipientsFindAllPaginated` (`limit` 1–250, default 100). Daftar penerima Compose memakai query ini.
+- ✅ `notifications` - `notificationsFindAllPaginated` (`limit` 1–250, default 10, `unreadOnly` opsional) untuk riwayat dan lonceng. Lonceng meminta halaman 1, `limit` 20, dan `unreadOnly: true`. Jumlah belum dibaca memakai `notificationsCountUnread`, terpisah dari daftar.
 
 ## Modul yang Belum Memerlukan Pagination
 

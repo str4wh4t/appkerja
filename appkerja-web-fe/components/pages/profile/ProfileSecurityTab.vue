@@ -110,10 +110,9 @@ onMounted(() => {
 });
 </script>
 <template>
-    <v-card elevation="10" >
-        <v-row class="ma-sm-n2 ma-n1">
+    <v-row class="ma-sm-n2 ma-n1">
             <v-col cols="12" md="8">
-                <v-card elevation="10">
+                <v-card variant="outlined">
                     <v-card-item>
                         <h4 class="text-h4">Two-factor Authentication</h4>
                         <div class="d-sm-flex justify-space-between mt-4 mb-8">
@@ -151,7 +150,7 @@ onMounted(() => {
                 </v-card>
             </v-col>
             <v-col cols="12" md="4">
-                <v-card elevation="10">
+                <v-card variant="outlined">
                     <v-card-item>
                         <v-avatar size="48" class="" rounded="md" color="lightprimary">
                             <DeviceLaptopIcon class="text-primary" size="25" />
@@ -198,7 +197,7 @@ onMounted(() => {
                                       {{ session.deviceName }}
                                       <span v-if="session.isCurrent" class="text-caption text-primary ml-1">(Current)</span>
                                     </h6>
-                                    <h5 class="text-subtitle-1 text-grey100">{{ formatSessionSubtitle(session) }}</h5>
+                                    <h5 class="text-subtitle-1 text-grey100 text-body-2">{{ formatSessionSubtitle(session) }}</h5>
                                 </div>
                                 <v-menu location="bottom end">
                                   <template #activator="{ props }">
@@ -242,7 +241,6 @@ onMounted(() => {
                 </v-card>
             </v-col>
         </v-row>
-    </v-card>
     <v-snackbar
       v-model="successSnackbar"
       location="top right"
