@@ -24,15 +24,15 @@ logs/
 *~
 
 # Monorepo app artifacts
-appkerja-web-be/node_modules/
-appkerja-web-be/dist/
-appkerja-web-be/build/
-appkerja-web-be/coverage/
+web-be/node_modules/
+web-be/dist/
+web-be/build/
+web-be/coverage/
 
-appkerja-mobile/.dart_tool/
-appkerja-mobile/.flutter-plugins
-appkerja-mobile/.flutter-plugins-dependencies
-appkerja-mobile/.packages
-appkerja-mobile/build/
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
 
-# FE-specific rules moved to appkerja-web-fe/.gitignore
+# FE-specific rules moved to web-fe/.gitignore

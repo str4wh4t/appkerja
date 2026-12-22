@@ -456,7 +456,7 @@ For resources with soft delete (`users`, `units`, `tenants`), use:
 - **Force Delete** appears only in **trashed / deleted** lists (not on active lists). GraphQL: `usersForceDelete`, `unitsForceDelete`, `tenantsForceDelete`.
 - Before force delete, show a confirmation dialog explaining permanent removal and that related rows follow DB FK rules (`CASCADE` may remove children; `RESTRICT` may cause the server to reject the operation).
 - **Force Delete dialog footer (must match soft-delete dialog layout):** **`v-spacer`** → **`Force Delete`** → **`Close`**. Same horizontal order as **Delete** dialogs: primary action first (after spacer), **Close** last on the right. **`Force Delete`:** `color="error"` `variant="tonal"` `class="px-4 rounded-pill"` `:loading="actionLoading"`. **`Close`:** `color="secondary"` `variant="tonal"` `class="px-4 rounded-pill"` `:disabled="actionLoading"` — same as all dialog **Close** buttons (neutral dismiss; do not use `error` for **Close**). **Do not** use a **Cancel** button here. Do not label the primary button “Delete” for this flow; it must read **Force Delete**.
-- Backend rules (validation, permissions, FK behavior, soft-delete state) live in **`appkerja-web-be/docs/FORCE-DELETE-POLICY.md`**.
+- Backend rules (validation, permissions, FK behavior, soft-delete state) live in **`web-be/docs/FORCE-DELETE-POLICY.md`**.
 
 ---
 

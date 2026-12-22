@@ -156,7 +156,7 @@ Backend dan frontend yang sudah berlaku, supaya sesi berikutnya tidak mengulang 
 
 ### Backend
 
-- Database hanya PostgreSQL, database `appkerja`, schema `public`. Isolasi tenant lewat kolom `tenantId` dan claim JWT `activeTenantId`. Detail: [`appkerja-web-be/docs/TENANCY-SHARED-SCHEMA.md`](../../appkerja-web-be/docs/TENANCY-SHARED-SCHEMA.md).
+- Database hanya PostgreSQL, database `appkerja`, schema `public`. Isolasi tenant lewat kolom `tenantId` dan claim JWT `activeTenantId`. Detail: [`web-be/docs/TENANCY-SHARED-SCHEMA.md`](../../web-be/docs/TENANCY-SHARED-SCHEMA.md).
 - Katalog `roles` dan `permissions` global. Penugasan `user_roles` dan `role_permissions` unik per tenant. `units` unik per `(tenantId, code)`.
 - Katalog `user_roles` hanya `user_roles.read`. Query `userRolesFindAllPaginated` memakai izin itu. Daftar dan view user role scope memakai `user_role_scopes.read`. View adalah dialog di daftar, dengan InfoList satu kolom. Dialog create dan update memuat dropdown User — role lewat query user roles, jadi role yang boleh membuat atau mengubah scope juga perlu `user_roles.read`. Izin itu ditetapkan manual.
 - Sesi adalah satu tenant, satu role, dan satu unit bila role punya scope. Izin sidebar dan API mengikuti role itu. Role tanpa unit mengakses semua unit di tenant. Job queues dan Logs ada di section System dan hanya untuk role sesi superadmin. Query `jobQueueNames`, `jobQueueMonitor`, dan mutation `jobQueueClearHistory` memakai `RolesGuard` superadmin. Tanda tangannya tidak berubah. Query `logsFindFiles` dan `logsFindEntriesPaginated` juga memakai `RolesGuard` superadmin.
@@ -225,7 +225,7 @@ Catatan ini untuk melanjutkan pekerjaan keesokan harinya. Perilaku yang sudah be
 ### Cara lanjut
 
 - Frontend lokal `http://localhost:8088`, GraphQL `http://localhost:3000/graphql`. Container: `appkerja-fe-dev`, `appkerja-be-app-dev`, `postgres-container`.
-- Host tidak punya `bun` di PATH. Tes backend: `npx --yes bun@1.3.12 test` dari `appkerja-web-be`.
+- Host tidak punya `bun` di PATH. Tes backend: `npx --yes bun@1.3.12 test` dari `web-be`.
 - Verifikasi UI login dan halaman setelah masuk dicek di browser pada `http://localhost:8088`.
 - Perubahan belum di-commit.
 
