@@ -43,6 +43,7 @@ Keputusan yang mengubah perilaku frontend dicatat di dokumen yang sesuai pada sa
 ### D. UI/UX Pattern
 
 - Branding aplikasi menggunakan `APP_NAME`.
+- Judul tab browser memakai `APP_NAME` dari `runtimeConfig.public.appName`. Layout default memakai fallback **AppKerja** bila nilai itu kosong. Bila halaman tidak menetapkan judul sendiri, tab menampilkan `APP_NAME`. Judul halaman yang berbeda tampil sebagai `{halaman} - {APP_NAME}`.
 - Profile area menggunakan data user login dari query `usersMe`.
 - Overlay Lottie pasca login tidak lagi dipakai untuk request GraphQL. Overlay itu hanya tampil saat pindah halaman atau refresh, sampai halaman tujuan tampil.
 - Dashboard dev panel hanya muncul pada environment development.

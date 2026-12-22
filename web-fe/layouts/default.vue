@@ -1,21 +1,21 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useTheme } from "vuetify";
 
 import { useCustomizerStore } from "@/stores/customizer";
 import { BLUE_THEME } from "@/theme/LightTheme";
 import { pl, zhHans } from "vuetify/locale";
 const customizer = useCustomizerStore();
-const title = ref(
-  "Spikeadmin - Nuxt3 Typescript based Admin Dashboard Template"
-);
+const runtimeConfig = useRuntimeConfig();
+const title = computed(() => String(runtimeConfig.public.appName || "AppKerja"));
 const { isPageOverlay } = useGraphqlLoading();
 
 useHead({
   meta: [{ content: title }],
   titleTemplate: (titleChunk) => {
-    return titleChunk
-      ? `${titleChunk} - Nuxt3 Typescript based Admin Dashboard Template`
-      : "Spikeadmin - Nuxt3 Typescript based Admin Dashboard Template";
+    const appName = title.value;
+    if (!titleChunk || titleChunk === appName) return appName;
+    return `${titleChunk} - ${appName}`;
   },
 });
 </script>
