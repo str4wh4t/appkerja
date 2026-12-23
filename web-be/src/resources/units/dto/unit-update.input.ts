@@ -1,5 +1,5 @@
 import { InputType, Field, ID } from '@nestjs/graphql';
-import { IsOptional, IsString, IsBoolean, IsUUID, Matches, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsBoolean, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator';
 
 @InputType()
 export class UnitUpdateInput {
@@ -14,7 +14,7 @@ export class UnitUpdateInput {
   code?: string;
 
   @Field({ nullable: true })
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @Matches(/\S/, { message: 'Name is required.' })
   @MaxLength(100)

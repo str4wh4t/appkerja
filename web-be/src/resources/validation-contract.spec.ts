@@ -28,7 +28,7 @@ describe('Validation contracts', () => {
 
   it('rejects blank and oversized unit and tenant names on create and update', () => {
     for (const [Input, max] of [[UnitCreateInput, 100], [UnitUpdateInput, 100], [TenantCreateInput, 255], [TenantUpdateInput, 255]] as const) {
-      for (const name of ['', '   ', 'x'.repeat(max + 1)]) {
+      for (const name of [null, '', '   ', 'x'.repeat(max + 1)]) {
         expect(errorsFor(Object.assign(new Input(), { name }), 'name').length).toBeGreaterThan(0);
       }
       expect(errorsFor(Object.assign(new Input(), { name: 'x'.repeat(max) }), 'name')).toHaveLength(0);

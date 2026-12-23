@@ -72,6 +72,7 @@ Keputusan yang mengubah perilaku frontend dicatat di dokumen yang sesuai pada sa
 - `services/graphql/messages.service.ts`
   - Inbox, Sent, Draft, buka thread, daftar penerima, simpan draf, kirim, hapus draf.
   - Lampiran memakai `gqlMultipartMutate` dengan banyak file. Urutan field-nya `operations`, lalu `map`, lalu file. File yang dikirim sebelum `map` ditolak server.
+  - Compose dan Reply memeriksa MIME, jumlah, dan ukuran lampiran saat dipilih. Batas jumlah dan byte dimuat dari `messagesAttachmentLimits`; jumlah lampiran draf yang sudah tersimpan ikut dihitung. Server tetap memvalidasi file.
 
 - `services/graphql/notifications.service.ts`
   - Jumlah belum dibaca, daftar belum dibaca, tandai satu, tandai semua.
