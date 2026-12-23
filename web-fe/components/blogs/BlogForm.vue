@@ -177,13 +177,21 @@ const onTitleInput = (value: string) => {
 };
 
 const loadOptions = async () => {
-  const [categories, tags] = await Promise.all([
-    getBlogCategoriesPaginated(1, 250, "", "name", false, false),
-    getBlogTagsPaginated(1, 250, "", "name", false, false),
-  ]);
-  categoryItems.value = (categories.data?.blogCategoriesFindAllPaginated?.data ?? []).map(
+  const tags = await getBlogTagsPaginated(1, 250, "", "name", false, false);
+  const categoryRows: import("@/services/graphql/blog-categories.service").BlogCategoryRow[] = [];
+  for (let page = 1; ; page++) {
+    const response = await getBlogCategoriesPaginated(page, 250, "", "name", false, false);
+    const result = response.data?.blogCategoriesFindAllPaginated;
+    const batch = result?.data ?? [];
+    categoryRows.push(...batch);
+    if (!result || categoryRows.length >= result.total || !batch.length) break;
+  }
+  categoryItems.value = categoryRows.map(
     (row) => ({ title: row.name, value: row.id }),
   );
+  if (isCreate.value) {
+    form.value.categoryId = categoryRows.find((row) => row.isDefault)?.id ?? null;
+  }
   tagItems.value = (tags.data?.blogTagsFindAllPaginated?.data ?? []).map((row) => ({
     title: row.name,
     value: row.id,
@@ -403,8 +411,8 @@ onMounted(async () => {
               variant="outlined"
               density="compact"
               hide-details="auto"
-              clearable
-              hint="Optional"
+              :rules="[(value: string | null) => !!value || 'Category is required']"
+              hint="Required"
               persistent-hint
             />
           </v-col>

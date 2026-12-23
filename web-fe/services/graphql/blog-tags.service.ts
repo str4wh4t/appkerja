@@ -66,15 +66,6 @@ const TAG_DELETE_MUTATION = gql`
   }
 `;
 
-const TAG_RESTORE_MUTATION = gql`
-  mutation BlogTagsRestore($id: ID!) {
-    blogTagsRestore(id: $id) {
-      id
-      name
-    }
-  }
-`;
-
 export const getBlogTagsPaginated = async (
   page: number,
   limit: number,
@@ -122,6 +113,3 @@ export const deleteBlogTagById = async (id: string) => {
   return gqlMutation(TAG_DELETE_MUTATION, { id });
 };
 
-export const restoreBlogTagById = async (id: string) => {
-  return gqlMutation(TAG_RESTORE_MUTATION, { id });
-};

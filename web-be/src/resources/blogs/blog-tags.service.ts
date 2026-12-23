@@ -153,25 +153,8 @@ export class BlogTagsService {
 
   async remove(id: string, tenantId: string | null | undefined): Promise<void> {
     const existing = await this.findOne(id, tenantId);
-    if (!existing) return;
-    await this.tagRepository.softDelete(id);
-  }
-
-  async restore(
-    id: string,
-    tenantId: string | null | undefined,
-  ): Promise<BlogTag | null> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
-    const target = await this.tagRepository
-      .createQueryBuilder('tag')
-      .where('tag.id = :id', { id })
-      .andWhere('tag.tenantId = :tenantId', { tenantId: activeTenantId })
-      .withDeleted()
-      .getOne();
-    if (!target) return null;
-    if (!target.deletedAt) return this.findOne(id, tenantId);
-    await this.tagRepository.restore(id);
-    return this.findOne(id, tenantId);
+    if (!existing) throw new BadRequestException('Tag not found.');
+    await this.tagRepository.delete({ id, tenantId: existing.tenantId });
   }
 
   async requireActiveIds(ids: string[], tenantId: string): Promise<BlogTag[]> {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import DeleteRecordSummary from "@/components/common/DeleteRecordSummary.vue";
 import InfoList, { type InfoListItem } from "@/components/common/InfoList.vue";
 import {
@@ -7,7 +7,6 @@ import {
   deleteBlogTagById,
   getBlogTagById,
   getBlogTagsPaginated,
-  restoreBlogTagById,
   updateBlogTagById,
   type BlogTagRow,
 } from "@/services/graphql/blog-tags.service";
@@ -22,7 +21,6 @@ import { requireCmsAccess, slugifyBlogValue } from "@/composables/useCmsAccess";
 definePageMeta({ middleware: ["auth"] });
 
 const isLoading = ref(false);
-const scopeLoading = ref(false);
 const errorMessage = ref("");
 const rows = ref<BlogTagRow[]>([]);
 const page = ref(1);
@@ -34,18 +32,12 @@ const descending = ref(true);
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 const actionLoading = ref(false);
 const permissionCodes = ref<Set<string>>(new Set());
-const listScope = ref<"active" | "deleted">("active");
-const isDeletedList = computed(() => listScope.value === "deleted");
 
 const canCreate = computed(() => hasPermission(permissionCodes.value, "blog_tags.create"));
 const canUpdate = computed(() => hasPermission(permissionCodes.value, "blog_tags.update"));
 const canDelete = computed(() => hasPermission(permissionCodes.value, "blog_tags.delete"));
-const canRestore = computed(() => hasPermission(permissionCodes.value, "blog_tags.restore"));
 const hasAnyActiveAction = computed(() =>
   hasAnyPermission(permissionCodes.value, ["blog_tags.read", "blog_tags.update", "blog_tags.delete"]),
-);
-const hasAnyDeletedAction = computed(() =>
-  hasAnyPermission(permissionCodes.value, ["blog_tags.read", "blog_tags.restore"]),
 );
 
 const headers = [
@@ -107,7 +99,7 @@ const loadRows = async () => {
       String(tableSearch.value || "").trim(),
       sortBy.value,
       descending.value,
-      isDeletedList.value,
+      false,
     );
     const payload = response.data?.blogTagsFindAllPaginated;
     rows.value = payload?.data ?? [];
@@ -156,16 +148,6 @@ const onTableOptionsUpdate = async (options: {
   if (shouldReload) await loadRows();
 };
 
-watch(listScope, async () => {
-  page.value = 1;
-  scopeLoading.value = true;
-  try {
-    await loadRows();
-  } finally {
-    scopeLoading.value = false;
-  }
-});
-
 const openCreate = () => {
   formError.value = "";
   slugTouched.value = false;
@@ -184,7 +166,7 @@ const goView = async (id: string) => {
   viewDialog.value = true;
   viewLoading.value = true;
   try {
-    const res = await getBlogTagById(id, isDeletedList.value);
+    const res = await getBlogTagById(id, false);
     if (!res.data?.blogTagsFindOne) throw new Error("Tag not found.");
     selected.value = res.data.blogTagsFindOne;
   } catch (error: any) {
@@ -272,20 +254,6 @@ const confirmDelete = async () => {
   }
 };
 
-const handleRestore = async (id: string) => {
-  actionLoading.value = true;
-  try {
-    await restoreBlogTagById(id);
-    successMessage.value = "Tag has been restored.";
-    successSnackbar.value = true;
-    await loadRows();
-  } catch (error: any) {
-    showErrorSnack("Failed to restore tag", error?.message);
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
 onMounted(async () => {
   const cmsAllowed = await requireCmsAccess();
   if (!cmsAllowed) return;
@@ -310,14 +278,6 @@ onBeforeUnmount(() => {
         </div>
         <v-card-text class="py-6 px-6">
           <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">{{ errorMessage }}</v-alert>
-          <div class="d-flex flex-wrap align-center justify-center ga-3 mb-4">
-            <v-btn-toggle v-model="listScope" class="list-scope-toggle" mandatory variant="outlined" color="primary">
-              <v-btn value="active" :loading="scopeLoading && listScope === 'active'"> All </v-btn>
-              <v-btn value="deleted" prepend-icon="mdi-delete-outline" :loading="scopeLoading && listScope === 'deleted'">
-                Trashed
-              </v-btn>
-            </v-btn-toggle>
-          </div>
           <v-data-table-server
             class="border rounded-md crud-tbl"
             :headers="headers"
@@ -344,7 +304,7 @@ onBeforeUnmount(() => {
                   @update:model-value="triggerServerSearch"
                 />
                 <v-btn
-                  v-if="!isDeletedList && canCreate"
+                  v-if="canCreate"
                   color="success"
                   class="mobile-icon-btn"
                   prepend-icon="mdi-plus"
@@ -371,7 +331,7 @@ onBeforeUnmount(() => {
             <template #item.actions="{ item }">
               <div class="d-flex align-center justify-center">
                 <v-menu
-                  v-if="(isDeletedList && hasAnyDeletedAction) || (!isDeletedList && hasAnyActiveAction)"
+                  v-if="hasAnyActiveAction"
                   location="bottom end"
                 >
                   <template #activator="{ props }">
@@ -390,7 +350,7 @@ onBeforeUnmount(() => {
                       <v-list-item-title>View</v-list-item-title>
                     </v-list-item>
                     <v-list-item
-                      v-if="!isDeletedList && canUpdate"
+                      v-if="canUpdate"
                       density="compact"
                       min-height="30"
                       @click="handleEdit(String(item.id || ''))"
@@ -399,22 +359,13 @@ onBeforeUnmount(() => {
                       <v-list-item-title>Update</v-list-item-title>
                     </v-list-item>
                     <v-list-item
-                      v-if="!isDeletedList && canDelete"
+                      v-if="canDelete"
                       density="compact"
                       min-height="30"
                       @click="selected = item as BlogTagRow; deleteDialog = true"
                     >
                       <template #prepend><v-icon size="16" color="error">mdi-delete</v-icon></template>
                       <v-list-item-title>Delete</v-list-item-title>
-                    </v-list-item>
-                    <v-list-item
-                      v-if="isDeletedList && canRestore"
-                      density="compact"
-                      min-height="30"
-                      @click="handleRestore(String(item.id || ''))"
-                    >
-                      <template #prepend><v-icon size="16" color="success">mdi-restore</v-icon></template>
-                      <v-list-item-title>Restore</v-list-item-title>
                     </v-list-item>
                   </v-list>
                 </v-menu>
@@ -506,7 +457,7 @@ onBeforeUnmount(() => {
       <v-card-actions class="pa-5 border-t">
         <v-spacer />
         <v-btn
-          v-if="canUpdate && selected && !isDeletedList"
+          v-if="canUpdate && selected"
           color="warning"
           variant="tonal"
           class="px-4 rounded-pill"
@@ -529,6 +480,9 @@ onBeforeUnmount(() => {
           class="mt-4"
           :item="{ label: 'Name', value: selected?.name || '—' }"
         />
+        <p class="text-caption text-error font-weight-bold mt-2 mb-0">
+          * This tag will be permanently deleted and removed from its blogs.
+        </p>
       </v-card-text>
       <v-card-actions class="pa-5 border-t">
         <v-spacer />

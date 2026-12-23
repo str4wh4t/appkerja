@@ -18,13 +18,21 @@ export class CreateBlogCms1766400000000 implements MigrationInterface {
         "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "deletedAt" TIMESTAMPTZ,
+        "parentId" uuid,
+        "isDefault" boolean NOT NULL DEFAULT false,
         CONSTRAINT "blog_categories_tenantId_fkey"
           FOREIGN KEY ("tenantId") REFERENCES "public"."tenants"("id") ON DELETE CASCADE,
+        CONSTRAINT "blog_categories_parent_fkey"
+          FOREIGN KEY ("parentId") REFERENCES "public"."blog_categories"("id") ON DELETE RESTRICT,
         CONSTRAINT "blog_categories_tenant_slug_key" UNIQUE ("tenantId", "slug")
       )
     `);
     await queryRunner.query(`
       CREATE INDEX "blog_categories_tenantId_idx" ON "public"."blog_categories" ("tenantId")
+    `);
+    await queryRunner.query(`
+      CREATE UNIQUE INDEX "blog_categories_one_default_per_tenant"
+      ON "public"."blog_categories" ("tenantId") WHERE "isDefault"
     `);
 
     await queryRunner.query(`
@@ -49,7 +57,7 @@ export class CreateBlogCms1766400000000 implements MigrationInterface {
       CREATE TABLE "public"."blogs" (
         "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         "tenantId" uuid NOT NULL,
-        "categoryId" uuid,
+        "categoryId" uuid NOT NULL,
         "authorUserId" uuid NOT NULL,
         "title" varchar(200) NOT NULL,
         "slug" varchar(180) NOT NULL,
@@ -71,7 +79,7 @@ export class CreateBlogCms1766400000000 implements MigrationInterface {
         CONSTRAINT "blogs_tenantId_fkey"
           FOREIGN KEY ("tenantId") REFERENCES "public"."tenants"("id") ON DELETE CASCADE,
         CONSTRAINT "blogs_categoryId_fkey"
-          FOREIGN KEY ("categoryId") REFERENCES "public"."blog_categories"("id") ON DELETE SET NULL,
+          FOREIGN KEY ("categoryId") REFERENCES "public"."blog_categories"("id") ON DELETE RESTRICT,
         CONSTRAINT "blogs_authorUserId_fkey"
           FOREIGN KEY ("authorUserId") REFERENCES "public"."users"("id") ON DELETE RESTRICT,
         CONSTRAINT "blogs_tenant_slug_key" UNIQUE ("tenantId", "slug"),

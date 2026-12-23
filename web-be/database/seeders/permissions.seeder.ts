@@ -34,8 +34,6 @@ const resourcesWithRestore = [
   'units',
   'tenants',
   'blogs',
-  'blog_categories',
-  'blog_tags',
 ];
 
 const permissionsData: PermissionData[] = [];

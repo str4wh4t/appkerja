@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Not, Repository } from 'typeorm';
+import { EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { BlogCategory } from './entities/blog-category.entity.js';
 import { BlogsAccessService } from './blogs-access.service.js';
 import {
@@ -42,6 +42,35 @@ export class BlogCategoriesService {
       );
     }
     return slug;
+  }
+
+  private async lockTree(manager: EntityManager, tenantId: string): Promise<void> {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`blog-category-tree:${tenantId}`]);
+  }
+
+  private async validateParent(manager: EntityManager, tenantId: string, parentId: string | null, id?: string): Promise<void> {
+    if (!parentId) return;
+    const parents = await manager.query(
+      `WITH RECURSIVE ancestors AS (
+         SELECT id, "parentId", ARRAY[id] AS path FROM blog_categories
+           WHERE id = $1 AND "tenantId" = $2 AND "deletedAt" IS NULL
+         UNION ALL
+         SELECT c.id, c."parentId", a.path || c.id FROM blog_categories c
+           JOIN ancestors a ON c.id = a."parentId"
+           WHERE c."tenantId" = $2 AND c."deletedAt" IS NULL AND NOT c.id = ANY(a.path)
+       ) SELECT id FROM ancestors`,
+      [parentId, tenantId],
+    ) as Array<{ id: string }>;
+    if (!parents.length) throw new BadRequestException('Parent category not found.');
+    if (id && parents.some((parent) => parent.id === id)) {
+      throw new BadRequestException('A category cannot be its own parent or descendant.');
+    }
+  }
+
+  async requireDefault(tenantId: string): Promise<BlogCategory> {
+    const row = await this.categoryRepository.findOne({ where: { tenantId, isDefault: true, deletedAt: IsNull() } });
+    if (!row) throw new BadRequestException('Default category Articles is not available.');
+    return row;
   }
 
   async findOne(
@@ -119,14 +148,16 @@ export class BlogCategoriesService {
       );
     }
     const slug = this.normalizeSlug(input.slug, name);
-    const row = this.categoryRepository.create({
-      tenantId: activeTenantId,
-      name,
-      slug,
-      description: String(input.description || '').trim() || null,
-    });
     try {
-      return await this.categoryRepository.save(row);
+      return await this.categoryRepository.manager.transaction(async (manager) => {
+        await this.lockTree(manager, activeTenantId);
+        const parentId = input.parentId || null;
+        await this.validateParent(manager, activeTenantId, parentId);
+        return manager.getRepository(BlogCategory).save({
+          tenantId: activeTenantId, name, slug, parentId, isDefault: false,
+          description: String(input.description || '').trim() || null,
+        });
+      });
     } catch (err) {
       if (this.isUniqueViolation(err)) {
         throw new BadRequestException('Category slug is already used.');
@@ -140,9 +171,18 @@ export class BlogCategoriesService {
     input: BlogCategoryUpdateInput,
     tenantId: string | null | undefined,
   ): Promise<BlogCategory | null> {
-    const existing = await this.findOne(id, tenantId);
+    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    return this.categoryRepository.manager.transaction(async (manager) => {
+    await this.lockTree(manager, activeTenantId);
+    const repo = manager.getRepository(BlogCategory);
+    const existing = await repo.findOne({ where: { id, tenantId: activeTenantId, deletedAt: IsNull() } });
     if (!existing) return null;
+    if (existing.isDefault) throw new BadRequestException('The default category cannot be changed.');
     const patch: Partial<BlogCategory> = {};
+    if (input.parentId !== undefined) {
+      patch.parentId = input.parentId || null;
+      await this.validateParent(manager, activeTenantId, patch.parentId, id);
+    }
     if (input.name !== undefined) {
       const name = String(input.name || '').trim();
       if (!name) throw new BadRequestException('Name is required.');
@@ -158,37 +198,31 @@ export class BlogCategoriesService {
       patch.description = String(input.description || '').trim() || null;
     }
     try {
-      await this.categoryRepository.update(id, patch);
+      await repo.update(id, patch);
     } catch (err) {
       if (this.isUniqueViolation(err)) {
         throw new BadRequestException('Category slug is already used.');
       }
       throw err;
     }
-    return this.findOne(id, tenantId);
+    return repo.findOne({ where: { id, tenantId: activeTenantId, deletedAt: IsNull() } });
+    });
   }
 
   async remove(id: string, tenantId: string | null | undefined): Promise<void> {
-    const existing = await this.findOne(id, tenantId);
-    if (!existing) return;
-    await this.categoryRepository.softDelete(id);
-  }
-
-  async restore(
-    id: string,
-    tenantId: string | null | undefined,
-  ): Promise<BlogCategory | null> {
     const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
-    const target = await this.categoryRepository
-      .createQueryBuilder('category')
-      .where('category.id = :id', { id })
-      .andWhere('category.tenantId = :tenantId', { tenantId: activeTenantId })
-      .withDeleted()
-      .getOne();
-    if (!target) return null;
-    if (!target.deletedAt) return this.findOne(id, tenantId);
-    await this.categoryRepository.restore(id);
-    return this.findOne(id, tenantId);
+    await this.categoryRepository.manager.transaction(async (manager) => {
+      await this.lockTree(manager, activeTenantId);
+      const repo = manager.getRepository(BlogCategory);
+      const existing = await repo.findOne({ where: { id, tenantId: activeTenantId, deletedAt: IsNull() } });
+      if (!existing) throw new NotFoundException('Category not found.');
+      if (existing.isDefault) throw new BadRequestException('The default category cannot be deleted.');
+      const fallback = await repo.findOne({ where: { tenantId: activeTenantId, isDefault: true, deletedAt: IsNull() } });
+      if (!fallback) throw new BadRequestException('Default category Articles is not available.');
+      await manager.query('UPDATE blogs SET "categoryId" = $1 WHERE "tenantId" = $2 AND "categoryId" = $3', [fallback.id, activeTenantId, id]);
+      await repo.update({ tenantId: activeTenantId, parentId: id }, { parentId: existing.parentId || fallback.id });
+      await repo.delete({ id, tenantId: activeTenantId });
+    });
   }
 
   async requireActive(

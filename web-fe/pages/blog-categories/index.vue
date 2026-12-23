@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import DeleteRecordSummary from "@/components/common/DeleteRecordSummary.vue";
 import InfoList, { type InfoListItem } from "@/components/common/InfoList.vue";
 import {
@@ -7,7 +7,6 @@ import {
   deleteBlogCategoryById,
   getBlogCategoriesPaginated,
   getBlogCategoryById,
-  restoreBlogCategoryById,
   updateBlogCategoryById,
   type BlogCategoryRow,
 } from "@/services/graphql/blog-categories.service";
@@ -22,7 +21,6 @@ import { requireCmsAccess, slugifyBlogValue } from "@/composables/useCmsAccess";
 definePageMeta({ middleware: ["auth"] });
 
 const isLoading = ref(false);
-const scopeLoading = ref(false);
 const errorMessage = ref("");
 const rows = ref<BlogCategoryRow[]>([]);
 const page = ref(1);
@@ -34,13 +32,10 @@ const descending = ref(true);
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 const actionLoading = ref(false);
 const permissionCodes = ref<Set<string>>(new Set());
-const listScope = ref<"active" | "deleted">("active");
-const isDeletedList = computed(() => listScope.value === "deleted");
 
 const canCreate = computed(() => hasPermission(permissionCodes.value, "blog_categories.create"));
 const canUpdate = computed(() => hasPermission(permissionCodes.value, "blog_categories.update"));
 const canDelete = computed(() => hasPermission(permissionCodes.value, "blog_categories.delete"));
-const canRestore = computed(() => hasPermission(permissionCodes.value, "blog_categories.restore"));
 const hasAnyActiveAction = computed(() =>
   hasAnyPermission(permissionCodes.value, [
     "blog_categories.read",
@@ -48,14 +43,12 @@ const hasAnyActiveAction = computed(() =>
     "blog_categories.delete",
   ]),
 );
-const hasAnyDeletedAction = computed(() =>
-  hasAnyPermission(permissionCodes.value, ["blog_categories.read", "blog_categories.restore"]),
-);
 
 const headers = [
   { title: "Actions", key: "actions", sortable: false, align: "center" as const, width: 72 },
   { title: "Name", key: "name" },
   { title: "Slug", key: "slug" },
+  { title: "Parent", key: "parentId", sortable: false },
 ];
 
 const successSnackbar = ref(false);
@@ -78,7 +71,34 @@ const viewError = ref("");
 const viewLoading = ref(false);
 const selected = ref<BlogCategoryRow | null>(null);
 const slugTouched = ref(false);
-const form = ref({ name: "", slug: "", description: "" });
+const form = ref<{ name: string; slug: string; description: string; parentId: string | null }>({ name: "", slug: "", description: "", parentId: null });
+const parentCategories = ref<BlogCategoryRow[]>([]);
+const parentOptions = computed(() => {
+  const excluded = new Set<string>();
+  if (selected.value?.id) excluded.add(selected.value.id);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const row of parentCategories.value) {
+      if (row.parentId && excluded.has(row.parentId) && !excluded.has(row.id)) {
+        excluded.add(row.id);
+        changed = true;
+      }
+    }
+  }
+  return parentCategories.value.filter((row) => !excluded.has(row.id)).map((row) => ({ title: row.name, value: row.id }));
+});
+const loadParents = async () => {
+  const all: BlogCategoryRow[] = [];
+  for (let current = 1; ; current++) {
+    const response = await getBlogCategoriesPaginated(current, 250, "", "name", false);
+    const payload = response.data?.blogCategoriesFindAllPaginated;
+    const batch = payload?.data ?? [];
+    all.push(...batch);
+    if (!payload || all.length >= payload.total || !batch.length) break;
+  }
+  parentCategories.value = all;
+};
 const formRef = ref<{ validate: () => Promise<{ valid: boolean }>; resetValidation: () => void } | null>(
   null,
 );
@@ -97,6 +117,7 @@ const slugRules = [
 const viewItems = computed<InfoListItem[]>(() => [
   { label: "Name", value: selected.value?.name || "—" },
   { label: "Slug", value: selected.value?.slug || "—" },
+  { label: "Parent", value: parentCategories.value.find((row) => row.id === selected.value?.parentId)?.name || "—" },
   { label: "Description", value: selected.value?.description?.trim() || "—" },
   {
     label: "Created",
@@ -114,11 +135,12 @@ const loadRows = async () => {
       String(tableSearch.value || "").trim(),
       sortBy.value,
       descending.value,
-      isDeletedList.value,
+      false,
     );
     const payload = response.data?.blogCategoriesFindAllPaginated;
     rows.value = payload?.data ?? [];
     total.value = payload?.total ?? 0;
+    await loadParents();
   } catch (error: any) {
     errorMessage.value = error?.message || "Failed to load categories.";
   } finally {
@@ -163,21 +185,13 @@ const onTableOptionsUpdate = async (options: {
   if (shouldReload) await loadRows();
 };
 
-watch(listScope, async () => {
-  page.value = 1;
-  scopeLoading.value = true;
-  try {
-    await loadRows();
-  } finally {
-    scopeLoading.value = false;
-  }
-});
-
-const openCreate = () => {
+const openCreate = async () => {
   formError.value = "";
   slugTouched.value = false;
-  form.value = { name: "", slug: "", description: "" };
-  createDialog.value = true;
+  form.value = { name: "", slug: "", description: "", parentId: null };
+  selected.value = null;
+  try { await loadParents(); createDialog.value = true; }
+  catch (error: any) { showErrorSnack("Failed to load categories", error?.message); }
 };
 
 const onNameInput = (value: string) => {
@@ -191,7 +205,7 @@ const goView = async (id: string) => {
   viewDialog.value = true;
   viewLoading.value = true;
   try {
-    const res = await getBlogCategoryById(id, isDeletedList.value);
+    const res = await getBlogCategoryById(id, false);
     if (!res.data?.blogCategoriesFindOne) throw new Error("Category not found.");
     selected.value = res.data.blogCategoriesFindOne;
   } catch (error: any) {
@@ -214,12 +228,15 @@ const handleEdit = async (id: string) => {
     const res = await getBlogCategoryById(id);
     const detail = res.data?.blogCategoriesFindOne;
     if (!detail) throw new Error("Category not found.");
+    if (detail.isDefault) throw new Error("The default category cannot be changed.");
     selected.value = detail;
+    await loadParents();
     slugTouched.value = true;
     form.value = {
       name: detail.name,
       slug: detail.slug,
       description: detail.description || "",
+      parentId: detail.parentId || null,
     };
     editDialog.value = true;
   } catch (error: any) {
@@ -237,6 +254,7 @@ const submitCreate = async () => {
       name: form.value.name.trim(),
       slug: form.value.slug.trim(),
       description: form.value.description.trim() || undefined,
+      parentId: form.value.parentId,
     });
     createDialog.value = false;
     successMessage.value = "Category has been created.";
@@ -260,6 +278,7 @@ const submitEdit = async () => {
       name: form.value.name.trim(),
       slug: form.value.slug.trim(),
       description: form.value.description.trim() || null,
+      parentId: form.value.parentId,
     });
     editDialog.value = false;
     successMessage.value = "Category has been updated.";
@@ -283,20 +302,6 @@ const confirmDelete = async () => {
     await loadRows();
   } catch (error: any) {
     showErrorSnack("Failed to delete category", error?.message);
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-const handleRestore = async (id: string) => {
-  actionLoading.value = true;
-  try {
-    await restoreBlogCategoryById(id);
-    successMessage.value = "Category has been restored.";
-    successSnackbar.value = true;
-    await loadRows();
-  } catch (error: any) {
-    showErrorSnack("Failed to restore category", error?.message);
   } finally {
     actionLoading.value = false;
   }
@@ -326,14 +331,6 @@ onBeforeUnmount(() => {
         </div>
         <v-card-text class="py-6 px-6">
           <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">{{ errorMessage }}</v-alert>
-          <div class="d-flex flex-wrap align-center justify-center ga-3 mb-4">
-            <v-btn-toggle v-model="listScope" class="list-scope-toggle" mandatory variant="outlined" color="primary">
-              <v-btn value="active" :loading="scopeLoading && listScope === 'active'"> All </v-btn>
-              <v-btn value="deleted" prepend-icon="mdi-delete-outline" :loading="scopeLoading && listScope === 'deleted'">
-                Trashed
-              </v-btn>
-            </v-btn-toggle>
-          </div>
           <v-data-table-server
             class="border rounded-md crud-tbl"
             :headers="headers"
@@ -360,7 +357,7 @@ onBeforeUnmount(() => {
                   @update:model-value="triggerServerSearch"
                 />
                 <v-btn
-                  v-if="!isDeletedList && canCreate"
+                  v-if="canCreate"
                   color="success"
                   class="mobile-icon-btn"
                   prepend-icon="mdi-plus"
@@ -387,7 +384,7 @@ onBeforeUnmount(() => {
             <template #item.actions="{ item }">
               <div class="d-flex align-center justify-center">
                 <v-menu
-                  v-if="(isDeletedList && hasAnyDeletedAction) || (!isDeletedList && hasAnyActiveAction)"
+                  v-if="hasAnyActiveAction"
                   location="bottom end"
                 >
                   <template #activator="{ props }">
@@ -406,7 +403,7 @@ onBeforeUnmount(() => {
                       <v-list-item-title>View</v-list-item-title>
                     </v-list-item>
                     <v-list-item
-                      v-if="!isDeletedList && canUpdate"
+                      v-if="canUpdate && !item.isDefault"
                       density="compact"
                       min-height="30"
                       @click="handleEdit(String(item.id || ''))"
@@ -415,7 +412,7 @@ onBeforeUnmount(() => {
                       <v-list-item-title>Update</v-list-item-title>
                     </v-list-item>
                     <v-list-item
-                      v-if="!isDeletedList && canDelete"
+                      v-if="canDelete && !item.isDefault"
                       density="compact"
                       min-height="30"
                       @click="selected = item as BlogCategoryRow; deleteDialog = true"
@@ -423,18 +420,12 @@ onBeforeUnmount(() => {
                       <template #prepend><v-icon size="16" color="error">mdi-delete</v-icon></template>
                       <v-list-item-title>Delete</v-list-item-title>
                     </v-list-item>
-                    <v-list-item
-                      v-if="isDeletedList && canRestore"
-                      density="compact"
-                      min-height="30"
-                      @click="handleRestore(String(item.id || ''))"
-                    >
-                      <template #prepend><v-icon size="16" color="success">mdi-restore</v-icon></template>
-                      <v-list-item-title>Restore</v-list-item-title>
-                    </v-list-item>
                   </v-list>
                 </v-menu>
               </div>
+            </template>
+            <template #item.parentId="{ item }">
+              {{ parentCategories.find((row) => row.id === item.parentId)?.name || "—" }}
             </template>
             <template #no-data>
               <div class="text-medium-emphasis py-4">No categories to display.</div>
@@ -473,6 +464,7 @@ onBeforeUnmount(() => {
             :rules="slugRules"
             @update:model-value="slugTouched = true"
           />
+          <v-select v-model="form.parentId" :items="parentOptions" label="Parent category" clearable color="primary" variant="outlined" density="compact" hide-details="auto" class="mb-3" />
           <v-textarea
             v-model="form.description"
             label="Description"
@@ -502,6 +494,7 @@ onBeforeUnmount(() => {
         <v-form ref="formRef" validate-on="input lazy" @submit.prevent="submitEdit">
           <v-text-field v-model="form.name" label="Name" color="primary" variant="outlined" density="compact" hide-details="auto" class="mb-3" :rules="nameRules" />
           <v-text-field v-model="form.slug" label="Slug" color="primary" variant="outlined" density="compact" hide-details="auto" class="mb-3" :rules="slugRules" />
+          <v-select v-model="form.parentId" :items="parentOptions" label="Parent category" clearable color="primary" variant="outlined" density="compact" hide-details="auto" class="mb-3" />
           <v-textarea v-model="form.description" label="Description" color="primary" variant="outlined" density="compact" hide-details="auto" rows="2" />
         </v-form>
       </v-card-text>
@@ -535,7 +528,7 @@ onBeforeUnmount(() => {
       <v-card-actions class="pa-5 border-t">
         <v-spacer />
         <v-btn
-          v-if="canUpdate && selected && !isDeletedList"
+          v-if="canUpdate && selected && !selected.isDefault"
           color="warning"
           variant="tonal"
           class="px-4 rounded-pill"
@@ -558,6 +551,9 @@ onBeforeUnmount(() => {
           class="mt-4"
           :item="{ label: 'Name', value: selected?.name || '—' }"
         />
+        <p class="text-caption text-error font-weight-bold mt-2 mb-0">
+          * This category will be permanently deleted. Its blogs will move to Articles. Child categories will move to its parent, or to Articles if it has no parent.
+        </p>
       </v-card-text>
       <v-card-actions class="pa-5 border-t">
         <v-spacer />

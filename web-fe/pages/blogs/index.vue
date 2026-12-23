@@ -590,9 +590,4 @@ onBeforeUnmount(() => {
   </v-row>
 </template>
 
-<style scoped>
-.action-menu-compact :deep(.v-list-item-title) {
-  font-size: 0.8125rem;
-  line-height: 1.2;
-}
-</style>
+

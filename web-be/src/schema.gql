@@ -67,7 +67,7 @@ type Blog {
   authorName: String
   authorUserId: ID!
   category: BlogCategory
-  categoryId: ID
+  categoryId: ID!
   content: String!
   createdAt: DateTime!
   excerpt: String
@@ -99,7 +99,9 @@ type BlogCategory {
   createdAt: DateTime!
   description: String
   id: ID!
+  isDefault: Boolean!
   name: String!
+  parentId: ID
   slug: String!
   tenantId: ID!
   updatedAt: DateTime!
@@ -108,6 +110,7 @@ type BlogCategory {
 input BlogCategoryCreateInput {
   description: String
   name: String!
+  parentId: ID
   slug: String
 }
 
@@ -133,6 +136,7 @@ type BlogCategoryPaginationResponse {
 input BlogCategoryUpdateInput {
   description: String
   name: String
+  parentId: ID
   slug: String
 }
 
@@ -527,11 +531,9 @@ type Mutation {
   authSetActiveTenant(authSetActiveTenantInput: AuthSetActiveTenantInput!): LoginResponse!
   blogCategoriesCreate(blogCategoryCreateInput: BlogCategoryCreateInput!): BlogCategory!
   blogCategoriesDelete(id: ID!): Boolean!
-  blogCategoriesRestore(id: ID!): BlogCategory
   blogCategoriesUpdate(blogCategoryUpdateInput: BlogCategoryUpdateInput!, id: ID!): BlogCategory
   blogTagsCreate(blogTagCreateInput: BlogTagCreateInput!): BlogTag!
   blogTagsDelete(id: ID!): Boolean!
-  blogTagsRestore(id: ID!): BlogTag
   blogTagsUpdate(blogTagUpdateInput: BlogTagUpdateInput!, id: ID!): BlogTag
   blogsBlogImageDelete(id: ID!): Blog
   blogsBlogImageUpdate(blogImageUpdateInput: BlogImageUpdateInput!): Blog

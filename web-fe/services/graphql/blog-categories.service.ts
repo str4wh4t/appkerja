@@ -6,6 +6,8 @@ export type BlogCategoryRow = {
   tenantId: string;
   name: string;
   slug: string;
+  parentId?: string | null;
+  isDefault: boolean;
   description?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -16,6 +18,8 @@ const CATEGORY_FIELDS = `
   tenantId
   name
   slug
+  parentId
+  isDefault
   description
   createdAt
   updatedAt
@@ -68,15 +72,6 @@ const CATEGORY_DELETE_MUTATION = gql`
   }
 `;
 
-const CATEGORY_RESTORE_MUTATION = gql`
-  mutation BlogCategoriesRestore($id: ID!) {
-    blogCategoriesRestore(id: $id) {
-      id
-      name
-    }
-  }
-`;
-
 export const getBlogCategoriesPaginated = async (
   page: number,
   limit: number,
@@ -113,13 +108,14 @@ export const createBlogCategory = async (input: {
   name: string;
   slug?: string;
   description?: string;
+  parentId?: string | null;
 }) => {
   return gqlMutation(CATEGORY_CREATE_MUTATION, { blogCategoryCreateInput: input });
 };
 
 export const updateBlogCategoryById = async (
   id: string,
-  input: { name?: string; slug?: string; description?: string | null },
+  input: { name?: string; slug?: string; description?: string | null; parentId?: string | null },
 ) => {
   return gqlMutation(CATEGORY_UPDATE_MUTATION, {
     id,
@@ -131,6 +127,3 @@ export const deleteBlogCategoryById = async (id: string) => {
   return gqlMutation(CATEGORY_DELETE_MUTATION, { id });
 };
 
-export const restoreBlogCategoryById = async (id: string) => {
-  return gqlMutation(CATEGORY_RESTORE_MUTATION, { id });
-};

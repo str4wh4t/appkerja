@@ -315,12 +315,10 @@ export class BlogsService {
       this.parsePublishedAt(input.publishedAt),
     );
     const slug = this.normalizeSlug(input.slug, title);
-    let categoryId: string | null = input.categoryId
+    const categoryId = input.categoryId
       ? String(input.categoryId)
-      : null;
-    if (categoryId) {
-      await this.categoriesService.requireActive(categoryId, activeTenantId);
-    }
+      : (await this.categoriesService.requireDefault(activeTenantId)).id;
+    await this.categoriesService.requireActive(categoryId, activeTenantId);
     const tags = await this.tagsService.requireActiveIds(
       input.tagIds ?? [],
       activeTenantId,
@@ -456,10 +454,8 @@ export class BlogsService {
       patch.excerpt = String(input.excerpt || '').trim() || null;
     }
     if (input.categoryId !== undefined) {
-      const categoryId = input.categoryId ? String(input.categoryId) : null;
-      if (categoryId) {
-        await this.categoriesService.requireActive(categoryId, activeTenantId);
-      }
+      const categoryId = input.categoryId ? String(input.categoryId) : (await this.categoriesService.requireDefault(activeTenantId)).id;
+      await this.categoriesService.requireActive(categoryId, activeTenantId);
       patch.categoryId = categoryId;
     }
     if (input.featured !== undefined) {

@@ -19,6 +19,7 @@ const seedersDir = path.join(process.cwd(), 'database', 'seeders');
 /** Urutan eksekusi (dependensi). Harus 1:1 dengan setiap `*.seeder.ts` di folder ini. */
 const SEEDER_ORDER = [
   'tenants',
+  'blog-categories',
   'user-statuses',
   'users',
   'user-tenants',

@@ -1,5 +1,5 @@
-import { InputType, Field } from '@nestjs/graphql';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { InputType, Field, ID } from '@nestjs/graphql';
+import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import {
   BLOG_CATEGORY_NAME_MAX,
   BLOG_CATEGORY_SLUG_MAX,
@@ -8,6 +8,11 @@ import {
 
 @InputType()
 export class BlogCategoryUpdateInput {
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsUUID()
+  parentId?: string | null;
+
   @Field({ nullable: true })
   @IsOptional()
   @IsString()

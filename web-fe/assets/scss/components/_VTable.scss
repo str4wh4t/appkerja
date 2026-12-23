@@ -103,6 +103,12 @@
      }
 }
 
+/* Teleported row menus share one typography rule across resource tables. */
+.action-menu-compact .v-list-item-title {
+     font-size: 0.8125rem;
+     line-height: 1.2;
+}
+
 /* App default: VDataTable* + VTable use density="compact" (vuetify.ts) */
 .v-data-table {
      th.v-data-table__th {

@@ -31,10 +31,10 @@ export class Blog {
   @Index()
   tenantId: string;
 
-  @Field(() => ID, { nullable: true })
-  @Column({ type: 'uuid', nullable: true })
+  @Field(() => ID)
+  @Column({ type: 'uuid', nullable: false })
   @Index()
-  categoryId: string | null;
+  categoryId: string;
 
   @Field(() => ID)
   @Column({ type: 'uuid', nullable: false })

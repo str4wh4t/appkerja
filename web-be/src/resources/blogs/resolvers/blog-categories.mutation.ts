@@ -58,16 +58,4 @@ export class BlogCategoriesMutation {
     return true;
   }
 
-  @Mutation(() => BlogCategory, {
-    name: 'blogCategoriesRestore',
-    nullable: true,
-  })
-  @UseGuards(PermissionsGuard)
-  @Permissions('blog_categories.restore')
-  async restore(
-    @CurrentUser() currentUser: User,
-    @Args('id', { type: () => ID }) id: string,
-  ): Promise<BlogCategory | null> {
-    return this.categoriesService.restore(id, currentUser.activeTenantId);
-  }
 }

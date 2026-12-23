@@ -786,10 +786,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.action-menu-compact :deep(.v-list-item-title) {
-  font-size: 0.8125rem;
-  line-height: 1.2;
-}
 
 .users-filter-btn {
   border-color: rgba(var(--v-theme-on-surface), 0.22) !important;

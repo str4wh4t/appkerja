@@ -12,6 +12,7 @@ This document locks **Vuetify 3** patterns used on CRUD pages (reference: `pages
 - **Force delete:** Use the exact label **`Force Delete`** for the destructive action and dialog title (aligned with backend docs `FORCE-DELETE-POLICY.md`). Do **not** use wording like “permanent delete” / “hapus permanen” in the UI.
 - **Soft delete confirmation dialogs:** Use **`Delete {Entity}`** as the dialog title and **`Delete`** for the confirm button (soft delete). Dismiss with **`Close`** (same as create/edit forms).
 - **Delete confirmation details:** Every Delete and Force Delete confirmation uses the exact question **“Are you sure you want to delete this item?”**, followed by the reusable **`components/common/DeleteRecordSummary.vue`** panel. Show only the single most useful identity field for the record (for example Username, Code, Title, or Name), as regular-weight, normal-sized **`Field: value`** text; show **`—`** when the value is missing. Use a subtle danger background, thin square danger border, and no rounded corners. Force Delete dialogs keep their additional explanation about permanent removal and database references.
+- For blog category and tag Delete, show the consequence of permanent deletion below the summary as small bold danger-colored text prefixed with `*`. Category text explains reassignment of blogs and children; tag text explains removal from blogs.
 - **Force Delete dialog footer:** Use **`Close`** for dismiss — **not** “Cancel”. Footer layout and button order must match the soft-delete confirm dialogs and §2: **`v-spacer`** → primary **`Force Delete`** → **`Close`** (far right). **`Close`** uses **`color="secondary"`** (see §2, §7).
 
 ---
@@ -80,11 +81,11 @@ Shared page layout:
 - **`/tenants/:id`** renders **`components/tenants/TenantInfo.vue`**. Rows: Code, Name, Address, Description, Created. **Update** opens **`/tenants/:id/edit`**.
 - **`/blogs/:id`** renders **`components/blogs/BlogInfo.vue`**. The view has tabs **Content**, **Meta**, and **Images**. **Content** is the default tab. Above the article body it shows the generated link preview from `seoImageUrl`. The **Cover** label and the size **1200×630** are not shown above that image. The preview spans the content width, keeps the 1200×630 ratio, and is not cropped. If that image is missing, the same frame shows **No cover yet** and, for users with `blogs.update`, a **Generate images** button. The button requires a saved blog image and is disabled while generation is queued or running. Generation errors appear in the Content tab as well. JSON is rendered as headings, lists, quotes, links, and horizontal lines. **Meta** shows the InfoList rows: Title, Slug, Excerpt, Status, Featured, Category, Tags, Author, Publish date, SEO title, SEO description, Created. **Images** shows the blog image and every generated size in bordered cards. The blog image spans the card width in a 16:9 frame. There is no generate-status chip. **Generate images** sits centered outside the blog image card, below the **Generated Images** section header. That section uses **`EntityFormSectionHeader`**. A failed generate shows the error alert below the button. Each card shows the label, the size, and the full image without cropping. There is no **Download** button. A missing blog image shows **No blog image yet. Add the blog image on the edit page.** A size that has not been generated shows **Not generated yet**. A stored image on **Content** or **Images** can be clicked to open a full-screen preview. The preview uses a black scrim at opacity `0.88`. The top-right toolbar has **Details** (`mdi-information-outline`) and **Close** (`mdi-close`), each an elevated icon button with a 2px white border. **Details** toggles a card with **Label**, **Size**, and **Dimensions**. For a generated size, Size comes from `blog_images.sizeBytes` and is shown as B, KB, or MB. Dimensions come from `blog_images.width` and `blog_images.height`. Those fields are loaded as `images { kind width height sizeBytes }` on `blogsFindOne`. The master blog image stores only `imageUrl`, so its preview Size shows **—** and its Dimensions show **3840 × 2160**. A missing size shows **—**. The card does not show a file name or type. Close, the backdrop, or Escape closes the preview. A placeholder or a generating skeleton does not open the preview. The blog image picker on the edit form stays unchanged. The pictures come from `imageUrl`, `thumbnailUrl`, `seoImageUrl`, `youtubeUrl`, `squareUrl`, `portraitUrl`, and `storyUrl`. The master URL lives in `blogs.imageUrl`. Generated URLs live in `blog_images`, one row per blog and kind. **Update** opens **`/blogs/:id/edit`**. The blog edit page places **View** after **Save** and before **Cancel**. **View** opens **`/blogs/:id`**. A trashed article opens with **`?trashed=1`**.
 - User role scope view stays on **`/user-role-scopes`** as a dialog titled **View user role scope**, with the same primary header and **`max-width="560"`** as create and update. It loads **`userRoleScopesFindOne`**. Rows: User — role, Scope type, Scope, Created, shown with **`components/common/InfoList.vue`** in one column (`columns="1"`). The footer is **`v-spacer`**, then **Update** when the caller has **`user_role_scopes.update`**, then **Close**. **Update** closes the view dialog and opens the existing update dialog. The update dialog footer is **Save**, then **View** when the caller has **`user_role_scopes.read`**, then **Close**. **View** closes the update dialog and opens the view dialog for the saved record. Opening **`/user-role-scopes/:id`** redirects to **`/user-role-scopes?view=<id>`**, which opens that dialog and then clears the query.
-- Blog category view stays on **`/blog-categories`** as a dialog titled **View category**. Rows: Name, Slug, Description, Created, in one column. Blog tag view stays on **`/blog-tags`** as a dialog titled **View tag**. Rows: Name, Slug, Created. The update dialog for a category or a tag places **View** between **Save** and **Close**. **View** closes the update dialog and opens the view dialog for that saved record.
+- Blog category view stays on **`/blog-categories`** as a dialog titled **View category**. Rows: Name, Slug, Parent, Description, Created, in one column. Blog tag view stays on **`/blog-tags`** as a dialog titled **View tag**. Rows: Name, Slug, Created. The update dialog for a category or a tag places **View** between **Save** and **Close**. **View** closes the update dialog and opens the view dialog for that saved record.
 
 ## 0d. Active / trashed toggle
 
-Users, Units, Tenants, Blogs, Blog categories, and Blog tags use **`v-btn-toggle`** with class **`list-scope-toggle`**.
+Users, Units, Tenants, and Blogs use **`v-btn-toggle`** with class **`list-scope-toggle`**. Blog categories and tags use permanent delete and do not have a Trashed view.
 
 - Outer corners are rounded (**8px**).
 - Border width and label stay on the template button: **`thin`** stroke, capitalized text, **`letter-spacing: 0`**, font weight **500**. Do not apply the **1px** button chrome from **§0a** to this toggle.
@@ -442,10 +443,12 @@ The **Actions** column is the first column on Users, Units, Tenants, User role s
 - On the Users action menu, **Move tenant** uses icon color **`darkgreen`**. The same color is used on the **Move tenant** button on **`/users/:id`**.
 - The **Switch** button in **Switch tenant** uses **`darkgreen`**, the same color as **Move tenant**.
 
-### Required scoped style
+### Shared style
+
+The typography rule lives globally in `assets/scss/components/_VTable.scss` so it also applies to teleported menus. Do not duplicate it in individual pages.
 
 ```css
-.action-menu-compact :deep(.v-list-item-title) {
+.action-menu-compact .v-list-item-title {
   font-size: 0.8125rem;
   line-height: 1.2;
 }
@@ -457,6 +460,10 @@ The **Actions** column is the first column on Users, Units, Tenants, User role s
 - `pages/units/index.vue`
 - `pages/tenants/index.vue`
 - `pages/user-role-scopes/index.vue`
+- `pages/roles/index.vue`
+- `pages/blogs/index.vue`
+- `pages/blog-categories/index.vue`
+- `pages/blog-tags/index.vue`
 
 ---
 

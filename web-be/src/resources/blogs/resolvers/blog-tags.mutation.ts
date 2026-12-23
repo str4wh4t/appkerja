@@ -50,13 +50,4 @@ export class BlogTagsMutation {
     return true;
   }
 
-  @Mutation(() => BlogTag, { name: 'blogTagsRestore', nullable: true })
-  @UseGuards(PermissionsGuard)
-  @Permissions('blog_tags.restore')
-  async restore(
-    @CurrentUser() currentUser: User,
-    @Args('id', { type: () => ID }) id: string,
-  ): Promise<BlogTag | null> {
-    return this.tagsService.restore(id, currentUser.activeTenantId);
-  }
 }

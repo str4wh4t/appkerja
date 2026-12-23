@@ -31,6 +31,14 @@ export class BlogCategory {
   @Column({ type: 'varchar', length: 120, nullable: false })
   slug: string;
 
+  @Field(() => ID, { nullable: true })
+  @Column({ type: 'uuid', nullable: true })
+  parentId: string | null;
+
+  @Field()
+  @Column({ type: 'boolean', default: false })
+  isDefault: boolean;
+
   @Field(() => String, { nullable: true })
   @Column({ type: 'text', nullable: true })
   description: string | null;
