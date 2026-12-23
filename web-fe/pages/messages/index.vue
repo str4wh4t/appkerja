@@ -1151,8 +1151,8 @@ const sentMessages = computed(
   border-radius: 0;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   color: inherit;
-  padding-top: 16px;
-  padding-bottom: 16px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 
 .messages-list-item::before {
@@ -1203,13 +1203,20 @@ const sentMessages = computed(
   min-width: 0;
 }
 
+.messages-list-item :deep(.v-list-item-title) {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
 .messages-list-item :deep(.v-list-item-subtitle) {
   display: block;
   -webkit-line-clamp: unset;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-top: 5px;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  line-height: 1.25;
 }
 
 .messages-time {
@@ -1219,7 +1226,7 @@ const sentMessages = computed(
 }
 
 .messages-list-time {
-  margin-top: 4px;
+  margin-top: 2px;
   text-align: left;
   white-space: nowrap;
 }

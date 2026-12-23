@@ -146,9 +146,9 @@ onBeforeUnmount(() => {
     class="notification_popup"
   >
     <template #activator="{ props }">
-      <v-btn icon variant="text" v-bind="props" size="small" class="custom-hover-primary">
+      <v-btn icon variant="text" v-bind="props" size="small" class="custom-hover-primary notification-bell" :class="{ 'notification-bell--active': menuOpen }" aria-label="Notifications">
         <div class="position-relative">
-          <Icon icon="solar:bell-bing-line-duotone" height="24" width="24" />
+          <Icon icon="solar:bell-bing-line-duotone" class="notification-bell-outline" width="24" height="24" />
           <span v-if="badgeLabel" class="notif-badge">{{ badgeLabel }}</span>
         </div>
       </v-btn>
@@ -214,18 +214,18 @@ onBeforeUnmount(() => {
 
             <div class="d-flex align-start justify-space-between ga-2 w-100">
               <div class="min-w-0 flex-grow-1 overflow-hidden">
-                <div class="text-body-2 font-weight-bold notif-title">
+                <div class="font-weight-bold notif-title">
                   {{ item.title }}
                 </div>
                 <div
                   v-if="item.body"
-                  class="text-caption text-medium-emphasis notif-body"
+                  class="text-medium-emphasis notif-body"
                 >
                   {{ item.body }}
                 </div>
                 <div
                   v-if="item.createdAt"
-                  class="text-disabled notif-time"
+                  class="text-medium-emphasis notif-time"
                 >
                   {{ formatNotificationTime(item.createdAt) }}
                 </div>
@@ -259,8 +259,24 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.notification-bell:hover,
+.notification-bell--active {
+  background-color: rgb(var(--v-theme-lightprimary));
+}
+
+.notification-bell:hover :deep(.iconify),
+.notification-bell--active :deep(.iconify) {
+  color: rgb(var(--v-theme-primary)) !important;
+}
+
+.notification-bell-outline {
+  display: block;
+}
+
 .position-relative {
   position: relative;
+  width: 24px;
+  height: 24px;
 }
 
 .notif-dropdown {
@@ -294,8 +310,8 @@ onBeforeUnmount(() => {
   border-radius: 0;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   color: inherit;
-  padding-top: 16px;
-  padding-bottom: 16px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 
 .notif-item :deep(.v-list-item__content) {
@@ -305,16 +321,20 @@ onBeforeUnmount(() => {
 
 .notif-title,
 .notif-body {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: block;
   overflow: hidden;
-  word-break: break-word;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.notif-title {
+  font-size: 0.875rem;
 }
 
 .notif-body {
-  margin-top: 5px;
+  margin-top: 2px;
+  font-size: 0.75rem;
 }
 
 .notif-badge {
@@ -339,7 +359,7 @@ onBeforeUnmount(() => {
 
 .notif-time {
   display: block;
-  margin-top: 0;
+  margin-top: 2px;
   text-align: left;
   white-space: nowrap;
   font-size: 0.6875rem;

@@ -210,14 +210,13 @@ onMounted(() => {
               <v-list-item-subtitle v-if="item.body">
                 {{ item.body }}
               </v-list-item-subtitle>
-              <div
-                v-if="item.createdAt"
-                class="notification-history-time text-medium-emphasis"
-              >
-                {{ formatNotificationTime(item.createdAt) }}
-              </div>
             </div>
-            <span v-if="!item.readAt" class="notification-history-dot mt-1" />
+            <div class="notification-history-meta">
+              <span v-if="item.createdAt" class="notification-history-time text-medium-emphasis">
+                {{ formatNotificationTime(item.createdAt) }}
+              </span>
+              <span v-if="!item.readAt" class="notification-history-dot" />
+            </div>
           </div>
         </v-list-item>
       </v-list>
@@ -264,8 +263,8 @@ onMounted(() => {
   border-radius: 0;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   color: inherit;
-  padding-top: 16px;
-  padding-bottom: 16px;
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
 
 .notification-history-item::before {
@@ -316,18 +315,33 @@ onMounted(() => {
   min-width: 0;
 }
 
+.notification-history-item :deep(.v-list-item-title) {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
 .notification-history-item :deep(.v-list-item-subtitle) {
   display: block;
   -webkit-line-clamp: unset;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-top: 5px;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.notification-history-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: 4px;
 }
 
 .notification-history-time {
-  margin-top: 4px;
-  text-align: left;
+  text-align: right;
   white-space: nowrap;
   font-size: 0.6875rem;
   line-height: 1.2;
