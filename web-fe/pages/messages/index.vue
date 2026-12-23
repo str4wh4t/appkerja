@@ -25,7 +25,6 @@ definePageMeta({
 const THREAD_PAGE_SIZE = 25;
 
 const route = useRoute();
-const router = useRouter();
 
 const folder = ref<"all" | "draft">("all");
 const total = ref(0);
@@ -336,9 +335,6 @@ const openThreadFromRoute = async () => {
   const threadId = String(route.query.thread || "");
   if (!threadId) return;
   await openThread(threadId);
-  if (route.query.thread) {
-    await router.replace({ path: "/messages" });
-  }
 };
 
 const recipientApiSearch = (raw: string) => {

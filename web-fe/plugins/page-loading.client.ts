@@ -20,7 +20,8 @@ export default defineNuxtPlugin((nuxtApp) => {
     finishFirstPaint();
   });
 
-  nuxtApp.hook("page:loading:start", () => {
+  useRouter().beforeEach((to, from) => {
+    if (to.path === from.path) return;
     if (!firstPaintDone || navPending) return;
     navPending = true;
     startPageLoad();
