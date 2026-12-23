@@ -1,23 +1,15 @@
 <script setup lang="ts">
-definePageMeta({
-  layout: "blank",
-});
+import { useCustomizerStore } from "@/stores/customizer";
+
+const customizer = useCustomizerStore();
+
+const goHome = () => clearError({ redirect: "/" });
 </script>
+
 <template>
-  <div class="v-application d-flex">
-    <div class="nopage">
-      <div class="d-flex justify-center align-center text-center h-100">
-        <div>
-          <img src="/images/backgrounds/errorimg.svg" width="500" alt="404" />
-          <h1 class="text-h1 pt-3">Opps!!!</h1>
-          <h4 class="text-h4 my-8">
-            This page you are looking for could not be found.
-          </h4>
-          <v-btn rounded="pill" color="primary" class="mb-4" to="/"
-            >Go Back to Home</v-btn
-          >
-        </div>
-      </div>
-    </div>
-  </div>
+  <v-locale-provider :rtl="customizer.setRTLLayout">
+    <v-app class="authpage" :class="customizer.actTheme">
+      <CommonNotFoundPanel @home="goHome" />
+    </v-app>
+  </v-locale-provider>
 </template>

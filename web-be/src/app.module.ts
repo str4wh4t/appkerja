@@ -28,6 +28,7 @@ import { TenantsModule } from './resources/tenants/tenants.module.js';
 import { MessagesModule } from './resources/messages/messages.module.js';
 import { NotificationsModule } from './resources/notifications/notifications.module.js';
 import { LogsModule } from './logs/logs.module.js';
+import { BlogsModule } from './resources/blogs/blogs.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { GraphQLUpload } from 'graphql-upload-ts';
@@ -200,6 +201,7 @@ import { BullModule } from '@nestjs/bullmq';
     TenantsModule,
     MessagesModule,
     NotificationsModule,
+    BlogsModule,
     LogsModule,
   ],
   controllers: [AppController],

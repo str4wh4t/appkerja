@@ -90,6 +90,25 @@ export class S3StorageService {
     );
   }
 
+  /** Baca objek S3 dari nilai tersimpan. */
+  async readByStoredValue(storedValue: string): Promise<Buffer> {
+    const parsed = this.extractBucketAndKey(storedValue);
+    if (!parsed) {
+      throw new BadRequestException('Blog image file was not found.');
+    }
+    const result = await this.internalClient.send(
+      new GetObjectCommand({
+        Bucket: parsed.bucket,
+        Key: parsed.key,
+      }),
+    );
+    if (!result.Body) {
+      throw new BadRequestException('Blog image file was not found.');
+    }
+    const bytes = await result.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
   /** Hapus objek S3 dari nilai tersimpan (ref internal `s3://...` atau URL legacy). */
   async deleteByStoredValue(storedValue: string): Promise<void> {
     if (!storedValue) {

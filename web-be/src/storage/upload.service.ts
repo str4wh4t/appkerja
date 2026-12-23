@@ -7,6 +7,11 @@ import { Writable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { S3StorageService } from './s3-storage.service.js';
 import { FileUpload } from 'graphql-upload-ts';
+import sharp, { type Metadata as SharpMetadata } from 'sharp';
+import {
+  BLOG_IMAGE_HEIGHT,
+  BLOG_IMAGE_WIDTH,
+} from '../resources/blogs/blogs.constants.js';
 
 /**
  * MIME -> ekstensi file (semua format yang didukung upload).
@@ -388,6 +393,93 @@ export class UploadService {
     const key = `message-attachments/${messageId}/${randomUUID()}${ext}`;
     const storageUrl = await this.persistUpload(key, buffer, mime, false);
     return { storageUrl, mime, sizeBytes: buffer.length, fileName };
+  }
+
+  /**
+   * Gambar master CMS blog: JPEG atau JPG tepat 3840x2160, disimpan di bucket publik.
+   * Ukuran turunan, termasuk thumbnail, tidak dibuat saat gambar disimpan.
+   */
+  async saveBlogImageFromUpload(
+    upload: FileUpload,
+    blogId: string,
+    kind: 'blog-image' | 'seo',
+  ): Promise<{ url: string; thumbnailUrl: string | null; sizeBytes: number }> {
+    const mime = upload.mimetype.toLowerCase().trim();
+    const filename = String(upload.filename || '')
+      .trim()
+      .toLowerCase();
+    const jpegMime = mime === 'image/jpeg' || mime === 'image/jpg';
+    const jpegName =
+      filename === '' ||
+      filename.endsWith('.jpg') ||
+      filename.endsWith('.jpeg');
+    if (!jpegMime || !jpegName) {
+      throw new BadRequestException('Blog image must be a JPEG or JPG file.');
+    }
+    const buffer = await this.readUploadToBuffer(upload);
+    const { label, maxBytes } = getDocumentUploadMaxFromConfig(
+      this.configService,
+    );
+    if (buffer.length > maxBytes) {
+      throw markErrorUploadStreamFullyConsumed(
+        new BadRequestException(`Ukuran file maksimal ${label}MB`),
+      );
+    }
+    let metadata: SharpMetadata;
+    try {
+      metadata = await sharp(buffer).metadata();
+    } catch {
+      throw markErrorUploadStreamFullyConsumed(
+        new BadRequestException('Blog image must be a JPEG or JPG file.'),
+      );
+    }
+    if (metadata.format !== 'jpeg') {
+      throw markErrorUploadStreamFullyConsumed(
+        new BadRequestException('Blog image must be a JPEG or JPG file.'),
+      );
+    }
+    if (
+      metadata.width !== BLOG_IMAGE_WIDTH ||
+      metadata.height !== BLOG_IMAGE_HEIGHT
+    ) {
+      throw markErrorUploadStreamFullyConsumed(
+        new BadRequestException(
+          `Blog image must be exactly ${BLOG_IMAGE_WIDTH}x${BLOG_IMAGE_HEIGHT} pixels.`,
+        ),
+      );
+    }
+    const key = `blogs/${blogId}/${kind}-${randomUUID()}.jpg`;
+    const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
+    return { url, thumbnailUrl: null, sizeBytes: buffer.length };
+  }
+
+  /** Simpan satu JPEG turunan blog di bucket publik. */
+  async saveBlogDerivedImage(
+    blogId: string,
+    kind: string,
+    buffer: Buffer,
+  ): Promise<{ url: string; sizeBytes: number }> {
+    const key = `blogs/${blogId}/${kind}-${randomUUID()}.jpg`;
+    const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
+    return { url, sizeBytes: buffer.length };
+  }
+
+  /** Baca file upload yang sudah tersimpan, lokal atau S3. */
+  async readStoredUpload(storedValue: string): Promise<Buffer> {
+    const uploadDisk = this.configService.get<string>('UPLOAD_DISK') ?? 'local';
+    if (uploadDisk === 'local') {
+      if (!storedValue.startsWith('/uploads/')) {
+        throw new BadRequestException('Blog image file was not found.');
+      }
+      const rel = storedValue.slice('/uploads/'.length);
+      const filePath = path.join(process.cwd(), 'uploads', rel);
+      try {
+        return await fs.promises.readFile(filePath);
+      } catch {
+        throw new BadRequestException('Blog image file was not found.');
+      }
+    }
+    return this.s3StorageService.readByStoredValue(storedValue);
   }
 
   private async readUploadToBuffer(upload: FileUpload): Promise<Buffer> {

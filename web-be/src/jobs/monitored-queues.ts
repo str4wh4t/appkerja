@@ -5,7 +5,10 @@
  * 2. Add the queue name here.
  * 3. Register the queue in `JobQueueModule` (same names).
  */
-export const MONITORED_JOB_QUEUE_NAMES = ['auth-session-retention'] as const;
+export const MONITORED_JOB_QUEUE_NAMES = [
+  'auth-session-retention',
+  'blog-image-generate',
+] as const;
 
 export type MonitoredJobQueueName = (typeof MONITORED_JOB_QUEUE_NAMES)[number];
 

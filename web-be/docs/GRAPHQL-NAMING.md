@@ -27,10 +27,10 @@ Selalu set **`name`** eksplisit pada decorator:
 
 | Pola | Contoh |
 |------|--------|
-| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated` |
+| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated`, `blogsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated` |
 | Satu entitas | `achievementsFindOne`, `achievementDocumentsFindOne` (resource = `achievementDocuments`) |
 | Filter / relasi | `approvalLogsFindByAchievementId`, `approvalStepHasRolesFindAll`, `userRoleScopesFindByUserRole` |
-| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread` |
+| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogsFindCmsAccess` |
 | Hierarki | `unitsFindDescendants`, `unitsFindAncestors` |
 
 ## Mutation — contoh yang dipakai
@@ -39,7 +39,7 @@ Selalu set **`name`** eksplisit pada decorator:
 |------|--------|
 | CRUD | `achievementsCreate`, `achievementsUpdate`, `achievementsDelete`, `achievementsRestore` |
 | Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore` |
-| Relasi / utility | `usersAssignRoles`, `usersMoveTenant`, `rolesAssignPermissions`, `rolesAssignPermissionsForAllTenants`, `rolesExportPermissions`, `rolesImportPermissions`, `rolesExportRolePermissions`, `rolesImportRolePermissions`, `approvalStepHasRolesAssign` |
+| Relasi / utility | `usersAssignRoles`, `usersMoveTenant`, `rolesAssignPermissions`, `rolesAssignPermissionsForAllTenants`, `rolesExportPermissions`, `rolesImportPermissions`, `rolesExportRolePermissions`, `rolesImportRolePermissions`, `approvalStepHasRolesAssign`, `blogsBlogImageUpdate`, `blogsBlogImageDelete`, `blogsSeoImageUpdate`, `blogsSeoImageDelete`, `blogsImagesGenerate` |
 | Notifikasi | `approvalNotificationsMarkAsRead`, `approvalNotificationsMarkAllAsRead` |
 
 ## Pengecualian (disengaja)

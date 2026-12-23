@@ -42,6 +42,7 @@ const saveErrorDialog = ref(false);
 const saveErrorTitle = ref("Failed to save changes");
 const saveErrorMessage = ref("");
 const allowed = ref(true);
+const canView = ref(false);
 const formRef = ref<{
   validate: () => Promise<{ valid: boolean }>;
   resetValidation: () => void;
@@ -100,6 +101,12 @@ const returnToList = async (notice?: string) => {
     if (notice) sessionStorage.setItem(TENANTS_LIST_NOTICE_KEY, notice);
   }
   await router.push("/tenants");
+};
+
+const goView = async () => {
+  const id = String(props.recordId || "").trim();
+  if (!id || isCreate.value || !canView.value) return;
+  await router.push(`/tenants/${id}`);
 };
 
 const loadRecord = async () => {
@@ -178,6 +185,7 @@ onMounted(async () => {
     const codes = await getCurrentUserPermissionCodes();
     const needed = isCreate.value ? "tenants.create" : "tenants.update";
     allowed.value = hasPermission(codes, needed);
+    canView.value = hasPermission(codes, "tenants.read");
     if (!allowed.value) {
       formError.value = "You do not have permission for this action.";
       return;
@@ -297,6 +305,17 @@ onMounted(async () => {
         :loading="isSaving"
       >
         Save
+      </v-btn>
+      <v-btn
+        v-if="!isCreate && canView"
+        variant="tonal"
+        color="info"
+        class="rounded-pill px-4"
+        prepend-icon="mdi-eye"
+        :disabled="isSaving"
+        @click="goView"
+      >
+        View
       </v-btn>
       <v-btn
         variant="tonal"

@@ -63,6 +63,190 @@ input AuthSetActiveTenantInput {
   activeTenantId: ID!
 }
 
+type Blog {
+  authorName: String
+  authorUserId: ID!
+  category: BlogCategory
+  categoryId: ID
+  content: String!
+  createdAt: DateTime!
+  excerpt: String
+  featured: Boolean!
+  id: ID!
+  imageGenerateError: String
+  imageGenerateStatus: String!
+  imageGeneratedAt: DateTime
+  imageUrl: String
+  images: [BlogImage!]!
+  portraitUrl: String
+  publishedAt: DateTime
+  seoDescription: String
+  seoImageUrl: String
+  seoTitle: String
+  slug: String!
+  squareUrl: String
+  status: String!
+  storyUrl: String
+  tags: [BlogTag!]!
+  tenantId: ID!
+  thumbnailUrl: String
+  title: String!
+  updatedAt: DateTime!
+  youtubeUrl: String
+}
+
+type BlogCategory {
+  createdAt: DateTime!
+  description: String
+  id: ID!
+  name: String!
+  slug: String!
+  tenantId: ID!
+  updatedAt: DateTime!
+}
+
+input BlogCategoryCreateInput {
+  description: String
+  name: String!
+  slug: String
+}
+
+input BlogCategoryPaginationInput {
+  descending: Boolean = true
+  isDeleted: Boolean = false
+  limit: Int = 10
+  page: Int = 1
+  search: String
+  sortBy: String = "createdAt"
+}
+
+type BlogCategoryPaginationResponse {
+  data: [BlogCategory!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+input BlogCategoryUpdateInput {
+  description: String
+  name: String
+  slug: String
+}
+
+input BlogCreateInput {
+  categoryId: ID
+  content: String!
+  excerpt: String
+  featured: Boolean = false
+  publishedAt: DateTime
+  seoDescription: String
+  seoTitle: String
+  slug: String
+  status: String = "draft"
+  tagIds: [ID!]
+  title: String!
+}
+
+type BlogImage {
+  blogId: ID!
+  createdAt: DateTime!
+  height: Int
+  id: ID!
+  kind: String!
+  sizeBytes: Int
+  updatedAt: DateTime!
+  url: String!
+  width: Int
+}
+
+input BlogImageUpdateInput {
+  """JPEG or JPG image, exactly 3840x2160."""
+  fileUpload: Upload!
+  id: ID!
+}
+
+type BlogImagesGenerateResult {
+  queuedCount: Int!
+  skippedCount: Int!
+}
+
+input BlogPaginationInput {
+  categoryId: ID
+  descending: Boolean = true
+  featured: Boolean
+  isDeleted: Boolean = false
+  limit: Int = 10
+  page: Int = 1
+  search: String
+  sortBy: String = "createdAt"
+  status: String
+}
+
+type BlogPaginationResponse {
+  data: [Blog!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type BlogTag {
+  createdAt: DateTime!
+  id: ID!
+  name: String!
+  slug: String!
+  tenantId: ID!
+  updatedAt: DateTime!
+}
+
+input BlogTagCreateInput {
+  name: String!
+  slug: String
+}
+
+input BlogTagPaginationInput {
+  descending: Boolean = true
+  isDeleted: Boolean = false
+  limit: Int = 10
+  page: Int = 1
+  search: String
+  sortBy: String = "createdAt"
+}
+
+type BlogTagPaginationResponse {
+  data: [BlogTag!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+input BlogTagUpdateInput {
+  name: String
+  slug: String
+}
+
+input BlogUpdateInput {
+  categoryId: ID
+  content: String
+  excerpt: String
+  featured: Boolean
+  publishedAt: DateTime
+  seoDescription: String
+  seoTitle: String
+  slug: String
+  status: String
+  tagIds: [ID!]
+  title: String
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -320,6 +504,25 @@ type Mutation {
   Menerbitkan token baru untuk tenant yang dipilih. Role dan unit sesi memakai kombinasi pertama pada tenant itu.
   """
   authSetActiveTenant(authSetActiveTenantInput: AuthSetActiveTenantInput!): LoginResponse!
+  blogCategoriesCreate(blogCategoryCreateInput: BlogCategoryCreateInput!): BlogCategory!
+  blogCategoriesDelete(id: ID!): Boolean!
+  blogCategoriesRestore(id: ID!): BlogCategory
+  blogCategoriesUpdate(blogCategoryUpdateInput: BlogCategoryUpdateInput!, id: ID!): BlogCategory
+  blogTagsCreate(blogTagCreateInput: BlogTagCreateInput!): BlogTag!
+  blogTagsDelete(id: ID!): Boolean!
+  blogTagsRestore(id: ID!): BlogTag
+  blogTagsUpdate(blogTagUpdateInput: BlogTagUpdateInput!, id: ID!): BlogTag
+  blogsBlogImageDelete(id: ID!): Blog
+  blogsBlogImageUpdate(blogImageUpdateInput: BlogImageUpdateInput!): Blog
+  blogsCreate(blogCreateInput: BlogCreateInput!): Blog!
+  blogsCreateWithImage(blogCreateInput: BlogCreateInput!, file: Upload): Blog!
+  blogsDelete(id: ID!): Boolean!
+  blogsImagesGenerate(ids: [ID!]!): BlogImagesGenerateResult!
+  blogsRestore(id: ID!): Blog
+  blogsSeoImageDelete(id: ID!): Blog
+  blogsSeoImageUpdate(blogImageUpdateInput: BlogImageUpdateInput!): Blog
+  blogsUpdate(blogUpdateInput: BlogUpdateInput!, id: ID!): Blog
+  blogsUpdateWithImage(blogUpdateInput: BlogUpdateInput!, file: Upload, id: ID!, removeImage: Boolean! = false): Blog!
 
   """Hapus riwayat completed/failed pada queue yang dipilih (whitelist)."""
   jobQueueClearHistory(queueName: String!): Int!
@@ -483,6 +686,13 @@ type Query {
   Mengambil daftar tenant yang bisa dipilih user saat ini. Superadmin: semua tenant. Non-superadmin: keanggotaan yang sudah punya role.
   """
   authMyTenants: [Tenant!]!
+  blogCategoriesFindAllPaginated(paginationInput: BlogCategoryPaginationInput): BlogCategoryPaginationResponse!
+  blogCategoriesFindOne(id: ID!, isDeleted: Boolean = false): BlogCategory
+  blogTagsFindAllPaginated(paginationInput: BlogTagPaginationInput): BlogTagPaginationResponse!
+  blogTagsFindOne(id: ID!, isDeleted: Boolean = false): BlogTag
+  blogsFindAllPaginated(paginationInput: BlogPaginationInput): BlogPaginationResponse!
+  blogsFindCmsAccess: Boolean!
+  blogsFindOne(id: ID!, isDeleted: Boolean = false): Blog
 
   """
   Statistik, jadwal repeat/cron, dan riwayat job completed/failed untuk satu queue.

@@ -160,5 +160,12 @@
     "Users": "用户",
     "Roles": "角色",
     "Job queues": "任务队列",
-    "Logs": "日志"
+    "Logs": "日志",
+    "CMS": "CMS",
+    "Blogs": "博客",
+    "Blog categories": "博客分类",
+    "Blog tags": "博客标签",
+    "Units": "单位",
+    "Tenancy": "租户",
+    "Tenants": "租户"
 }

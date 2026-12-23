@@ -1,7 +1,7 @@
 # Pola Pagination untuk GraphQL Resolvers
 
 ## Overview
-Dokumen ini menjelaskan pola standar untuk mengimplementasikan pagination pada GraphQL resolvers di aplikasi NestJS ini. Pola ini telah diterapkan pada modul `users` dan `units`.
+Dokumen ini menjelaskan pola standar untuk mengimplementasikan pagination pada GraphQL resolvers di aplikasi NestJS ini. Pola ini telah diterapkan pada modul `users`, `units`, `blogs`, `blogCategories`, dan `blogTags`.
 
 ## Struktur File yang Dibutuhkan
 

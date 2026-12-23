@@ -57,9 +57,10 @@
     }
 
     .smallCap {
-        padding: 2px 10px 6px 0px !important;
+        padding: 0 10px 2px 0px !important;
         font-weight: 500;
-        margin-top: 14px;
+        margin-top: 10px;
+        min-height: 26px !important;
         color: rgb(var(--v-theme-grey200));
 
         &:first-child {
@@ -128,8 +129,8 @@
         }
 
         .icon-box {
-            height: 32px;
-            width: 32px;
+            height: 28px;
+            width: 28px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -138,9 +139,9 @@
         }
 
         .v-list-item--density-default.v-list-item--one-line {
-            padding-top: 4px;
-            padding-bottom: 4px;
-            min-height: 36px !important;
+            padding-top: 2px;
+            padding-bottom: 2px;
+            min-height: 32px !important;
         }
 
         .v-list-item--density-compact.v-list-item--one-line {
@@ -260,7 +261,7 @@
                 top: 0;
                 bottom: 0;
                 content: "";
-                width: 32px;
+                width: 28px;
                 height: 100%;
                 transition: all 0.4s ease-in-out;
                 z-index: 1;

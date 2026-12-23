@@ -18,6 +18,9 @@ const resources = [
   'tenants',
   'user_role_scopes',
   'user_roles',
+  'blogs',
+  'blog_categories',
+  'blog_tags',
 ];
 
 const actions = ['create', 'read', 'update', 'delete'];
@@ -30,6 +33,9 @@ const resourcesWithRestore = [
   'users',
   'units',
   'tenants',
+  'blogs',
+  'blog_categories',
+  'blog_tags',
 ];
 
 const permissionsData: PermissionData[] = [];
@@ -68,7 +74,17 @@ permissionsData.push({
   action: 'impersonate',
 });
 
-for (const resource of resourcesWithRestore) {
+permissionsData.push({
+  code: 'blogs.publish',
+  name: 'Publish Blogs',
+  description: 'Permission to schedule, publish, or archive blogs',
+  resource: 'blogs',
+  action: 'publish',
+});
+
+const resourcesWithForceDelete = ['users', 'units', 'tenants'];
+
+for (const resource of resourcesWithForceDelete) {
   permissionsData.push({
     code: `${resource}.force_delete`,
     name: `Force delete ${resource.charAt(0).toUpperCase() + resource.slice(1)}`,

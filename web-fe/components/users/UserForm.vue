@@ -50,6 +50,7 @@ const formRef = ref<{
   resetValidation: () => void;
 } | null>(null);
 const allowed = ref(true);
+const canView = ref(false);
 const canAssignAdmin = ref(false);
 const preservedAdminRoleName = ref("");
 const roleOptions = ref<Array<{ title: string; value: number }>>([]);
@@ -149,6 +150,12 @@ const returnToList = async (notice?: string) => {
     if (notice) sessionStorage.setItem(USERS_LIST_NOTICE_KEY, notice);
   }
   await router.push("/users");
+};
+
+const goView = async () => {
+  const id = String(props.recordId || "").trim();
+  if (!id || isCreate.value || !canView.value) return;
+  await router.push(`/users/${id}`);
 };
 
 const loadOptions = async () => {
@@ -292,6 +299,7 @@ onMounted(async () => {
     canAssignAdmin.value = isSuperAdminPermissionSet(codes);
     const needed = isCreate.value ? "users.create" : "users.update";
     allowed.value = hasPermission(codes, needed);
+    canView.value = hasPermission(codes, "users.read");
     if (!allowed.value) {
       formError.value = "You do not have permission for this action.";
       return;
@@ -481,6 +489,17 @@ onMounted(async () => {
         @click="resetPassword"
       >
         Reset Password
+      </v-btn>
+      <v-btn
+        v-if="!isCreate && canView"
+        variant="tonal"
+        color="info"
+        class="rounded-pill px-4"
+        prepend-icon="mdi-eye"
+        :disabled="isSaving"
+        @click="goView"
+      >
+        View
       </v-btn>
       <v-btn
         variant="tonal"

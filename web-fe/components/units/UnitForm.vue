@@ -53,6 +53,7 @@ const formRef = ref<{
   resetValidation: () => void;
 } | null>(null);
 const allowed = ref(true);
+const canView = ref(false);
 
 type UnitFormState = {
   code: string;
@@ -103,6 +104,12 @@ const returnToList = async (notice?: string) => {
     if (notice) sessionStorage.setItem(UNITS_LIST_NOTICE_KEY, notice);
   }
   await router.push("/units");
+};
+
+const goView = async () => {
+  const id = String(props.recordId || "").trim();
+  if (!id || isCreate.value || !canView.value) return;
+  await router.push(`/units/${id}`);
 };
 
 const effectiveParentApiSearch = (raw: string) => {
@@ -246,6 +253,7 @@ onMounted(async () => {
     const codes = await getCurrentUserPermissionCodes();
     const needed = isCreate.value ? "units.create" : "units.update";
     allowed.value = hasPermission(codes, needed);
+    canView.value = hasPermission(codes, "units.read");
     if (!allowed.value) {
       formError.value = "You do not have permission for this action.";
       return;
@@ -405,6 +413,17 @@ onBeforeUnmount(() => {
         :loading="isSaving"
       >
         Save
+      </v-btn>
+      <v-btn
+        v-if="!isCreate && canView"
+        variant="tonal"
+        color="info"
+        class="rounded-pill px-4"
+        prepend-icon="mdi-eye"
+        :disabled="isSaving"
+        @click="goView"
+      >
+        View
       </v-btn>
       <v-btn
         variant="tonal"

@@ -1,3 +1,4 @@
+import { watch } from "vue";
 import { createVuetify } from "vuetify";
 import "@mdi/font/css/materialdesignicons.css";
 import * as components from "vuetify/components";
@@ -118,6 +119,37 @@ export default defineNuxtPlugin((nuxtApp) => {
     silentFallbackWarn: true,
   });
   nuxtApp.vueApp.use(vuetify);
+
+  // Nuxt pauses head updates until a page finishes. A cold unknown route
+  // shows error.vue before that flush, so the Vuetify theme stylesheet never
+  // lands and primary fills stay transparent. Write the stylesheet directly.
+  if (import.meta.client) {
+    const syncThemeStylesheet = () => {
+      const css = vuetify.theme.styles.value;
+      const sheets = [
+        ...document.querySelectorAll<HTMLStyleElement>(
+          "#vuetify-theme-stylesheet",
+        ),
+      ];
+      let sheet = sheets[0];
+      if (!sheet) {
+        sheet = document.createElement("style");
+        sheet.id = "vuetify-theme-stylesheet";
+        document.head.appendChild(sheet);
+      }
+      if (sheet.textContent !== css) {
+        sheet.textContent = css;
+      }
+      for (const extra of sheets.slice(1)) {
+        extra.remove();
+      }
+    };
+
+    syncThemeStylesheet();
+    watch(() => vuetify.theme.styles.value, syncThemeStylesheet);
+    nuxtApp.hook("app:mounted", syncThemeStylesheet);
+  }
+
   nuxtApp.vueApp.use(PerfectScrollbar);
   nuxtApp.vueApp.use(VueTablerIcons);
   nuxtApp.vueApp.use(Maska);

@@ -467,6 +467,13 @@ const goView = async (id: number) => {
   }
 };
 
+const goViewFromEdit = async () => {
+  const id = Number(selectedScope.value?.id);
+  if (!Number.isFinite(id) || id <= 0) return;
+  editDialog.value = false;
+  await goView(id);
+};
+
 const goUpdateFromView = async () => {
   const id = Number(viewRecord.value?.id);
   if (!Number.isFinite(id) || id <= 0 || !canUpdate.value) return;
@@ -969,6 +976,17 @@ onBeforeUnmount(() => {
                   :loading="actionLoading"
                 >
                   Save
+                </v-btn>
+                <v-btn
+                  v-if="hasPermission(permissionCodes, 'user_role_scopes.read') && selectedScope"
+                  color="info"
+                  variant="tonal"
+                  class="px-4 rounded-pill"
+                  prepend-icon="mdi-eye"
+                  :disabled="actionLoading"
+                  @click="goViewFromEdit"
+                >
+                  View
                 </v-btn>
                 <v-btn
                   color="secondary"

@@ -18,6 +18,7 @@ Keputusan yang mengubah perilaku backend dicatat di dokumen yang sesuai pada saa
 - [Kompleksitas query GraphQL](#kompleksitas-query-graphql)
 - [Rate limit auth](#rate-limit-auth)
 - [Surat internal dan notifikasi](#surat-internal-dan-notifikasi)
+- [CMS blog](#cms-blog)
 - [Job queue monitor](#job-queue-monitor)
 - [Log viewer](#log-viewer)
 - [Izin role per tenant](#izin-role-per-tenant)
@@ -663,9 +664,33 @@ Notifikasi disimpan di tabel `notifications`, dipakai lonceng header dan siap un
 
 ---
 
+## CMS blog
+
+CMS mengelola blog untuk tenant default (`DEFAULT_TENANT_CODE`, default `default`). Operasi CMS menolak tenant aktif lain dengan `CMS is only available on the default tenant.`, termasuk sesi superadmin.
+
+Tabelnya dibuat migrasi `database/migrations/1766400000000-CreateBlogCms.ts`: `blog_categories`, `blog_tags`, `blogs`, `blog_images`, dan `blog_post_tags`. URL gambar master ada di `blogs.imageUrl`. Kolom itu nullable, varchar(500), dan hanya menyimpan URL. Nama kolom dan field GraphQL adalah `imageUrl`, bukan `blogImageUrl`. Label UI tetap **Blog image**. Gambar master bukan baris `blog_images`, dan tidak memakai istilah cover. URL ukuran turunan ada di `blog_images`, satu baris per blog dan jenis, termasuk `sizeBytes`. Jenis yang dipakai sekarang: `thumbnail`, `seo`, `youtube`, `square`, `portrait`, dan `story`. Status generate ada di `blogs`. Slug unik per tenant. Status blog: `draft`, `scheduled`, `published`, `archived`. Soft delete memakai `deletedAt`. Restore ada; force delete belum.
+
+- Query daftar: `blogsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated`. Limit 1–250, default 10.
+- `blogsFindCmsAccess` mengembalikan true hanya jika tenant aktif adalah tenant default. Query itu cukup JWT, tanpa izin katalog.
+- Izin katalog: `blogs.create/read/update/delete/restore/publish`, plus CRUD dan restore untuk `blog_categories` dan `blog_tags`. Mengubah status ke scheduled, published, atau archived, atau mengubah status dari status terbit, membutuhkan `blogs.publish`. Superadmin lolos lewat bypass.
+- `blogs.content` bertipe `jsonb` dan menyimpan JSON dokumen TipTap. GraphQL tetap mengirim `content` sebagai `String`. Content wajib berisi teks, maksimal `BLOG_CONTENT_MAX` karakter. Node yang diizinkan: `doc`, `paragraph`, `heading` level 2 atau 3, `bulletList`, `orderedList`, `listItem`, `blockquote`, `horizontalRule`, `hardBreak`, dan `text`. Mark yang diizinkan: `bold`, `italic`, `strike`, dan `link` dengan `https`, `http`, atau `mailto`. HTML ditolak pada create dan update. Content HTML lama masih bisa dibaca di editor dan halaman view; **Save** berikutnya menyimpan JSON.
+- Gambar blog boleh kosong. Jika diisi, file harus JPEG atau JPG, tepat 3840×2160 piksel. PNG ditolak. Ukuran file mengikuti `DOCUMENT_UPLOAD_MAX_MB`.
+- Gambar blog yang diterima disimpan di bucket publik di bawah `blogs/{blogId}/blog-image-{uuid}.jpg`. URL-nya disimpan di `blogs.imageUrl`. `blogs` tidak menyimpan lebar, tinggi, atau `sizeBytes` gambar master. Ukuran turunan disimpan di `blog_images`. Jenis yang dipakai sekarang: `thumbnail`, `seo`, `youtube`, `square`, `portrait`, dan `story`. Setiap baris unik untuk pasangan `blogId` dan `kind`, serta menyimpan `url`, `width`, `height`, dan `sizeBytes`. `sizeBytes` adalah ukuran file dalam byte, ditulis saat generate menulis file turunan. Baris lama boleh tetap kosong sampai file itu ditulis ulang atau `sizeBytes` diisi. Jenis turunan baru bisa ditambah tanpa kolom baru di `blogs`. Form blog tidak mengunggah gambar SEO.
+- GraphQL `Blog` mengembalikan `imageUrl` dari `blogs.imageUrl`, serta `thumbnailUrl`, `seoImageUrl`, `youtubeUrl`, `squareUrl`, `portraitUrl`, dan `storyUrl` dari baris `blog_images`. Field `images` mengembalikan daftar baris turunan itu.
+- Menyimpan gambar blog tidak membuat thumbnail atau ukuran turunan lain. Mengganti gambar blog memperbarui `imageUrl`; menghapusnya mengosongkan `imageUrl`. Keduanya menghapus baris dan file ukuran turunan yang sudah tersimpan serta menghentikan job generate yang masih menunggu.
+- `blogsImagesGenerate` membutuhkan `blogs.update`. Mutation itu menerima daftar id, paling banyak 250, dan memasukkan satu job per blog ke antrean `blog-image-generate`. Blog tanpa `imageUrl`, atau yang statusnya `queued` atau `running`, dilewati. Hasilnya `queuedCount` dan `skippedCount`.
+- Worker memproses paling banyak 2 job bersamaan. Potongan dari tengah master 3840×2160, lalu dikecilkan: YouTube 1280×720, pratinjau tautan 1200×630 sebagai jenis `seo`, thumbnail 600×315, Instagram kotak 1080×1080, Instagram potret 1080×1350, dan Story, Reels, TikTok 1080×1920. Master tetap di `blogs.imageUrl`. Jika gambar blog berganti saat job berjalan, hasil job lama tidak disimpan.
+- Status generate tetap di `blogs.imageGenerateStatus`: `idle`, `queued`, `running`, `completed`, `failed`. Pesan gagal ada di `imageGenerateError`.
+- Mutation gambar SEO `blogsSeoImageUpdate` dan `blogsSeoImageDelete` tetap ada. Jika `blogsSeoImageUpdate` dipakai, file mengikuti aturan master yang sama: JPEG atau JPG tepat 3840×2160.
+- Mutation gambar: `blogsBlogImageUpdate`, `blogsBlogImageDelete`, `blogsSeoImageUpdate`, `blogsSeoImageDelete`, `blogsImagesGenerate`. Form blog memakai `blogsCreateWithImage` dan `blogsUpdateWithImage` untuk menyimpan field, tag, dan perubahan master dalam transaksi database setelah upload berhasil. Jika transaksi gagal, file baru dibersihkan. Setelah commit, file lama dibersihkan; kegagalan cleanup dicatat di log. Mengubah master mereset status generate dan menghapus referensi gambar turunan dalam transaksi yang sama. Worker memakai kunci baris sebelum menyimpan hasil agar gambar dari master lama tidak terpasang.
+- Seeder permissions dan role-permissions menulis katalog ini untuk instalasi baru. Admin tenant default mendapat izin CMS. Tenant lain tidak mendapatkannya otomatis. Database development yang sudah ada menerima baris katalog dan grant admin lewat SQL, tanpa menjalankan seeder.
+- Situs publik `web-site` belum dibaca dari API ini.
+
+---
+
 ## Job queue monitor
 
-`jobQueueNames`, `jobQueueMonitor`, dan `jobQueueClearHistory` hanya untuk role sesi `superadmin`. Guard-nya `RolesGuard` dengan `@Roles(SUPERADMIN_ROLE_CODE)` pada `JobQueueResolver`. Tanda tangan query dan mutation tidak berubah.
+`jobQueueNames`, `jobQueueMonitor`, dan `jobQueueClearHistory` hanya untuk role sesi `superadmin`. Guard-nya `RolesGuard` dengan `@Roles(SUPERADMIN_ROLE_CODE)` pada `JobQueueResolver`. Tanda tangan query dan mutation tidak berubah. Antrean yang boleh dipantau: `auth-session-retention` dan `blog-image-generate`.
 
 ---
 
@@ -699,6 +724,7 @@ Katalog `roles` dan `permissions` bersifat global. Baris `role_permissions` unik
 - Katalog `user_roles` hanya memuat `user_roles.read`. Tidak ada mutation `user_roles`, jadi seeder permissions hanya menulis `user_roles.read`. Query `userRolesFindAllPaginated` memakai `PermissionsGuard` dengan `user_roles.read`. Superadmin lolos lewat bypass.
 - Daftar dan view user role scope tetap memakai `user_role_scopes.read` lewat `userRoleScopesFindAllPaginated` dan `userRoleScopesFindOne`. Dialog create dan update memuat dropdown User — role lewat `userRolesFindAllPaginated`, jadi role yang boleh membuat atau mengubah scope juga perlu `user_roles.read`. Izin itu ditetapkan manual. Tenant baru dan role yang sudah ada tidak mendapat `user_roles.read` secara otomatis.
 - Seeder permissions hanya upsert. Baris katalog lama yang sudah tidak dipakai, termasuk sisa izin tulis `user_roles` di database development, dihapus manual. Pembersihan itu tidak memakai migration.
+- Katalog CMS memuat `blogs.*` termasuk `blogs.publish` dan `restore`, serta `blog_categories.*` dan `blog_tags.*` dengan restore. Force delete CMS belum ada. Seeder role-permissions memberi izin itu ke admin tenant default.
 
 ---
 
