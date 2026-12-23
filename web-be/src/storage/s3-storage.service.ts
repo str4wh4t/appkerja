@@ -4,6 +4,8 @@ import {
   GetObjectCommand,
   DeleteObjectCommand,
   PutObjectCommand,
+  ListObjectsV2Command,
+  HeadObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -73,6 +75,47 @@ export class S3StorageService {
       }),
     );
     return this.buildStorageRef(bucket, key);
+  }
+
+  mediaBuckets(): string[] { return this.allowedBuckets(); }
+
+  mediaPrivateBucket(): string { return this.privateBucket; }
+
+  async listMediaObjects(bucket: string) {
+    this.assertAllowedBucket(bucket);
+    const objects: { key: string; size: number; lastModified: Date | null }[] = [];
+    let token: string | undefined;
+    do {
+      const page = await this.internalClient.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token }));
+      for (const item of page.Contents || []) if (item.Key) objects.push({ key: item.Key, size: item.Size ?? 0, lastModified: item.LastModified ?? null });
+      token = page.NextContinuationToken;
+    } while (token);
+    return objects;
+  }
+
+  mediaRef(bucket: string, key: string): string {
+    this.assertAllowedBucket(bucket);
+    return this.buildStorageRef(bucket, key);
+  }
+
+  parseMediaRef(ref: string): { bucket: string; key: string } | null {
+    try { return this.extractBucketAndKey(ref); } catch { return null; }
+  }
+
+  async mediaExists(bucket: string, key: string): Promise<boolean> {
+    this.assertAllowedBucket(bucket);
+    try { await this.internalClient.send(new HeadObjectCommand({ Bucket: bucket, Key: key })); return true; }
+    catch (error: any) { if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') return false; throw error; }
+  }
+
+  async createMediaObject(bucket: string, key: string, body: Buffer, contentType: string): Promise<void> {
+    this.assertAllowedBucket(bucket);
+    try {
+      await this.internalClient.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType, IfNoneMatch: '*' }));
+    } catch (error: any) {
+      if (error?.$metadata?.httpStatusCode === 412 || error?.$metadata?.httpStatusCode === 409) throw new BadRequestException('A file or folder with this name already exists.');
+      throw error;
+    }
   }
 
   async resolveAccessUrl(storedValue: string): Promise<string> {

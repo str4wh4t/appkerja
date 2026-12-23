@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import DeleteRecordSummary from "@/components/common/DeleteRecordSummary.vue";
 import {
   deleteBlogById,
   generateBlogImages,
@@ -522,8 +523,11 @@ onBeforeUnmount(() => {
             <v-card>
               <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Delete Blog</v-card-title>
               <v-card-text class="pa-5">
-                Are you sure you want to delete blog:
-                <strong>{{ selectedBlog?.title || "—" }}</strong>
+                <p class="mb-0">Are you sure you want to delete this item?</p>
+                <DeleteRecordSummary
+                  class="mt-4"
+                  :item="{ label: 'Title', value: selectedBlog?.title || '—' }"
+                />
               </v-card-text>
               <v-card-actions class="pa-5 border-t">
                 <v-spacer />

@@ -338,6 +338,22 @@ type LogsPaginationResponse {
   totalPages: Int!
 }
 
+type MediaContext {
+  bucket: String!
+  root: String!
+}
+
+type MediaObject {
+  bucket: String!
+  fileName: String
+  key: String!
+  kind: String!
+  lastModified: DateTime
+  managed: Boolean!
+  referenced: Boolean!
+  size: Float!
+}
+
 type MessageAttachment {
   createdAt: DateTime!
   fileName: String!
@@ -526,6 +542,9 @@ type Mutation {
 
   """Hapus riwayat completed/failed pada queue yang dipilih (whitelist)."""
   jobQueueClearHistory(queueName: String!): Int!
+  mediaCreateFolder(name: String!, parent: String!): Boolean!
+  mediaDelete(key: String!): Boolean!
+  mediaUpload(file: Upload!, parent: String!): Boolean!
   messagesDeleteDraft(id: ID!): Boolean!
   messagesDeleteDraftAttachment(id: ID!): Boolean!
   messagesMarkAsRead(id: ID!): MessageDetail!
@@ -709,6 +728,9 @@ type Query {
 
   """Daftar file log aplikasi yang boleh dibaca superadmin."""
   logsFindFiles: [LogFileType!]!
+  mediaContext: MediaContext!
+  mediaFindAll: [MediaObject!]!
+  mediaFindUrl(bucket: String!, key: String!): String!
   messageRecipientsFindAllPaginated(paginationInput: MessageRecipientPaginationInput): MessageRecipientPaginationResponse!
   messagesFindAllPaginated(paginationInput: MessageThreadPaginationInput): MessageThreadPaginationResponse!
   messagesFindThread(threadId: ID!): MessageThreadDetail!

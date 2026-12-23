@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import DeleteRecordSummary from "@/components/common/DeleteRecordSummary.vue";
 import InfoList, { type InfoListItem } from "@/components/common/InfoList.vue";
 import {
   createBlogTag,
@@ -523,8 +524,11 @@ onBeforeUnmount(() => {
     <v-card>
       <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Delete tag</v-card-title>
       <v-card-text class="pa-5">
-        Are you sure you want to delete tag:
-        <strong>{{ selected?.name || "—" }}</strong>
+        <p class="mb-0">Are you sure you want to delete this item?</p>
+        <DeleteRecordSummary
+          class="mt-4"
+          :item="{ label: 'Name', value: selected?.name || '—' }"
+        />
       </v-card-text>
       <v-card-actions class="pa-5 border-t">
         <v-spacer />

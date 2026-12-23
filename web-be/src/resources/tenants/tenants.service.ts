@@ -75,11 +75,36 @@ export class TenantsService {
   }
 
   async update(id: string, data: Partial<Tenant>): Promise<Tenant | null> {
+    const tenant = await this.tenantRepository.findOne({
+      where: { id },
+      withDeleted: true,
+    });
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found.');
+    }
+    if (tenant.code === (process.env.DEFAULT_TENANT_CODE || 'default')) {
+      throw new BadRequestException('The default tenant cannot be updated.');
+    }
     await this.tenantRepository.update(id, data);
     return this.findOne(id, false);
   }
 
+  private assertTenantCanBeDeleted(tenant: Tenant): void {
+    const defaultTenantCode = process.env.DEFAULT_TENANT_CODE || 'default';
+    if (tenant.code === defaultTenantCode) {
+      throw new BadRequestException('The default tenant cannot be deleted.');
+    }
+  }
+
   async remove(id: string): Promise<void> {
+    const tenant = await this.tenantRepository.findOne({
+      where: { id },
+      withDeleted: true,
+    });
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found.');
+    }
+    this.assertTenantCanBeDeleted(tenant);
     await this.tenantRepository.softDelete(id);
   }
 
@@ -99,6 +124,7 @@ export class TenantsService {
     if (!row) {
       throw new NotFoundException('Tenant tidak ditemukan');
     }
+    this.assertTenantCanBeDeleted(row);
     if (!row.deletedAt) {
       throw new BadRequestException(
         'Penghapusan permanen hanya untuk tenant yang sudah di-soft-delete.',

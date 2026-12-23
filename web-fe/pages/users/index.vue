@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import DeleteRecordSummary from "@/components/common/DeleteRecordSummary.vue";
 import {
   getUserStatuses,
   getUsersPaginated,
@@ -703,8 +704,11 @@ onBeforeUnmount(() => {
             <v-card>
               <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Delete User</v-card-title>
               <v-card-text class="pa-5">
-                Are you sure you want to delete user
-                <strong>{{ selectedUser?.username || "-" }}</strong>?
+                <p class="mb-0">Are you sure you want to delete this item?</p>
+                <DeleteRecordSummary
+                  class="mt-4"
+                  :item="{ label: 'Username', value: selectedUser?.username || '—' }"
+                />
               </v-card-text>
               <v-card-actions class="pa-5 border-t">
                 <v-spacer />
@@ -728,11 +732,11 @@ onBeforeUnmount(() => {
             <v-card>
               <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Force Delete</v-card-title>
               <v-card-text class="pa-5">
-                <p class="mb-3">
-                  You are about to permanently delete user
-                  <strong>{{ selectedUser?.username || "—" }}</strong>
-                  from the database. This action cannot be undone.
-                </p>
+                <p class="mb-0">Are you sure you want to delete this item?</p>
+                <DeleteRecordSummary
+                  class="mt-4 mb-3"
+                  :item="{ label: 'Username', value: selectedUser?.username || '—' }"
+                />
                 <p class="text-body-2 text-medium-emphasis mb-0">
                   Data will be removed permanently. Other records referencing this row may be removed
                   if the database uses ON DELETE CASCADE, or the server may reject the operation if

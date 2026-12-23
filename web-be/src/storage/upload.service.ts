@@ -369,7 +369,7 @@ export class UploadService {
    */
   async saveMessageAttachmentFromUpload(
     upload: FileUpload,
-    messageId: string,
+    threadId: string,
   ): Promise<{ storageUrl: string; mime: string; sizeBytes: number; fileName: string }> {
     const mime = upload.mimetype.toLowerCase().trim();
     const allowed = defaultAllowedMimeTypes();
@@ -390,9 +390,24 @@ export class UploadService {
     }
     const original = String(upload.filename || `attachment${ext}`).trim();
     const fileName = original.slice(0, 255) || `attachment${ext}`;
-    const key = `message-attachments/${messageId}/${randomUUID()}${ext}`;
+    const key = `message-attachments/${threadId}/${randomUUID()}${ext}`;
     const storageUrl = await this.persistUpload(key, buffer, mime, false);
     return { storageUrl, mime, sizeBytes: buffer.length, fileName };
+  }
+
+  async copyMessageAttachmentToThread(storageUrl: string, threadId: string, mime: string): Promise<string> {
+    const ext = MIME_TO_EXT[mime];
+    if (!ext || !defaultAllowedMimeTypes().has(mime)) throw new BadRequestException('Attachment format is not supported.');
+    const data = await this.readStoredUpload(storageUrl);
+    const target = await this.persistUpload(`message-attachments/${threadId}/${randomUUID()}${ext}`, data, mime, false);
+    try {
+      const copied = await this.readStoredUpload(target);
+      if (!copied.equals(data)) throw new Error('Attachment copy verification failed.');
+      return target;
+    } catch (error) {
+      await this.deleteStoredUploadByUrl(target);
+      throw error;
+    }
   }
 
   /**

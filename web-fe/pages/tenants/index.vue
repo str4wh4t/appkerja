@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import DeleteRecordSummary from "@/components/common/DeleteRecordSummary.vue";
 import {
   forceDeleteTenantById,
   getTenantsFindAll,
@@ -9,7 +10,6 @@ import {
 } from "@/services/graphql/tenants.service";
 import {
   getCurrentUserPermissionCodes,
-  hasAnyPermission,
   hasPermission,
 } from "@/services/graphql/user-permissions.service";
 
@@ -21,6 +21,9 @@ const isLoading = ref(false);
 const scopeLoading = ref(false);
 const errorMessage = ref("");
 const rows = ref<TenantRow[]>([]);
+const DEFAULT_TENANT_CODE = "default";
+const isProtectedDefaultTenant = (tenant?: Pick<TenantRow, "code"> | null) =>
+  tenant?.code === DEFAULT_TENANT_CODE;
 const actionLoading = ref(false);
 const successSnackbar = ref(false);
 const successMessage = ref("");
@@ -62,21 +65,6 @@ const canRestore = computed(() => hasPermission(permissionCodes.value, "tenants.
 const canForceDelete = computed(() =>
   hasPermission(permissionCodes.value, "tenants.force_delete"),
 );
-const hasAnyActiveAction = computed(() =>
-  hasAnyPermission(permissionCodes.value, [
-    "tenants.read",
-    "tenants.update",
-    "tenants.delete",
-  ]),
-);
-const hasAnyDeletedAction = computed(() =>
-  hasAnyPermission(permissionCodes.value, [
-    "tenants.read",
-    "tenants.restore",
-    "tenants.force_delete",
-  ]),
-);
-
 const loadTenants = async () => {
   isLoading.value = true;
   errorMessage.value = "";
@@ -315,8 +303,8 @@ onMounted(async () => {
               <div class="d-flex align-center justify-center">
                 <v-menu
                   v-if="
-                    (isDeletedTenantList && hasAnyDeletedAction) ||
-                    (!isDeletedTenantList && hasAnyActiveAction)
+                    (isDeletedTenantList && (hasPermission(permissionCodes, 'tenants.read') || canRestore || (canForceDelete && !isProtectedDefaultTenant(item)))) ||
+                    (!isDeletedTenantList && (hasPermission(permissionCodes, 'tenants.read') || (canUpdate && !isProtectedDefaultTenant(item)) || (canDelete && !isProtectedDefaultTenant(item))))
                   "
                   location="bottom end"
                 >
@@ -340,7 +328,7 @@ onMounted(async () => {
                         <template #prepend><v-icon size="16" color="success">mdi-restore</v-icon></template>
                         <v-list-item-title>Restore</v-list-item-title>
                       </v-list-item>
-                      <v-list-item v-if="canForceDelete" density="compact" min-height="30" @click="handleForceDeleteOpen(String(item.id || ''))">
+                      <v-list-item v-if="canForceDelete && !isProtectedDefaultTenant(item)" density="compact" min-height="30" @click="handleForceDeleteOpen(String(item.id || ''))">
                         <template #prepend><v-icon size="16" color="error">mdi-delete-forever</v-icon></template>
                         <v-list-item-title>Force Delete</v-list-item-title>
                       </v-list-item>
@@ -355,11 +343,11 @@ onMounted(async () => {
                         <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                         <v-list-item-title>View</v-list-item-title>
                       </v-list-item>
-                      <v-list-item v-if="canUpdate" density="compact" min-height="30" @click="handleEdit(String(item.id || ''))">
+                      <v-list-item v-if="canUpdate && !isProtectedDefaultTenant(item)" density="compact" min-height="30" @click="handleEdit(String(item.id || ''))">
                         <template #prepend><v-icon size="16" color="warning">mdi-pencil</v-icon></template>
                         <v-list-item-title>Update</v-list-item-title>
                       </v-list-item>
-                      <v-list-item v-if="canDelete" density="compact" min-height="30" @click="handleDelete(String(item.id || ''))">
+                      <v-list-item v-if="canDelete && !isProtectedDefaultTenant(item)" density="compact" min-height="30" @click="handleDelete(String(item.id || ''))">
                         <template #prepend><v-icon size="16" color="error">mdi-delete</v-icon></template>
                         <v-list-item-title>Delete</v-list-item-title>
                       </v-list-item>
@@ -378,9 +366,11 @@ onMounted(async () => {
             <v-card>
               <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Delete Tenant</v-card-title>
               <v-card-text class="pa-5">
-                Are you sure you want to delete tenant:
-                <strong>{{ selectedTenant?.code || "—" }}</strong>
-                ({{ selectedTenant?.name || "—" }})
+                <p class="mb-0">Are you sure you want to delete this item?</p>
+                <DeleteRecordSummary
+                  class="mt-4"
+                  :item="{ label: 'Code', value: selectedTenant?.code || '—' }"
+                />
               </v-card-text>
               <v-card-actions class="pa-5 border-t">
                 <v-spacer />
@@ -410,11 +400,11 @@ onMounted(async () => {
             <v-card>
               <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Force Delete</v-card-title>
               <v-card-text class="pa-5">
-                <p class="mb-3">
-                  You are about to permanently delete tenant
-                  <strong>{{ selectedTenant?.code || "—" }}</strong>
-                  ({{ selectedTenant?.name || "—" }}) from the database. This action cannot be undone.
-                </p>
+                <p class="mb-0">Are you sure you want to delete this item?</p>
+                <DeleteRecordSummary
+                  class="mt-4 mb-3"
+                  :item="{ label: 'Code', value: selectedTenant?.code || '—' }"
+                />
                 <p class="text-body-2 text-medium-emphasis mb-0">
                   Data will be removed permanently. Other records referencing this row may be removed
                   if the database uses ON DELETE CASCADE, or the server may reject the operation if

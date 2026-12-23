@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import DeleteRecordSummary from "@/components/common/DeleteRecordSummary.vue";
 import InfoList, { type InfoListItem } from "@/components/common/InfoList.vue";
 import {
   createUserRoleScope,
@@ -1005,9 +1006,11 @@ onBeforeUnmount(() => {
             <v-card>
               <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Delete user role scope</v-card-title>
               <v-card-text class="pa-5">
-                Remove this scope for
-                <strong>{{ selectedScope ? pairLabelFromUserRole(selectedScope.userRole) : "—" }}</strong>
-                ?
+                <p class="mb-0">Are you sure you want to delete this item?</p>
+                <DeleteRecordSummary
+                  class="mt-4"
+                  :item="{ label: 'User — role', value: selectedScope ? pairLabelFromUserRole(selectedScope.userRole) : '—' }"
+                />
               </v-card-text>
               <v-card-actions class="pa-5 border-t">
                 <v-spacer />

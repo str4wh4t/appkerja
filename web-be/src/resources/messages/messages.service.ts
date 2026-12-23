@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -44,6 +45,7 @@ import {
 
 @Injectable()
 export class MessagesService {
+  private readonly logger = new Logger(MessagesService.name);
   constructor(
     @InjectRepository(MessageThread)
     private readonly threadRepository: Repository<MessageThread>,
@@ -585,6 +587,7 @@ export class MessagesService {
 
   private async storeAttachments(
     messageId: string,
+    threadId: string,
     files: FileUpload[],
   ): Promise<void> {
     const existing = await this.attachmentRepository.count({
@@ -598,7 +601,7 @@ export class MessagesService {
       for (const file of files) {
         const saved = await this.uploadService.saveMessageAttachmentFromUpload(
           file,
-          messageId,
+          threadId,
         );
         stored.push(saved.storageUrl);
         await this.attachmentRepository.save(
@@ -616,6 +619,40 @@ export class MessagesService {
         await this.uploadService.deleteStoredUploadByUrl(url);
       }
       throw error;
+    }
+  }
+
+  private async saveMessageInThread(message: Message, previousThreadId: string | null): Promise<Message> {
+    if (!previousThreadId || previousThreadId === message.threadId) return this.messageRepository.save(message);
+    const attachments = await this.attachmentRepository.find({ where: { messageId: message.id } });
+    const copies: Array<{ id: string; oldUrl: string; newUrl: string }> = [];
+    let committed = false;
+    try {
+      for (const attachment of attachments) {
+        const newUrl = await this.uploadService.copyMessageAttachmentToThread(attachment.storageUrl, message.threadId, attachment.mimeType);
+        copies.push({ id: attachment.id, oldUrl: attachment.storageUrl, newUrl });
+      }
+      const saved = await this.messageRepository.manager.transaction(async (manager) => {
+        const messages = manager.getRepository(Message);
+        const files = manager.getRepository(MessageAttachment);
+        const locked = await messages.findOne({ where: { id: message.id }, lock: { mode: 'pessimistic_write' } });
+        if (!locked || locked.threadId !== previousThreadId) throw new BadRequestException('Draft changed. Please reload and try again.');
+        const current = await files.find({ where: { messageId: message.id } });
+        if (current.length !== attachments.length || current.some((item) => !copies.some((copy) => copy.id === item.id && copy.oldUrl === item.storageUrl))) throw new BadRequestException('Draft attachments changed. Please reload and try again.');
+        const result = await messages.save(message);
+        for (const copy of copies) await files.update({ id: copy.id, storageUrl: copy.oldUrl }, { storageUrl: copy.newUrl });
+        return result;
+      });
+      committed = true;
+      return saved;
+    } finally {
+      for (const copy of copies) {
+        try {
+          if (committed && await this.attachmentRepository.count({ where: { storageUrl: copy.oldUrl } })) continue;
+          await this.uploadService.deleteStoredUploadByUrl(committed ? copy.oldUrl : copy.newUrl);
+        }
+        catch (error) { this.logger.warn(`Attachment cleanup failed: ${error instanceof Error ? error.message : String(error)}`); }
+      }
     }
   }
 
@@ -728,7 +765,7 @@ export class MessagesService {
       draft.subject = this.threadSubject(subject);
       draft.body = body;
       draft.threadId = thread.id;
-      draft = await this.messageRepository.save(draft);
+      draft = await this.saveMessageInThread(draft, previousThreadId);
     } else {
       draft = await this.messageRepository.save(
         this.messageRepository.create({
@@ -744,7 +781,7 @@ export class MessagesService {
         }),
       );
     }
-    await this.storeAttachments(draft.id, files);
+    await this.storeAttachments(draft.id, thread.id, files);
     thread.updatedAt = new Date();
     await this.threadRepository.save(thread);
     if (previousThreadId && previousThreadId !== thread.id) {
@@ -783,7 +820,8 @@ export class MessagesService {
     }
 
     let thread: MessageThread | null = null;
-    let previousThreadId: string | null = null;
+    let previousThreadId: string | null = draft?.threadId ?? null;
+    if (draft && draft.tenantId !== tenantId) throw new BadRequestException('Switch to the draft tenant before updating this draft.');
     if (input.threadId) {
       thread = await this.threadRepository.findOne({
         where: { id: input.threadId },
@@ -854,7 +892,7 @@ export class MessagesService {
       draft.sentAt = now;
       draft.tenantId = tenantId;
       draft.threadId = thread.id;
-      message = await this.messageRepository.save(draft);
+      message = await this.saveMessageInThread(draft, previousThreadId);
     } else {
       message = await this.messageRepository.save(
         this.messageRepository.create({
@@ -870,7 +908,7 @@ export class MessagesService {
         }),
       );
     }
-    await this.storeAttachments(message.id, files);
+    await this.storeAttachments(message.id, thread.id, files);
     thread.updatedAt = now;
     await this.threadRepository.save(thread);
     if (previousThreadId && previousThreadId !== thread.id) {

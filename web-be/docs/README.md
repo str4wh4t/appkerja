@@ -165,6 +165,12 @@ Format: `[timestamp]-[MigrationName].ts` — contoh: `1738569600000-CreateUsersT
 5. Pertimbangkan transaction untuk migration kompleks
 6. Satu migration per perubahan schema yang logis
 
+### Kebijakan untuk project ini
+
+- Selama project masih dalam tahap awal dan belum menjadi basis rilis production, perubahan pada schema awal dirapikan di file migration yang sudah ada. Perubahan data development diterapkan langsung; jangan menambah migration koreksi hanya untuk menyelaraskan database development.
+- Migration baru dibuat saat fitur baru menambah atau mengubah schema. Seeder baru dibuat saat fitur baru membutuhkan data referensi/awal tersendiri; untuk penyesuaian katalog awal, rapikan seeder yang sudah ada.
+- Setelah migration dipakai pada rilis production, jangan edit migration tersebut. Perubahan schema berikutnya harus memakai migration baru.
+
 ### Contoh singkat
 
 **Create table** — gunakan `MigrationInterface`, `QueryRunner`, `Table` dari TypeORM.
@@ -638,7 +644,9 @@ Kirim surat internal memakai jendela sendiri: `MESSAGES_SEND_RATE_LIMIT_MAX` (de
 
 Surat internal adalah kiriman 1:1 antar akun. Tidak ada katalog izin `messages.*`. Sesi dashboard yang sudah punya role boleh mengirim dan menerima. Sesi tanpa role tidak masuk aplikasi.
 
-Tabelnya dibuat migrasi `database/migrations/1766300000000-CreateMessagesAndNotifications.ts`: `message_threads`, `messages`, `message_attachments`, dan `notifications`. Instalasi baru tetap mulai dari `CreatePublicSchema`, lalu menjalankan migrasi berikutnya.
+Tabelnya dibuat migrasi `database/migrations/1766300000000-CreateMessagesAndNotifications.ts`: `message_threads`, `messages`, `message_attachments`, dan `notifications`. Instalasi baru tetap mulai dari `CreatePublicSchema`, lalu menjalankan migrasi berikutnya. Lampiran baru disimpan pada `message-attachments/{threadId}/{uuid}.{ext}` di bucket privat. Nama asli dan hubungan ke pesan tetap ada di `message_attachments`. Jika draf berpindah thread, file disalin dan diverifikasi, lalu referensi lampiran dan thread pesan disimpan bersama dalam transaksi; file lama dibersihkan setelah commit. Akses tetap mengikuti peserta pesan dan tenant.
+
+Lampiran lama yang memakai folder `messageId` dapat ditinjau dengan `bun database/scripts/migrate-message-attachments.ts`, lalu dipindahkan dengan menambahkan `--apply`. Skrip memverifikasi setiap salinan sebelum mengganti referensi dalam transaksi, dapat dijalankan ulang, dan tidak menghapus sumber yang masih direferensikan lampiran lain. Jika pembersihan file lama gagal, referensi baru tetap berlaku dan kegagalan dicatat pada output.
 
 - Kirim dan balas memakai tenant aktif. Pengirim non-superadmin harus anggota tenant itu dan punya minimal satu role di sana. Superadmin memakai tenant aktif sesi tanpa baris `user_tenants`.
 - Penerima harus aktif, bukan diri sendiri, bukan akun superadmin, anggota tenant aktif, dan punya minimal satu role di tenant itu.
@@ -713,6 +721,7 @@ Katalog `roles` dan `permissions` bersifat global. Baris `role_permissions` unik
 - `rolesAssignPermissions` tetap menulis izin hanya untuk `activeTenantId`. Tanda tangan mutation itu tidak berubah: `roleAssignPermissionsInput` berisi `roleId` dan `permissionIds`.
 - `rolesAssignPermissionsForAllTenants` memakai input yang sama dan hanya untuk role sesi `superadmin`. Mutation itu menulis set izin yang sama pada setiap tenant yang belum dihapus.
 - Membuat tenant tidak menyalin `role_permissions`. Tenant baru mulai kosong sampai izin ditetapkan.
+- Tenant dengan kode `DEFAULT_TENANT_CODE` (default `default`) tidak dapat di-update, di-soft-delete, atau di-Force Delete melalui backend, termasuk oleh superadmin. UI menyembunyikan aksi Update, Delete, dan Force Delete untuk tenant tersebut; Restore tetap tersedia jika tenant default pernah terhapus.
 - `rolesExportPermissions` mengembalikan JSON cadangan tenant aktif. Isinya kode tenant, waktu ekspor, dan daftar role non-superadmin beserta kode izin.
 - `rolesImportPermissions` menerima JSON itu dan mengganti izin role yang tercantum hanya pada tenant aktif. Role yang tidak ada di file tidak diubah.
 - `rolesExportRolePermissions` mengembalikan JSON cadangan satu role pada tenant aktif: `tenantCode`, `exportedAt`, `roleCode`, dan `permissionCodes`.
@@ -756,6 +765,19 @@ Tidak ada pencabutan tenant yang meninggalkan user tanpa tenant. Keluar dari sat
 - User tidak boleh tersisa tanpa tenant. Cache user dihapus setelah pemindahan.
 - Bila tenant sumber dipertahankan dan keanggotaannya lebih awal serta sudah punya role, login berikutnya tetap membuka tenant sumber sampai user mengganti tenant. Bila tenant sumber dihapus saat user sedang masuk di tenant itu, refresh menolak tenant tersebut.
 - `usersMoveTenant` hanya menambah tenant yang belum dimiliki user. Tenant yang sudah dimiliki, termasuk keanggotaan tanpa role, ditolak dengan `User already belongs to the destination tenant.` Role pada keanggotaan yang sudah ada diisi lewat update user atau `usersAssignRoles` pada tenant itu.
+
+---
+
+## Media Library
+
+- `mediaFindAll`, `mediaContext`, dan `mediaFindUrl` memerlukan `media.read`. File dibaca dari kedua bucket S3 yang dikonfigurasi. URL diberikan melalui presigned URL setelah pemeriksaan akses.
+- Kepemilikan file lama dipetakan dari gambar blog, avatar dan keanggotaan tenant, serta lampiran pesan. Lampiran pesan hanya terbuka bagi pengirim atau penerimanya pada tenant aktif. Superadmin sesi dapat melihat seluruh objek, termasuk objek yang belum terpetakan. Objek yang belum terpetakan tidak tampil ke role lain.
+- `mediaUpload` memerlukan `media.upload`; `mediaCreateFolder` memerlukan `media.create`; `mediaDelete` memerlukan `media.delete`. Superadmin sesi melewati pemeriksaan permission seperti modul lain.
+- Katalog permission saat ini memakai `media.create` untuk membuat folder. Karena proyek masih baru, perubahan record pada database development diterapkan langsung dan definisi permission yang ada dianggap sebagai kondisi awal yang benar. Tidak diperlukan migration atau file seeder baru untuk perubahan ini.
+- File dan folder baru dari Media Library disimpan di bucket privat pada `media/{activeTenantId}/{userId}/`. **My media** membuka folder user sesi aktif; tujuan upload dan folder baru berada di folder itu. Pembagian ini untuk organisasi: file Media Library tetap dapat dilihat dan dikelola menurut permission tenant aktif. File lama langsung di bawah `media/{activeTenantId}/` tetap tersedia dan tidak dipindahkan atau diberi pemilik yang ditebak. Batas upload mengikuti `DOCUMENT_UPLOAD_MAX_MB`. JPEG dan PNG dikenali dari isi, file lain disimpan sebagai `application/octet-stream`.
+- File dan folder milik fitur lain serta objek yang belum terpetakan dilindungi dari perubahan dan penghapusan melalui katalog. Folder Media Library harus kosong sebelum dihapus. File Media Library tidak menimpa objek yang sudah ada.
+- Katalog permission dan grant role admin tenant default didefinisikan di seeder yang ada. Database development diperbarui langsung tanpa menjalankan seeder; tidak dibuat migration atau file seeder tambahan. Tenant lain dapat diberi permission secara manual.
+- Listing saat ini membaca inventaris kedua bucket dan memfilter di backend sebelum mengirim data. Pagination tampilan berjalan di frontend; untuk bucket besar perlu pagination server dan indeks kepemilikan.
 
 ---
 

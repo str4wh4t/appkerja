@@ -73,6 +73,13 @@ const sidebarItem: menu[] = [
   },
   { header: "CMS" },
   {
+    title: "Media library",
+    icon: "gallery-linear",
+    BgColor: "info",
+    to: "/media",
+    requiredPermission: "media.read",
+  },
+  {
     title: "Blogs",
     icon: "notebook-linear",
     BgColor: "primary",

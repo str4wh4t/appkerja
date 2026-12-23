@@ -40,6 +40,10 @@ const resourcesWithRestore = [
 
 const permissionsData: PermissionData[] = [];
 
+for (const action of ['read', 'upload', 'create', 'delete']) {
+  permissionsData.push({ code: `media.${action}`, name: `${action.charAt(0).toUpperCase() + action.slice(1)} media`, description: `Permission to ${action} media`, resource: 'media', action });
+}
+
 // Generate permissions for all resource-action combinations
 for (const resource of resources) {
   const actionsForResource = readOnlyResources.includes(resource) ? ['read'] : actions;
