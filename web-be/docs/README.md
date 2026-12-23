@@ -4,6 +4,8 @@ Panduan database (konfigurasi, migrations, seeders), Docker, dan entrypoint — 
 
 Keputusan yang mengubah perilaku backend dicatat di dokumen yang sesuai pada saat yang sama, tanpa menunggu diingatkan. Perilaku yang dipakai ulang masuk ke berkas topiknya (tenancy, auth, force delete, pagination, dan bagian di berkas ini). Jangan menulis rahasia, status tugas sementara, atau dugaan.
 
+Validasi input dan aturan bisnis ditegakkan di backend untuk setiap jalur API, termasuk create, update, upload, dan alur alternatif. Frontend mengulangi aturan yang sama untuk umpan balik, bukan sebagai batas kepercayaan. Selaraskan normalisasi, nilai kosong, batas panjang, format, dan pesan yang relevan; uji input tidak valid langsung pada backend. Batas kolom database bukan pengganti validasi aplikasi. Temuan yang masih terbuka dicatat di [VALIDATION-AUDIT.md](./VALIDATION-AUDIT.md).
+
 ## Daftar isi
 
 - [Konfigurasi database](#konfigurasi-database)
@@ -652,7 +654,7 @@ Lampiran lama yang memakai folder `messageId` dapat ditinjau dengan `bun databas
 - Penerima harus aktif, bukan diri sendiri, bukan akun superadmin, anggota tenant aktif, dan punya minimal satu role di tenant itu.
 - Satu thread untuk satu tenant, satu pasangan user, dan satu subject. Subject dicocokkan setelah trim dan tanpa membedakan huruf besar-kecil. Subject yang berbeda ke orang yang sama membuat thread baru. Subject yang sama memakai thread yang sudah ada. `message_threads` tidak unik pada pasangan user saja; indeks `(tenantId, userLowId, userHighId)` hanya mempercepat pencarian. Folder `all` menampilkan thread yang punya surat terkirim, baik diterima maupun dikirim. Folder `draft` menampilkan draf. Folder `inbox` dan `sent` tetap diterima query. Daftar menampilkan surat akun itu di semua tenant, dengan label tenant. Nama lawan bicara yang sama boleh muncul lebih dari sekali, masing-masing dengan subject-nya. Compose hanya memakai tenant aktif.
 - Baca mengikuti identitas pengirim dan penerima. Setelah salah satu keluar dari tenant bersama, keduanya masih bisa membaca surat lama. Balas mensyaratkan tenant aktif sama dengan tenant surat, plus membership dan role di tenant itu. `canReply` memakai pemeriksaan penerima yang sama. Jika lawan bicara akun superadmin, `canReply` false dan balasan ditolak dengan `Recipient not found.`, meskipun superadmin sudah mengirim surat itu. Percakapan tetap bisa dibaca.
-- Subject wajib pada surat baru, maksimal 200 karakter. Isi wajib, maksimal 10000 karakter. Emoji boleh. Subject atau isi kosong ditolak pada surat baru.
+- Subject dan isi wajib untuk surat baru maupun penyimpanan draf. Setelah trim, subject maksimal 200 karakter dan isi maksimal 10000 karakter; nilai kosong ditolak. Emoji boleh.
 - Balasan mengirim `threadId` dan tidak perlu subject. Server memakai subject thread itu dan mengabaikan subject baru. Subject thread tidak berubah saat balasan. Surat baru atau draf memilih thread dari tenant, pasangan user, dan subject. Subject thread tidak ditimpa oleh surat berikutnya. Satu pengirim hanya boleh punya satu draf pada thread subject itu.
 - Lampiran: PDF, JPEG, atau PNG. Ukuran mengikuti `DOCUMENT_UPLOAD_MAX_MB`. Paling banyak 10 file.
 - Setelah Send, surat terkunci: tidak diubah dan tidak dihapus. Draf boleh diubah dan dihapus, dan tidak membuat notifikasi.

@@ -364,6 +364,11 @@ type MessageAttachment {
   url: String
 }
 
+type MessageAttachmentLimits {
+  maxBytes: Float!
+  maxCount: Int!
+}
+
 type MessageDetail {
   attachments: [MessageAttachment!]!
   body: String!
@@ -732,6 +737,7 @@ type Query {
   mediaFindAll: [MediaObject!]!
   mediaFindUrl(bucket: String!, key: String!): String!
   messageRecipientsFindAllPaginated(paginationInput: MessageRecipientPaginationInput): MessageRecipientPaginationResponse!
+  messagesAttachmentLimits: MessageAttachmentLimits!
   messagesFindAllPaginated(paginationInput: MessageThreadPaginationInput): MessageThreadPaginationResponse!
   messagesFindThread(threadId: ID!): MessageThreadDetail!
   notificationsCountUnread: Int!

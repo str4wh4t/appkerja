@@ -34,7 +34,12 @@ const deleteDialog = ref(false);
 const previewDialog = ref(false);
 const folderName = ref('');
 const folderForm = ref<{ validate: () => Promise<{ valid: boolean }>; resetValidation: () => void } | null>(null);
-const nameRules = [(value: string) => !!String(value || '').trim() || 'Name is required', (value: string) => !/[\/\\]/.test(value || '') || 'Name cannot contain a slash'];
+const nameRules = [
+  (value: string) => !!String(value || '').trim() || 'Name is required',
+  (value: string) => String(value || '').trim().length <= 160 || 'Name must be at most 160 characters',
+  (value: string) => !['.', '..'].includes(String(value || '').trim()) || 'Name cannot be . or ..',
+  (value: string) => !/[\/\\\x00-\x1f]/.test(String(value || '').trim()) || 'Name cannot contain slashes or control characters',
+];
 const selected = ref<MediaObject | null>(null);
 const selectedName = computed(() => selected.value?.fileName || selected.value?.key.split('/').filter(Boolean).pop() || '—');
 const selectedIsFolder = computed(() => Boolean(selected.value?.key.endsWith('/')));

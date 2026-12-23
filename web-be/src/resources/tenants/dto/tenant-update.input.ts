@@ -16,6 +16,7 @@ export class TenantUpdateInput {
   @Field({ nullable: true })
   @IsOptional()
   @IsString()
+  @Matches(/\S/, { message: 'Name is required.' })
   @MaxLength(255)
   name?: string;
 

@@ -16,6 +16,7 @@ export class TenantCreateInput {
   @Field()
   @IsNotEmpty()
   @IsString()
+  @Matches(/\S/, { message: 'Name is required.' })
   @MaxLength(255)
   name: string;
 

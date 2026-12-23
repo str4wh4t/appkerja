@@ -102,6 +102,17 @@ const THREADS_QUERY = gql`
   }
 `;
 
+const ATTACHMENT_LIMITS_QUERY = gql`
+  query MessagesAttachmentLimits {
+    messagesAttachmentLimits { maxCount maxBytes }
+  }
+`;
+
+export const getMessageAttachmentLimits = () =>
+  gqlQuery<{ messagesAttachmentLimits: { maxCount: number; maxBytes: number } }>(
+    ATTACHMENT_LIMITS_QUERY,
+  );
+
 const THREAD_QUERY = gql`
   query MessagesFindThread($threadId: ID!) {
     messagesFindThread(threadId: $threadId) {

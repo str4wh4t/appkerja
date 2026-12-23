@@ -39,6 +39,27 @@ describe('MessagesService rules', () => {
     );
   });
 
+  it('validates draft subject and body after trimming before saving', async () => {
+    const service = makeService();
+    (service as any).assertSenderCanMail = async () => {};
+    (service as any).assertRecipientCanReceive = async () => {};
+    (service as any).resolveUploads = async () => {
+      throw new Error('valid draft reached upload processing');
+    };
+    const draft = { recipientId: 'user-b', subject: 'Hello', body: 'Message' };
+
+    await expect(service.saveDraft(sessionUser(), { ...draft, subject: '   ' }))
+      .rejects.toThrow('Subject is required.');
+    await expect(service.saveDraft(sessionUser(), { ...draft, body: '   ' }))
+      .rejects.toThrow('Message body is required.');
+    await expect(service.saveDraft(sessionUser(), { ...draft, subject: 'x'.repeat(201) }))
+      .rejects.toThrow('Subject must be at most 200 characters.');
+    await expect(service.saveDraft(sessionUser(), { ...draft, body: 'x'.repeat(10001) }))
+      .rejects.toThrow('Message body must be at most 10000 characters.');
+    await expect(service.saveDraft(sessionUser(), draft))
+      .rejects.toThrow('valid draft reached upload processing');
+  });
+
   it('keeps the thread subject on reply and ignores a new subject', () => {
     const service = makeService();
     expect(

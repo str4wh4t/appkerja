@@ -24,6 +24,8 @@ export class UnitCreateInput {
   @Field()
   @IsNotEmpty()
   @IsString()
+  @Matches(/\S/, { message: 'Name is required.' })
+  @MaxLength(100)
   name: string;
 
   @Field({ nullable: true })

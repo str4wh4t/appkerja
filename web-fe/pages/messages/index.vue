@@ -4,6 +4,7 @@ import { BrandTelegramIcon } from "vue-tabler-icons";
 import {
   deleteMessageDraft,
   getMessageRecipients,
+  getMessageAttachmentLimits,
   getMessageThread,
   getMessageThreads,
   markMessageAsRead,
@@ -60,6 +61,8 @@ const composeRecipientId = ref<string | null>(null);
 const composeSubject = ref("");
 const composeBody = ref("");
 const composeFiles = ref<File[]>([]);
+const composeExistingAttachmentCount = ref(0);
+const attachmentLimits = ref<{ maxCount: number; maxBytes: number } | null>(null);
 const composeSaving = ref(false);
 const recipientSearch = ref("");
 const recipients = ref<MessageParty[]>([]);
@@ -83,15 +86,6 @@ const replyBodyRules = [
 const composeFormRef = ref<{
   validate: () => Promise<{ valid: boolean }>;
   resetValidation: () => void;
-} | null>(null);
-const composeRecipientFieldRef = ref<{
-  validate: () => Promise<string[]>;
-} | null>(null);
-const composeSubjectFieldRef = ref<{
-  validate: () => Promise<string[]>;
-} | null>(null);
-const composeBodyFieldRef = ref<{
-  validate: () => Promise<string[]>;
 } | null>(null);
 const composeRecipientRules = [
   (v: string | null) => !!v || "Recipient is required",
@@ -183,12 +177,35 @@ const pickFiles = (target: "compose" | "reply") => {
   else replyFileInput.value?.click();
 };
 
-const onFilesPicked = (event: Event, target: "compose" | "reply") => {
+const onFilesPicked = async (event: Event, target: "compose" | "reply") => {
   const input = event.target as HTMLInputElement;
   const picked = Array.from(input.files || []);
+  input.value = "";
+  if (!picked.length) return;
+  try {
+    if (!attachmentLimits.value) {
+      const response = await getMessageAttachmentLimits();
+      attachmentLimits.value = response.data?.messagesAttachmentLimits ?? null;
+    }
+    const limits = attachmentLimits.value;
+    if (!limits) throw new Error("Attachment limits are unavailable. Please try again.");
+    const current = target === "compose" ? composeFiles.value : replyFiles.value;
+    const existing = target === "compose" ? composeExistingAttachmentCount.value : 0;
+    if (existing + current.length + picked.length > limits.maxCount) {
+      throw new Error(`A message can have at most ${limits.maxCount} attachments.`);
+    }
+    if (picked.some((file) => !["application/pdf", "image/jpeg", "image/png"].includes(file.type.toLowerCase().trim()))) {
+      throw new Error("Attachment must be a PDF, JPEG, or PNG file.");
+    }
+    if (picked.some((file) => file.size > limits.maxBytes)) {
+      throw new Error(`File size must not exceed ${limits.maxBytes / (1024 * 1024)} MB.`);
+    }
+  } catch (error: any) {
+    showErrorSnack("Unable to add attachments", error?.message);
+    return;
+  }
   if (target === "compose") composeFiles.value = [...composeFiles.value, ...picked];
   else replyFiles.value = [...replyFiles.value, ...picked];
-  input.value = "";
 };
 
 const removePickedFile = (target: "compose" | "reply", index: number) => {
@@ -372,6 +389,7 @@ const loadRecipients = async (term = "") => {
 const openCompose = async (draft?: MessageThreadListItem) => {
   composeOpening.value = true;
   composeFiles.value = [];
+  composeExistingAttachmentCount.value = 0;
   recipientSearch.value = "";
   composeDraftId.value = draft?.draftId || undefined;
   composeRecipientId.value = draft?.counterpart.id ?? null;
@@ -385,6 +403,7 @@ const openCompose = async (draft?: MessageThreadListItem) => {
         const detail = result.data?.messagesFindThread;
         const draftMessage = detail?.messages.find((item) => item.status === "draft");
         if (draftMessage) {
+          composeExistingAttachmentCount.value = draftMessage.attachments.length;
           composeDraftId.value = draftMessage.id;
           composeRecipientId.value = draftMessage.recipientId;
           if (detail?.counterpart?.id === draftMessage.recipientId) {
@@ -413,22 +432,8 @@ const validateCompose = async () => {
   return Boolean(result?.valid);
 };
 
-const validateComposeDraft = async () => {
-  const recipientErrors = (await composeRecipientFieldRef.value?.validate()) ?? [];
-  const subject = String(composeSubject.value || "").trim();
-  const body = String(composeBody.value || "").trim();
-  if (subject.length > 200) await composeSubjectFieldRef.value?.validate();
-  if (body.length > 10000) await composeBodyFieldRef.value?.validate();
-  return (
-    Boolean(composeRecipientId.value) &&
-    recipientErrors.length === 0 &&
-    subject.length <= 200 &&
-    body.length <= 10000
-  );
-};
-
 const saveDraft = async () => {
-  if (!(await validateComposeDraft())) return;
+  if (!(await validateCompose())) return;
   composeSaving.value = true;
   try {
     await saveMessageDraft({
@@ -920,7 +925,6 @@ const sentMessages = computed(
           @submit.prevent="sendCompose"
         >
           <v-autocomplete
-            ref="composeRecipientFieldRef"
             v-model="composeRecipientId"
             v-model:search="recipientSearch"
             :items="recipients"
@@ -937,7 +941,6 @@ const sentMessages = computed(
             class="mb-3"
           />
           <v-text-field
-            ref="composeSubjectFieldRef"
             v-model="composeSubject"
             label="Subject"
             color="primary"
@@ -948,7 +951,6 @@ const sentMessages = computed(
             class="mb-3"
           />
           <v-textarea
-            ref="composeBodyFieldRef"
             v-model="composeBody"
             label="Message"
             color="primary"

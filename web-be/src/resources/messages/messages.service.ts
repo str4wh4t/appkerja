@@ -124,17 +124,6 @@ export class MessagesService {
     }
   }
 
-  assertDraftText(subject: string, body: string): void {
-    if (subject.length > MESSAGE_SUBJECT_MAX) {
-      throw new BadRequestException('Subject must be at most 200 characters.');
-    }
-    if (body.length > MESSAGE_BODY_MAX) {
-      throw new BadRequestException(
-        'Message body must be at most 10000 characters.',
-      );
-    }
-  }
-
   requireSession(user: User): { userId: string; tenantId: string } {
     const tenantId = String(user.activeTenantId ?? '').trim();
     const role = String(user.activeRoleCode ?? '').trim();
@@ -712,7 +701,7 @@ export class MessagesService {
     await this.assertRecipientCanReceive(input.recipientId, tenantId, viewer.id);
     const subject = this.normalizeSubject(input.subject);
     const body = this.normalizeBody(input.body);
-    this.assertDraftText(subject, body);
+    this.assertSendableText(subject, body);
     const files = await this.resolveUploads(input.attachments);
 
     let draft: Message | null = null;

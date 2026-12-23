@@ -6,6 +6,7 @@
 - `web-fe` adalah aplikasi Nuxt 3/Vue 3 dengan Vuetify, Pinia, dan Apollo GraphQL. `web-be` adalah API NestJS/GraphQL dengan TypeORM dan PostgreSQL. `mobile` dan `desktop` adalah direktori kanal lain; periksa isinya sebelum mengasumsikan status implementasinya.
 - Pertahankan perubahan pengguna yang sudah ada. Jangan commit kecuali diminta. Jangan menjalankan seeder atau menghapus `node_modules` kecuali diminta.
 - Saat perilaku berubah, perbarui dokumentasi topik yang sesuai bersama perubahan kode. Jangan mencatat rahasia, dugaan, atau status tugas sementara sebagai aturan permanen.
+- Validasi bisnis dan keamanan wajib ditegakkan di backend untuk setiap jalur API; frontend mengulangi aturan yang sama untuk umpan balik pengguna. Jangan mengandalkan validasi frontend, atribut HTML, atau batas database sebagai pengganti validasi backend. Lihat `web-be/docs/VALIDATION-AUDIT.md` dan tinjau ulang create, update, dan alur alternatif saat mengubah aturan.
 
 ## Backend
 

@@ -12,7 +12,11 @@ import {
 @InputType()
 export class UserCreateInput {
   @Field()
+  @IsString()
   @IsNotEmpty()
+  @MinLength(3)
+  @MaxLength(100)
+  @Matches(/^[a-zA-Z0-9._-]+$/)
   username: string;
 
   @Field()
@@ -30,6 +34,7 @@ export class UserCreateInput {
   @Field({ nullable: true })
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   lastName?: string;
 
   @Field()

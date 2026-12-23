@@ -20,6 +20,7 @@ export class UsersOwnUpdateProfileInput {
   @Field(() => String, { nullable: true })
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   lastName?: string;
 
   @Field()
