@@ -117,8 +117,7 @@ Keputusan yang mengubah perilaku frontend dicatat di dokumen yang sesuai pada sa
 ## 5) Catatan Operasional Development
 
 - Build semua service wajib dijalankan di lingkungan Docker service terkait, bukan memakai toolchain native host. Untuk frontend, dari `web-fe` gunakan `docker compose --profile prod build app`. Aturan monorepo dan perintah backend dicatat di root `README.md` serta `web-be/docs/README.md`.
-- Jika dependency baru tidak terbaca di container dev:
-  - lakukan rebuild `docker compose --profile dev down && docker compose --profile dev up -d --build`.
+- Frontend memakai Bun dan `bun.lock`, selaras dengan backend. Container dev memasang dependency ke direktori project yang di-bind-mount, tanpa named volume khusus `node_modules`; entrypoint selalu menjalankan `bun install` saat container mulai. Jika dependency berubah, startup berikutnya akan menyelaraskan dependency dari lockfile. Untuk memperbarui image dev, jalankan `docker compose --profile dev up -d --build app-dev`.
 - Jika error middleware named tidak terbaca pada runtime:
   - gunakan inline middleware per page sebagai fallback aman.
 

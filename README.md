@@ -32,16 +32,16 @@ Contoh:
 
 ```bash
 cd web-fe
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 atau
 
 ```bash
 cd web-be
-npm install
-npm run start:dev
+bun install
+bun run start:dev
 ```
 
 ## Build dan Verifikasi
