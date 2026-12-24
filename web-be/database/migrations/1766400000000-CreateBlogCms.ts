@@ -17,7 +17,6 @@ export class CreateBlogCms1766400000000 implements MigrationInterface {
         "description" text,
         "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
-        "deletedAt" TIMESTAMPTZ,
         "parentId" uuid,
         "isDefault" boolean NOT NULL DEFAULT false,
         CONSTRAINT "blog_categories_tenantId_fkey"
@@ -43,7 +42,6 @@ export class CreateBlogCms1766400000000 implements MigrationInterface {
         "slug" varchar(100) NOT NULL,
         "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
-        "deletedAt" TIMESTAMPTZ,
         CONSTRAINT "blog_tags_tenantId_fkey"
           FOREIGN KEY ("tenantId") REFERENCES "public"."tenants"("id") ON DELETE CASCADE,
         CONSTRAINT "blog_tags_tenant_slug_key" UNIQUE ("tenantId", "slug")

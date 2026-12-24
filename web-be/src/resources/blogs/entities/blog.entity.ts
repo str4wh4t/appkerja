@@ -64,7 +64,7 @@ export class Blog {
   @Field(() => String, { nullable: true })
   thumbnailUrl?: string | null;
 
-  @Field()
+  @Field(() => String)
   @Column({ type: 'varchar', length: 20, nullable: false, default: 'draft' })
   status: BlogStatus;
 
@@ -102,7 +102,7 @@ export class Blog {
   @Field(() => [BlogImage])
   images: BlogImage[];
 
-  @Field()
+  @Field(() => String)
   @Column({ type: 'varchar', length: 20, nullable: false, default: 'idle' })
   imageGenerateStatus: BlogImageGenerateStatus;
 

@@ -27,8 +27,4 @@ export class BlogTagPaginationInput {
   @IsBoolean()
   descending?: boolean = true;
 
-  @Field({ nullable: true, defaultValue: false })
-  @IsOptional()
-  @IsBoolean()
-  isDeleted?: boolean = false;
 }

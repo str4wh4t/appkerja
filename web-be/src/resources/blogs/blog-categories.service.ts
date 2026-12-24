@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, IsNull, Not, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { BlogCategory } from './entities/blog-category.entity.js';
 import { BlogsAccessService } from './blogs-access.service.js';
 import {
@@ -53,11 +53,11 @@ export class BlogCategoriesService {
     const parents = await manager.query(
       `WITH RECURSIVE ancestors AS (
          SELECT id, "parentId", ARRAY[id] AS path FROM blog_categories
-           WHERE id = $1 AND "tenantId" = $2 AND "deletedAt" IS NULL
+           WHERE id = $1 AND "tenantId" = $2
          UNION ALL
          SELECT c.id, c."parentId", a.path || c.id FROM blog_categories c
            JOIN ancestors a ON c.id = a."parentId"
-           WHERE c."tenantId" = $2 AND c."deletedAt" IS NULL AND NOT c.id = ANY(a.path)
+           WHERE c."tenantId" = $2 AND NOT c.id = ANY(a.path)
        ) SELECT id FROM ancestors`,
       [parentId, tenantId],
     ) as Array<{ id: string }>;
@@ -68,7 +68,7 @@ export class BlogCategoriesService {
   }
 
   async requireDefault(tenantId: string): Promise<BlogCategory> {
-    const row = await this.categoryRepository.findOne({ where: { tenantId, isDefault: true, deletedAt: IsNull() } });
+    const row = await this.categoryRepository.findOne({ where: { tenantId, isDefault: true } });
     if (!row) throw new BadRequestException('Default category Articles is not available.');
     return row;
   }
@@ -76,16 +76,13 @@ export class BlogCategoriesService {
   async findOne(
     id: string,
     tenantId: string | null | undefined,
-    isDeleted = false,
   ): Promise<BlogCategory | null> {
     const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
     return this.categoryRepository.findOne({
       where: {
         id,
         tenantId: activeTenantId,
-        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
       },
-      ...(isDeleted ? { withDeleted: true } : {}),
     });
   }
 
@@ -96,17 +93,11 @@ export class BlogCategoriesService {
     search?: string,
     sortBy = 'createdAt',
     descending = true,
-    isDeleted = false,
   ) {
     const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
     const skip = (page - 1) * limit;
     const qb = this.categoryRepository.createQueryBuilder('category');
-    if (isDeleted) {
-      qb.withDeleted().where('category.deletedAt IS NOT NULL');
-    } else {
-      qb.where('category.deletedAt IS NULL');
-    }
-    qb.andWhere('category.tenantId = :tenantId', { tenantId: activeTenantId });
+    qb.where('category.tenantId = :tenantId', { tenantId: activeTenantId });
     if (search) {
       qb.andWhere(
         '(category.name ILIKE :search OR category.slug ILIKE :search OR category.description ILIKE :search)',
@@ -175,7 +166,7 @@ export class BlogCategoriesService {
     return this.categoryRepository.manager.transaction(async (manager) => {
     await this.lockTree(manager, activeTenantId);
     const repo = manager.getRepository(BlogCategory);
-    const existing = await repo.findOne({ where: { id, tenantId: activeTenantId, deletedAt: IsNull() } });
+    const existing = await repo.findOne({ where: { id, tenantId: activeTenantId } });
     if (!existing) return null;
     if (existing.isDefault) throw new BadRequestException('The default category cannot be changed.');
     const patch: Partial<BlogCategory> = {};
@@ -205,7 +196,7 @@ export class BlogCategoriesService {
       }
       throw err;
     }
-    return repo.findOne({ where: { id, tenantId: activeTenantId, deletedAt: IsNull() } });
+    return repo.findOne({ where: { id, tenantId: activeTenantId } });
     });
   }
 
@@ -214,10 +205,10 @@ export class BlogCategoriesService {
     await this.categoryRepository.manager.transaction(async (manager) => {
       await this.lockTree(manager, activeTenantId);
       const repo = manager.getRepository(BlogCategory);
-      const existing = await repo.findOne({ where: { id, tenantId: activeTenantId, deletedAt: IsNull() } });
+      const existing = await repo.findOne({ where: { id, tenantId: activeTenantId } });
       if (!existing) throw new NotFoundException('Category not found.');
       if (existing.isDefault) throw new BadRequestException('The default category cannot be deleted.');
-      const fallback = await repo.findOne({ where: { tenantId: activeTenantId, isDefault: true, deletedAt: IsNull() } });
+      const fallback = await repo.findOne({ where: { tenantId: activeTenantId, isDefault: true } });
       if (!fallback) throw new BadRequestException('Default category Articles is not available.');
       await manager.query('UPDATE blogs SET "categoryId" = $1 WHERE "tenantId" = $2 AND "categoryId" = $3', [fallback.id, activeTenantId, id]);
       await repo.update({ tenantId: activeTenantId, parentId: id }, { parentId: existing.parentId || fallback.id });
@@ -230,7 +221,7 @@ export class BlogCategoriesService {
     tenantId: string,
   ): Promise<BlogCategory> {
     const row = await this.categoryRepository.findOne({
-      where: { id, tenantId, deletedAt: IsNull() },
+      where: { id, tenantId },
     });
     if (!row) {
       throw new NotFoundException('Category not found.');

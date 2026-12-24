@@ -156,7 +156,7 @@ export class BlogsService {
     const [categories, authors, links, images] = await Promise.all([
       categoryIds.length
         ? this.categoryRepository.find({
-            where: { id: In(categoryIds), tenantId, deletedAt: IsNull() },
+            where: { id: In(categoryIds), tenantId },
           })
         : Promise.resolve([] as BlogCategory[]),
       this.userRepository.find({
@@ -169,7 +169,7 @@ export class BlogsService {
     const tagIds = [...new Set(links.map((link) => link.tagId))];
     const tags = tagIds.length
       ? await this.tagRepository.find({
-          where: { id: In(tagIds), tenantId, deletedAt: IsNull() },
+          where: { id: In(tagIds), tenantId },
         })
       : [];
     const categoryById = new Map(categories.map((row) => [row.id, row]));
@@ -273,7 +273,11 @@ export class BlogsService {
     const sortField = allowedSortFields.includes(sortBy) ? sortBy : 'createdAt';
     const total = await qb.getCount();
     const data = await qb
-      .orderBy(`blog.${sortField}`, descending ? 'DESC' : 'ASC')
+      .orderBy(
+        `blog.${sortField}`,
+        descending ? 'DESC' : 'ASC',
+        sortField === 'publishedAt' ? 'NULLS LAST' : undefined,
+      )
       .skip(skip)
       .take(limit)
       .getMany();
@@ -367,6 +371,33 @@ export class BlogsService {
       }
       throw err;
     }
+  }
+
+  async duplicate(id: string, user: User): Promise<Blog> {
+    const tenantId = await this.blogsAccess.assertDefaultTenant(user.activeTenantId);
+    const source = await this.findOne(id, tenantId);
+    if (!source) throw new BadRequestException('Blog not found.');
+    const copySuffix = ' (Copy)';
+    const title = `${source.title.slice(0, Math.max(0, BLOG_TITLE_MAX - copySuffix.length))}${copySuffix}`;
+    const baseSlug = this.normalizeSlug(`${source.slug}-copy`, title);
+    let slug = baseSlug;
+    for (let suffix = 2; await this.blogRepository.findOne({ where: { tenantId, slug }, withDeleted: true }); suffix += 1) {
+      const suffixText = `-${suffix}`;
+      slug = `${baseSlug.slice(0, BLOG_SLUG_MAX - suffixText.length)}${suffixText}`;
+    }
+    return this.create({
+      title,
+      slug,
+      excerpt: source.excerpt || undefined,
+      content: source.content,
+      categoryId: source.categoryId,
+      tagIds: (source.tags || []).map((tag) => tag.id),
+      status: 'draft',
+      featured: false,
+      publishedAt: null,
+      seoTitle: source.seoTitle || undefined,
+      seoDescription: source.seoDescription || undefined,
+    }, user);
   }
 
   async saveWithImage(
@@ -468,11 +499,16 @@ export class BlogsService {
       patch.seoDescription = String(input.seoDescription || '').trim() || null;
     }
     const nextStatus = this.parseStatus(input.status, existing.status);
-    this.assertPublishPermission(user, nextStatus, existing.status);
     const nextPublishedAt =
       input.publishedAt !== undefined
         ? this.parsePublishedAt(input.publishedAt)
         : existing.publishedAt;
+    const publishedAtChanged =
+      input.publishedAt !== undefined &&
+      nextPublishedAt?.getTime() !== existing.publishedAt?.getTime();
+    if (nextStatus !== existing.status || publishedAtChanged) {
+      this.assertPublishPermission(user, nextStatus, existing.status);
+    }
     const schedule = this.resolveSchedule(nextStatus, nextPublishedAt);
     patch.status = schedule.status;
     patch.publishedAt = schedule.publishedAt;
@@ -495,6 +531,43 @@ export class BlogsService {
       );
     }
     return this.findOne(id, activeTenantId);
+  }
+
+  async publish(id: string, user: User): Promise<Blog | null> {
+    const existing = await this.findOne(id, user.activeTenantId);
+    if (!existing) return null;
+    this.assertPublishPermission(user, 'published', existing.status);
+    if (existing.status === 'published') return existing;
+    await this.blogRepository.update(id, {
+      status: 'published',
+      publishedAt: new Date(),
+    });
+    return this.findOne(id, existing.tenantId);
+  }
+
+  async unpublish(id: string, user: User): Promise<Blog | null> {
+    const existing = await this.findOne(id, user.activeTenantId);
+    if (!existing) return null;
+    this.assertPublishPermission(user, 'draft', existing.status);
+    if (existing.status === 'draft' && existing.publishedAt == null) return existing;
+    await this.blogRepository.update(id, {
+      status: 'draft',
+      publishedAt: null,
+    });
+    return this.findOne(id, existing.tenantId);
+  }
+
+  async setFeatured(
+    id: string,
+    featured: boolean,
+    tenantId: string | null | undefined,
+  ): Promise<Blog | null> {
+    const existing = await this.findOne(id, tenantId);
+    if (!existing) return null;
+    if (existing.featured !== featured) {
+      await this.blogRepository.update(id, { featured });
+    }
+    return this.findOne(id, existing.tenantId);
   }
 
   async remove(id: string, tenantId: string | null | undefined): Promise<void> {

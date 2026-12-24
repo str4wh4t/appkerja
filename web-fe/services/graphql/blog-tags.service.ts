@@ -33,8 +33,8 @@ const TAGS_PAGINATED_QUERY = gql`
 `;
 
 const TAG_ONE_QUERY = gql`
-  query BlogTagsFindOne($id: ID!, $isDeleted: Boolean) {
-    blogTagsFindOne(id: $id, isDeleted: $isDeleted) {
+  query BlogTagsFindOne($id: ID!) {
+    blogTagsFindOne(id: $id) {
       ${TAG_FIELDS}
     }
   }
@@ -72,7 +72,6 @@ export const getBlogTagsPaginated = async (
   search?: string,
   sortBy?: string,
   descending?: boolean,
-  isDeleted?: boolean,
 ) => {
   return gqlQuery<{
     blogTagsFindAllPaginated: {
@@ -86,15 +85,13 @@ export const getBlogTagsPaginated = async (
       search: search || undefined,
       sortBy: sortBy || undefined,
       descending,
-      isDeleted: Boolean(isDeleted),
     },
   });
 };
 
-export const getBlogTagById = async (id: string, isDeleted = false) => {
+export const getBlogTagById = async (id: string) => {
   return gqlQuery<{ blogTagsFindOne: BlogTagRow | null }>(TAG_ONE_QUERY, {
     id,
-    isDeleted,
   });
 };
 

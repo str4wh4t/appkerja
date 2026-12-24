@@ -135,7 +135,6 @@ const loadRows = async () => {
       String(tableSearch.value || "").trim(),
       sortBy.value,
       descending.value,
-      false,
     );
     const payload = response.data?.blogCategoriesFindAllPaginated;
     rows.value = payload?.data ?? [];
@@ -205,7 +204,7 @@ const goView = async (id: string) => {
   viewDialog.value = true;
   viewLoading.value = true;
   try {
-    const res = await getBlogCategoryById(id, false);
+    const res = await getBlogCategoryById(id);
     if (!res.data?.blogCategoriesFindOne) throw new Error("Category not found.");
     selected.value = res.data.blogCategoriesFindOne;
   } catch (error: any) {

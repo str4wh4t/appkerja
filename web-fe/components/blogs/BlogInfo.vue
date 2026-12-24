@@ -5,6 +5,9 @@ import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader
 import {
   generateBlogImages,
   getBlogById,
+  publishBlogById,
+  setBlogFeaturedById,
+  unpublishBlogById,
   type BlogRow,
 } from "@/services/graphql/blogs.service";
 import {
@@ -25,10 +28,16 @@ const router = useRouter();
 const isLoading = ref(true);
 const formError = ref("");
 const canUpdate = ref(false);
+const canPublish = ref(false);
 const record = ref<BlogRow | null>(null);
 const viewTab = ref("content");
 const generateError = ref("");
 const generateSubmitting = ref(false);
+const actionSubmitting = ref(false);
+const actionKind = ref<"publish" | "unpublish" | "featured" | "">("");
+const actionError = ref("");
+const actionSuccess = ref(false);
+const actionSuccessText = ref("");
 const previewImage = ref<{ url: string; label: string; kind: string } | null>(null);
 const isPreviewDetailsOpen = ref(false);
 let generatePollTimer: ReturnType<typeof setInterval> | null = null;
@@ -167,6 +176,9 @@ const queueGenerate = async () => {
 };
 
 const pageSubtitle = computed(() => record.value?.title?.trim() || "Blog details");
+const canManagePublication = computed(
+  () => !props.trashed && canPublish.value && !!record.value,
+);
 const breadcrumbs = [
   { title: "Blogs", to: "/blogs", disabled: false },
   { title: "View", disabled: true },
@@ -220,6 +232,48 @@ const goEdit = () => {
   router.push(`/blogs/${props.recordId}/edit`);
 };
 
+const changePublication = async () => {
+  const row = record.value;
+  if (!row || !canManagePublication.value || actionSubmitting.value) return;
+  actionError.value = "";
+  actionSuccess.value = false;
+  const shouldPublish = row.status !== "published";
+  actionKind.value = shouldPublish ? "publish" : "unpublish";
+  actionSubmitting.value = true;
+  try {
+    if (shouldPublish) await publishBlogById(row.id);
+    else await unpublishBlogById(row.id);
+    await loadBlog(true);
+    actionSuccessText.value = shouldPublish ? "Blog has been published." : "Blog has been unpublished.";
+    actionSuccess.value = true;
+  } catch (error: any) {
+    actionError.value = error?.message || (shouldPublish ? "Blog could not be published." : "Blog could not be unpublished.");
+  } finally {
+    actionSubmitting.value = false;
+    actionKind.value = "";
+  }
+};
+
+const toggleFeatured = async () => {
+  const row = record.value;
+  if (!row || !canUpdate.value || actionSubmitting.value) return;
+  actionError.value = "";
+  actionSuccess.value = false;
+  actionKind.value = "featured";
+  actionSubmitting.value = true;
+  try {
+    await setBlogFeaturedById(row.id, !row.featured);
+    await loadBlog(true);
+    actionSuccessText.value = row.featured ? "Blog is no longer featured." : "Blog has been featured.";
+    actionSuccess.value = true;
+  } catch (error: any) {
+    actionError.value = error?.message || "Featured status could not be updated.";
+  } finally {
+    actionSubmitting.value = false;
+    actionKind.value = "";
+  }
+};
+
 onMounted(async () => {
   const id = props.recordId.trim();
   if (!id) {
@@ -236,6 +290,7 @@ onMounted(async () => {
       return;
     }
     canUpdate.value = !props.trashed && hasPermission(codes, "blogs.update");
+    canPublish.value = hasPermission(codes, "blogs.publish");
     await loadBlog();
   } catch (error: any) {
     formError.value = error?.message || "Failed to load blog details.";
@@ -269,6 +324,9 @@ onBeforeUnmount(stopGeneratePoll);
     </div>
 
     <template v-else-if="record">
+      <v-alert v-if="actionError" type="error" variant="tonal" density="compact" class="mx-6 mt-4" rounded="md">
+        {{ actionError }}
+      </v-alert>
       <v-tabs
         v-model="viewTab"
         bg-color="transparent"
@@ -426,6 +484,30 @@ onBeforeUnmount(stopGeneratePoll);
       <v-btn
         v-if="canUpdate && record"
         variant="tonal"
+        :color="record.featured ? 'secondary' : 'info'"
+        class="rounded-pill px-4"
+        :prepend-icon="record.featured ? 'mdi-star-off-outline' : 'mdi-star-outline'"
+        :disabled="actionSubmitting"
+        :loading="actionKind === 'featured'"
+        @click="toggleFeatured"
+      >
+        {{ record.featured ? 'Remove featured' : 'Set featured' }}
+      </v-btn>
+      <v-btn
+        v-if="canManagePublication"
+        variant="tonal"
+        :color="record.status === 'published' ? 'error' : 'success'"
+        class="rounded-pill px-4"
+        :prepend-icon="record.status === 'published' ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+        :disabled="actionSubmitting"
+        :loading="actionKind === (record.status === 'published' ? 'unpublish' : 'publish')"
+        @click="changePublication"
+      >
+        {{ record.status === 'published' ? 'Unpublish' : 'Publish' }}
+      </v-btn>
+      <v-btn
+        v-if="canUpdate && record"
+        variant="tonal"
         color="warning"
         class="rounded-pill px-4"
         prepend-icon="mdi-pencil"
@@ -435,6 +517,10 @@ onBeforeUnmount(stopGeneratePoll);
       </v-btn>
     </v-card-actions>
   </v-card>
+
+  <v-snackbar v-model="actionSuccess" location="top right" color="success" rounded="pill" timeout="2500">
+    {{ actionSuccessText }}
+  </v-snackbar>
 
   <v-overlay
     v-model="isPreviewOpen"

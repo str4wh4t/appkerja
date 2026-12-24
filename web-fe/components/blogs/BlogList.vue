@@ -5,6 +5,7 @@ import { getBlogCategoriesPaginated, type BlogCategoryRow } from "@/services/gra
 import {
   deleteBlogById,
   generateBlogImages,
+  duplicateBlogById,
   getBlogsPaginated,
   restoreBlogById,
   type BlogRow,
@@ -97,7 +98,7 @@ const canUpdate = computed(() => hasPermission(permissionCodes.value, "blogs.upd
 const canDelete = computed(() => hasPermission(permissionCodes.value, "blogs.delete"));
 const canRestore = computed(() => hasPermission(permissionCodes.value, "blogs.restore"));
 const hasAnyActiveAction = computed(() =>
-  hasAnyPermission(permissionCodes.value, ["blogs.read", "blogs.update", "blogs.delete"]),
+  hasAnyPermission(permissionCodes.value, ["blogs.read", "blogs.create", "blogs.update", "blogs.delete"]),
 );
 const hasAnyDeletedAction = computed(() =>
   hasAnyPermission(permissionCodes.value, ["blogs.read", "blogs.restore"]),
@@ -152,6 +153,22 @@ const queueSelectedGenerate = async (ids: string[]) => {
     selectedBlogIds.value = [];
   } catch (error: any) {
     showErrorSnack("Generate images", error?.message || "Blog images could not be generated.");
+  }
+};
+
+const handleDuplicate = async (id: string) => {
+  actionLoading.value = true;
+  try {
+    const response = await duplicateBlogById(id);
+    const duplicate = response.data?.blogsDuplicate;
+    if (!duplicate?.id) throw new Error("The blog could not be duplicated.");
+    successMessage.value = `Draft copy “${duplicate.title}” created.`;
+    successSnackbar.value = true;
+    await loadBlogs();
+  } catch (error: any) {
+    showErrorSnack("Failed to duplicate blog", error?.message);
+  } finally {
+    actionLoading.value = false;
   }
 };
 
@@ -664,6 +681,15 @@ onBeforeUnmount(() => {
                         <v-list-item-title>Generate images</v-list-item-title>
                       </v-list-item>
                       <v-list-item
+                        v-if="canCreate"
+                        density="compact"
+                        min-height="30"
+                        @click="handleDuplicate(String(item.id || ''))"
+                      >
+                        <template #prepend><v-icon size="16" color="primary">mdi-content-duplicate</v-icon></template>
+                        <v-list-item-title>Duplicate</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item
                         v-if="canDelete"
                         density="compact"
                         min-height="30"
@@ -715,6 +741,7 @@ onBeforeUnmount(() => {
                               <v-list-item v-if="hasPermission(permissionCodes, 'blogs.read')" density="compact" min-height="30" @click="goView(row.id)"><template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template><v-list-item-title>View</v-list-item-title></v-list-item>
                               <v-list-item v-if="!isDeletedBlogList && canUpdate" density="compact" min-height="30" @click="handleEdit(row.id)"><template #prepend><v-icon size="16" color="warning">mdi-pencil</v-icon></template><v-list-item-title>Update</v-list-item-title></v-list-item>
                               <v-list-item v-if="!isDeletedBlogList && canUpdate" density="compact" min-height="30" @click="queueSelectedGenerate([row.id])"><template #prepend><v-icon size="16" color="info">mdi-image-multiple-outline</v-icon></template><v-list-item-title>Generate images</v-list-item-title></v-list-item>
+                              <v-list-item v-if="!isDeletedBlogList && canCreate" density="compact" min-height="30" @click="handleDuplicate(row.id)"><template #prepend><v-icon size="16" color="primary">mdi-content-duplicate</v-icon></template><v-list-item-title>Duplicate</v-list-item-title></v-list-item>
                               <v-list-item v-if="!isDeletedBlogList && canDelete" density="compact" min-height="30" @click="handleDelete(row.id)"><template #prepend><v-icon size="16" color="error">mdi-delete</v-icon></template><v-list-item-title>Delete</v-list-item-title></v-list-item>
                               <v-list-item v-if="isDeletedBlogList && canRestore" density="compact" min-height="30" @click="handleRestore(row.id)"><template #prepend><v-icon size="16" color="success">mdi-restore</v-icon></template><v-list-item-title>Restore</v-list-item-title></v-list-item>
                             </v-list>

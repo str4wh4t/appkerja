@@ -20,18 +20,8 @@ export class BlogCategoriesQuery {
   async findOne(
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID }) id: string,
-    @Args('isDeleted', {
-      type: () => Boolean,
-      nullable: true,
-      defaultValue: false,
-    })
-    isDeleted?: boolean,
   ): Promise<BlogCategory | null> {
-    return this.categoriesService.findOne(
-      id,
-      currentUser.activeTenantId,
-      Boolean(isDeleted),
-    );
+    return this.categoriesService.findOne(id, currentUser.activeTenantId);
   }
 
   @Query(() => BlogCategoryPaginationResponse, {
@@ -51,7 +41,6 @@ export class BlogCategoriesQuery {
       paginationInput?.search,
       paginationInput?.sortBy || 'createdAt',
       paginationInput?.descending ?? true,
-      paginationInput?.isDeleted ?? false,
     );
   }
 }

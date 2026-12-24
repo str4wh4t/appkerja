@@ -176,10 +176,10 @@ const onTitleInput = (value: string) => {
 };
 
 const loadOptions = async () => {
-  const tags = await getBlogTagsPaginated(1, 250, "", "name", false, false);
+  const tags = await getBlogTagsPaginated(1, 250, "", "name", false);
   const categoryRows: import("@/services/graphql/blog-categories.service").BlogCategoryRow[] = [];
   for (let page = 1; ; page++) {
-    const response = await getBlogCategoriesPaginated(page, 250, "", "name", false, false);
+    const response = await getBlogCategoriesPaginated(page, 250, "", "name", false);
     const result = response.data?.blogCategoriesFindAllPaginated;
     const batch = result?.data ?? [];
     categoryRows.push(...batch);
@@ -219,18 +219,22 @@ const loadRecord = async () => {
   slugTouched.value = true;
 };
 
-const payloadFromForm = () => ({
+const payloadFromForm = (includePublicationFields = true) => ({
   title: form.value.title.trim(),
   slug: form.value.slug.trim(),
   excerpt: form.value.excerpt.trim() || null,
   content: form.value.content,
   categoryId: form.value.categoryId || null,
   tagIds: form.value.tagIds,
-  status: form.value.status,
+  ...(includePublicationFields
+    ? {
+        status: form.value.status,
+        publishedAt: form.value.publishedAt
+          ? new Date(form.value.publishedAt).toISOString()
+          : null,
+      }
+    : {}),
   featured: form.value.featured,
-  publishedAt: form.value.publishedAt
-    ? new Date(form.value.publishedAt).toISOString()
-    : null,
   seoTitle: form.value.seoTitle.trim() || null,
   seoDescription: form.value.seoDescription.trim() || null,
 });
@@ -261,7 +265,7 @@ const submit = async () => {
     }
     if (!props.recordId) return;
     if (blogImageFile.value) await assertBlogJpegFile(blogImageFile.value);
-    await saveBlogWithImage(props.recordId, payloadFromForm(), blogImageFile.value, removeImagePending.value && !blogImageFile.value);
+    await saveBlogWithImage(props.recordId, payloadFromForm(canPublish.value), blogImageFile.value, removeImagePending.value && !blogImageFile.value);
     try {
       await loadRecord();
       rememberBaseline();
@@ -443,7 +447,7 @@ onMounted(async () => {
               variant="outlined"
               density="compact"
               hide-details="auto"
-              :disabled="!canPublish && form.status !== 'draft'"
+              :disabled="!canPublish"
             />
           </v-col>
           <v-col cols="12" md="4">
@@ -455,6 +459,7 @@ onMounted(async () => {
               variant="outlined"
               density="compact"
               hide-details="auto"
+              :disabled="!canPublish"
               hint="Required when status is Scheduled"
               persistent-hint
             />

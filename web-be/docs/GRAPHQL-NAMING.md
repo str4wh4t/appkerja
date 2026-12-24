@@ -38,7 +38,7 @@ Selalu set **`name`** eksplisit pada decorator:
 | Pola | Contoh |
 |------|--------|
 | CRUD | `achievementsCreate`, `achievementsUpdate`, `achievementsDelete`, `achievementsRestore` |
-| Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore` |
+| Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore`, `blogsPublish`, `blogsUnpublish`, `blogsSetFeatured` |
 | Relasi / utility | `usersAssignRoles`, `usersMoveTenant`, `rolesAssignPermissions`, `rolesAssignPermissionsForAllTenants`, `rolesExportPermissions`, `rolesImportPermissions`, `rolesExportRolePermissions`, `rolesImportRolePermissions`, `approvalStepHasRolesAssign`, `blogsBlogImageUpdate`, `blogsBlogImageDelete`, `blogsSeoImageUpdate`, `blogsSeoImageDelete`, `blogsImagesGenerate` |
 | Notifikasi | `approvalNotificationsMarkAsRead`, `approvalNotificationsMarkAllAsRead` |
 

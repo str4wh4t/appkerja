@@ -51,6 +51,16 @@ export class BlogsMutation {
     return this.blogsService.create(blogCreateInput, currentUser);
   }
 
+  @Mutation(() => Blog, { name: 'blogsDuplicate' })
+  @UseGuards(PermissionsGuard)
+  @Permissions('blogs.create')
+  async duplicate(
+    @CurrentUser() currentUser: User,
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Blog> {
+    return this.blogsService.duplicate(id, currentUser);
+  }
+
   @Mutation(() => Blog, { name: 'blogsUpdate', nullable: true })
   @UseGuards(PermissionsGuard)
   @Permissions('blogs.update')
@@ -60,6 +70,37 @@ export class BlogsMutation {
     @Args('blogUpdateInput') blogUpdateInput: BlogUpdateInput,
   ): Promise<Blog | null> {
     return this.blogsService.update(id, blogUpdateInput, currentUser);
+  }
+
+  @Mutation(() => Blog, { name: 'blogsPublish', nullable: true })
+  @UseGuards(PermissionsGuard)
+  @Permissions('blogs.publish')
+  async publish(
+    @CurrentUser() currentUser: User,
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Blog | null> {
+    return this.blogsService.publish(id, currentUser);
+  }
+
+  @Mutation(() => Blog, { name: 'blogsUnpublish', nullable: true })
+  @UseGuards(PermissionsGuard)
+  @Permissions('blogs.publish')
+  async unpublish(
+    @CurrentUser() currentUser: User,
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Blog | null> {
+    return this.blogsService.unpublish(id, currentUser);
+  }
+
+  @Mutation(() => Blog, { name: 'blogsSetFeatured', nullable: true })
+  @UseGuards(PermissionsGuard)
+  @Permissions('blogs.update')
+  async setFeatured(
+    @CurrentUser() currentUser: User,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('featured', { type: () => Boolean }) featured: boolean,
+  ): Promise<Blog | null> {
+    return this.blogsService.setFeatured(id, featured, currentUser.activeTenantId);
   }
 
   @Mutation(() => Boolean, { name: 'blogsDelete' })

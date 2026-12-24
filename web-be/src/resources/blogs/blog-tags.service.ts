@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { BlogTag } from './entities/blog-tag.entity.js';
 import { BlogsAccessService } from './blogs-access.service.js';
 import {
@@ -40,16 +40,13 @@ export class BlogTagsService {
   async findOne(
     id: string,
     tenantId: string | null | undefined,
-    isDeleted = false,
   ): Promise<BlogTag | null> {
     const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
     return this.tagRepository.findOne({
       where: {
         id,
         tenantId: activeTenantId,
-        deletedAt: isDeleted ? Not(IsNull()) : IsNull(),
       },
-      ...(isDeleted ? { withDeleted: true } : {}),
     });
   }
 
@@ -60,17 +57,11 @@ export class BlogTagsService {
     search?: string,
     sortBy = 'createdAt',
     descending = true,
-    isDeleted = false,
   ) {
     const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
     const skip = (page - 1) * limit;
     const qb = this.tagRepository.createQueryBuilder('tag');
-    if (isDeleted) {
-      qb.withDeleted().where('tag.deletedAt IS NOT NULL');
-    } else {
-      qb.where('tag.deletedAt IS NULL');
-    }
-    qb.andWhere('tag.tenantId = :tenantId', { tenantId: activeTenantId });
+    qb.where('tag.tenantId = :tenantId', { tenantId: activeTenantId });
     if (search) {
       qb.andWhere('(tag.name ILIKE :search OR tag.slug ILIKE :search)', {
         search: `%${search}%`,
@@ -161,7 +152,7 @@ export class BlogTagsService {
     const unique = [...new Set(ids.map((id) => String(id || '').trim()).filter(Boolean))];
     if (unique.length === 0) return [];
     const rows = await this.tagRepository.find({
-      where: { id: In(unique), tenantId, deletedAt: IsNull() },
+      where: { id: In(unique), tenantId },
     });
     if (rows.length !== unique.length) {
       throw new BadRequestException('One or more tags were not found.');

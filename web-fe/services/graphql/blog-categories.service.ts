@@ -39,8 +39,8 @@ const CATEGORIES_PAGINATED_QUERY = gql`
 `;
 
 const CATEGORY_ONE_QUERY = gql`
-  query BlogCategoriesFindOne($id: ID!, $isDeleted: Boolean) {
-    blogCategoriesFindOne(id: $id, isDeleted: $isDeleted) {
+  query BlogCategoriesFindOne($id: ID!) {
+    blogCategoriesFindOne(id: $id) {
       ${CATEGORY_FIELDS}
     }
   }
@@ -78,7 +78,6 @@ export const getBlogCategoriesPaginated = async (
   search?: string,
   sortBy?: string,
   descending?: boolean,
-  isDeleted?: boolean,
 ) => {
   return gqlQuery<{
     blogCategoriesFindAllPaginated: {
@@ -92,15 +91,13 @@ export const getBlogCategoriesPaginated = async (
       search: search || undefined,
       sortBy: sortBy || undefined,
       descending,
-      isDeleted: Boolean(isDeleted),
     },
   });
 };
 
-export const getBlogCategoryById = async (id: string, isDeleted = false) => {
+export const getBlogCategoryById = async (id: string) => {
   return gqlQuery<{ blogCategoriesFindOne: BlogCategoryRow | null }>(CATEGORY_ONE_QUERY, {
     id,
-    isDeleted,
   });
 };
 

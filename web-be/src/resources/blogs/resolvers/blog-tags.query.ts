@@ -20,18 +20,8 @@ export class BlogTagsQuery {
   async findOne(
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID }) id: string,
-    @Args('isDeleted', {
-      type: () => Boolean,
-      nullable: true,
-      defaultValue: false,
-    })
-    isDeleted?: boolean,
   ): Promise<BlogTag | null> {
-    return this.tagsService.findOne(
-      id,
-      currentUser.activeTenantId,
-      Boolean(isDeleted),
-    );
+    return this.tagsService.findOne(id, currentUser.activeTenantId);
   }
 
   @Query(() => BlogTagPaginationResponse, { name: 'blogTagsFindAllPaginated' })
@@ -49,7 +39,6 @@ export class BlogTagsQuery {
       paginationInput?.search,
       paginationInput?.sortBy || 'createdAt',
       paginationInput?.descending ?? true,
-      paginationInput?.isDeleted ?? false,
     );
   }
 }

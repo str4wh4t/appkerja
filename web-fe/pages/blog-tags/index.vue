@@ -99,7 +99,6 @@ const loadRows = async () => {
       String(tableSearch.value || "").trim(),
       sortBy.value,
       descending.value,
-      false,
     );
     const payload = response.data?.blogTagsFindAllPaginated;
     rows.value = payload?.data ?? [];
@@ -166,7 +165,7 @@ const goView = async (id: string) => {
   viewDialog.value = true;
   viewLoading.value = true;
   try {
-    const res = await getBlogTagById(id, false);
+    const res = await getBlogTagById(id);
     if (!res.data?.blogTagsFindOne) throw new Error("Tag not found.");
     selected.value = res.data.blogTagsFindOne;
   } catch (error: any) {

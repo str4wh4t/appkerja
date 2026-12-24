@@ -124,6 +124,17 @@ const BLOG_CREATE_MUTATION = gql`
   }
 `;
 
+const BLOG_DUPLICATE_MUTATION = gql`
+  mutation BlogsDuplicate($id: ID!) {
+    blogsDuplicate(id: $id) {
+      id
+      title
+      slug
+      status
+    }
+  }
+`;
+
 const BLOG_CREATE_WITH_IMAGE = gql`
   mutation BlogsCreateWithImage($blogCreateInput: BlogCreateInput!, $file: Upload) {
     blogsCreateWithImage(blogCreateInput: $blogCreateInput, file: $file) { id }
@@ -143,6 +154,24 @@ const BLOG_UPDATE_MUTATION = gql`
       title
       slug
     }
+  }
+`;
+
+const BLOG_PUBLISH_MUTATION = gql`
+  mutation BlogsPublish($id: ID!) {
+    blogsPublish(id: $id) { id }
+  }
+`;
+
+const BLOG_UNPUBLISH_MUTATION = gql`
+  mutation BlogsUnpublish($id: ID!) {
+    blogsUnpublish(id: $id) { id }
+  }
+`;
+
+const BLOG_SET_FEATURED_MUTATION = gql`
+  mutation BlogsSetFeatured($id: ID!, $featured: Boolean!) {
+    blogsSetFeatured(id: $id, featured: $featured) { id }
   }
 `;
 
@@ -287,10 +316,32 @@ export const createBlog = async (input: BlogWriteInput) => {
   });
 };
 
+export const duplicateBlogById = async (id: string) => {
+  return gqlMutation<{ blogsDuplicate: { id: string; title: string; slug: string; status: string } }>(
+    BLOG_DUPLICATE_MUTATION,
+    { id },
+  );
+};
+
 export const updateBlogById = async (id: string, input: Partial<BlogWriteInput>) => {
   return gqlMutation<{ blogsUpdate: { id: string } | null }>(BLOG_UPDATE_MUTATION, {
     id,
     blogUpdateInput: input,
+  });
+};
+
+export const publishBlogById = async (id: string) => {
+  return gqlMutation<{ blogsPublish: { id: string } | null }>(BLOG_PUBLISH_MUTATION, { id });
+};
+
+export const unpublishBlogById = async (id: string) => {
+  return gqlMutation<{ blogsUnpublish: { id: string } | null }>(BLOG_UNPUBLISH_MUTATION, { id });
+};
+
+export const setBlogFeaturedById = async (id: string, featured: boolean) => {
+  return gqlMutation<{ blogsSetFeatured: { id: string } | null }>(BLOG_SET_FEATURED_MUTATION, {
+    id,
+    featured,
   });
 };
 
