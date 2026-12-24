@@ -10,6 +10,7 @@ import {
 } from "@/services/graphql/blogs.service";
 import { getBlogCategoriesPaginated } from "@/services/graphql/blog-categories.service";
 import { getBlogTagsPaginated } from "@/services/graphql/blog-tags.service";
+import { BLOG_LIST_PENDING_KEY, BLOG_LIST_NOTICE_KEY, getBlogListReturnPath } from "@/utils/blog-list-state";
 import {
   getCurrentUserPermissionCodes,
   hasPermission,
@@ -36,8 +37,6 @@ const breadcrumbs = computed(() => [
   { title: isCreate.value ? "Create" : "Update", disabled: true },
 ]);
 
-const BLOG_LIST_PENDING_KEY = "appkerja:blogs-list-pending";
-const BLOG_LIST_NOTICE_KEY = "appkerja:blogs-notice";
 
 const isLoading = ref(false);
 const isSaving = ref(false);
@@ -160,7 +159,7 @@ const returnToList = async (notice?: string) => {
     sessionStorage.setItem(BLOG_LIST_PENDING_KEY, "1");
     if (notice) sessionStorage.setItem(BLOG_LIST_NOTICE_KEY, notice);
   }
-  await router.push("/blogs");
+  await router.push(getBlogListReturnPath());
 };
 
 const goView = async () => {

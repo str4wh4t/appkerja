@@ -13,6 +13,7 @@ import {
 } from "@/services/graphql/user-permissions.service";
 import { requireCmsAccess } from "@/composables/useCmsAccess";
 import { blogBodyToHtml } from "@/utils/blog-body";
+import { BLOG_LIST_PENDING_KEY, getBlogListReturnPath } from "@/utils/blog-list-state";
 
 const props = defineProps<{
   recordId: string;
@@ -20,7 +21,6 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
-const BLOG_LIST_PENDING_KEY = "appkerja:blogs-list-pending";
 
 const isLoading = ref(true);
 const formError = ref("");
@@ -212,7 +212,7 @@ const items = computed<InfoListItem[]>(() => [
 
 const returnToList = async () => {
   if (import.meta.client) sessionStorage.setItem(BLOG_LIST_PENDING_KEY, "1");
-  await router.push("/blogs");
+  await router.push(getBlogListReturnPath());
 };
 
 const goEdit = () => {

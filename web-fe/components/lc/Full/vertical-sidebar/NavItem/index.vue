@@ -2,6 +2,7 @@
 import { Icon } from '@iconify/vue';
 
 const props = defineProps({ item: Object, level: Number });
+const route = useRoute();
 </script>
 
 <template>
@@ -10,6 +11,7 @@ const props = defineProps({ item: Object, level: Number });
         <v-list-item
             density="compact"
             :to="item.type === 'external' ? '' : item.to"
+            :active="item.to === '/blogs' && route.path === '/blogs-grid' ? true : undefined"
             :href="item.type === 'external' ? item.to : ''"
             rounded
             :class="'  bg-hover-' + item.BgColor"
