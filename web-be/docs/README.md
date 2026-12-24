@@ -738,6 +738,8 @@ Pages adalah resource CMS terpisah dari Blogs dan tersedia pada setiap tenant ak
 
 `jobQueueNames`, `jobQueueMonitor`, dan `jobQueueClearHistory` hanya untuk role sesi `superadmin`. Guard-nya `RolesGuard` dengan `@Roles(SUPERADMIN_ROLE_CODE)` pada `JobQueueResolver`. `jobQueueMonitor` mengembalikan statistik, schedule, sampai 100 job `waiting`/`active` pada `currentJobs`, dan sampai 100 job `completed`/`failed` pada `history`. Tabel **Current jobs** menunjukkan job yang masih antre atau berjalan; **History** berisi job terminal. Antrean yang boleh dipantau: `auth-session-retention`, `blog-image-generate`, `page-image-generate`, dan `email-delivery`. Email aktivasi hanya dikirim manual lewat `usersSendActivation` setelah user dibuat; field `activationEmailSentAt` menentukan label **Send Activation** atau **Resend Activation**. Email verifikasi dan reset password juga diproses worker `EmailDeliveryProcessor`; payload queue hanya berisi id user dan tujuan email.
 
+`jobQueueClearHistory(queueName)` menghapus semua job berstatus `completed` dan `failed` di queue itu. Mutation tidak menerima filter state; job `waiting` dan `active` tetap ada.
+
 ---
 
 ## Log viewer

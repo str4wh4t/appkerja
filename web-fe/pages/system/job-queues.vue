@@ -19,6 +19,7 @@ definePageMeta({
 
 const isLoading = ref(false);
 const isClearing = ref(false);
+const clearHistoryDialog = ref(false);
 const namesLoading = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
@@ -183,9 +184,11 @@ const handleClearHistory = async () => {
     const res = await clearJobQueueHistory(q);
     const deleted = Number(res.data?.jobQueueClearHistory || 0);
     successMessage.value = `Queue history cleared. Removed ${deleted} record(s).`;
+    clearHistoryDialog.value = false;
     await loadMonitor();
   } catch (error: any) {
     errorMessage.value = String(error?.message || "Failed to clear history.");
+    clearHistoryDialog.value = false;
   } finally {
     isClearing.value = false;
   }
@@ -395,10 +398,10 @@ onMounted(async () => {
                   :loading="isClearing"
                   density="compact"
                   height="40"
-                  aria-label="Clear history"
-                  @click="handleClearHistory"
+                  aria-label="Clear all history"
+                  @click="clearHistoryDialog = true"
                 >
-                  Clear history
+                  Clear all history
                 </v-btn>
               </v-toolbar>
             </template>
@@ -419,6 +422,45 @@ onMounted(async () => {
               </div>
             </template>
           </v-data-table>
+
+          <v-dialog v-model="clearHistoryDialog" max-width="480" :persistent="isClearing">
+            <v-card>
+              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">
+                Clear all history
+              </v-card-title>
+              <v-card-text class="pa-5">
+                <p class="mb-3">
+                  Clear all completed and failed jobs from this queue? The State filter does not
+                  limit which history is cleared.
+                </p>
+                <div class="border rounded pa-3 bg-grey-lighten-5">
+                  <span class="text-medium-emphasis">Queue:</span>
+                  <span class="font-weight-medium ml-1">{{ selectedQueue || "—" }}</span>
+                </div>
+              </v-card-text>
+              <v-card-actions class="pa-5 border-t">
+                <v-spacer />
+                <v-btn
+                  color="error"
+                  variant="tonal"
+                  class="px-4 rounded-pill"
+                  :loading="isClearing"
+                  @click="handleClearHistory"
+                >
+                  Clear all history
+                </v-btn>
+                <v-btn
+                  color="secondary"
+                  variant="tonal"
+                  class="px-4 rounded-pill"
+                  :disabled="isClearing"
+                  @click="clearHistoryDialog = false"
+                >
+                  Close
+                </v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
         </v-card-text>
       </v-card>
     </v-col>

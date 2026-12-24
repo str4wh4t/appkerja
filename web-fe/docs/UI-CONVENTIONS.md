@@ -41,7 +41,7 @@ CRUD list cards (Users, Roles, User role scopes, Units, Tenants, Blogs, Pages, B
 
 - Title: **`text-h4 font-weight-bold mb-1`**.
 - Subtitle: **`text-subtitle-1 text-medium-emphasis mb-0`**.
-- Job queues and Logs use the same title-only header as Users. The logs File select sits above the table. Level, Search, and Refresh sit in the logs table toolbar. The queue select sits above the Job queues summary cards. Below 960px that Queue select is full width of the card content, matching the File select on Application logs. Refresh and Clear history sit in the Schedule table toolbar. Both sidebar items sit in the **System** section, after Tenancy, and are shown only for a superadmin membership. The section label is rendered in uppercase.
+- Job queues and Logs use the same title-only header as Users. The logs File select sits above the table. Level, Search, and Refresh sit in the logs table toolbar. The Queue select and Refresh sit together above the Job queues summary cards; below 960px the Queue select is full width of the card content. **Clear all history** sits after the State filter in the History toolbar and opens a confirmation naming the selected Queue and stating that all completed and failed jobs will be cleared, regardless of the filter. Both sidebar items sit in the **System** section, after Tenancy, and are shown only for a superadmin membership. The section label is rendered in uppercase.
 
 A card inside a page card uses **`variant="outlined"`** (1px `borderColor`, no elevation shadow). The page card stays **`elevation="10"`**. Profile sections, the Job queues summary cards, and the Logs file summary cards follow this. Do not nest another **`elevation="10"`** card inside the page card.
 
