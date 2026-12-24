@@ -9,11 +9,22 @@ export function normalizeGraphqlPath(raw: string | undefined): string {
 
 export default registerAs('app', () => ({
   nodeEnv: process.env.NODE_ENV || 'development',
+  appName: process.env.APP_NAME || 'AppKerja',
   port: parseInt(process.env.PORT || '3000', 10),
   graphqlPath: normalizeGraphqlPath(process.env.GRAPHQL_PATH),
   // Default password untuk user baru
   userPasswordDefault: process.env.USER_PASSWORD_DEFAULT || 'ChangeMe123!',
   defaultTenantCode: process.env.DEFAULT_TENANT_CODE || 'default',
+  email: {
+    smtpHost: process.env.SMTP_HOST || 'localhost',
+    smtpPort: parseInt(process.env.SMTP_PORT || '1025', 10),
+    smtpSecure: process.env.SMTP_SECURE === 'true',
+    smtpUser: process.env.SMTP_USER || '',
+    smtpPassword: process.env.SMTP_PASSWORD || '',
+    from: process.env.EMAIL_FROM || 'no-reply@localhost',
+    frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:4000').replace(/\/$/, ''),
+    tokenTtlMinutes: parseInt(process.env.EMAIL_ACTION_TOKEN_TTL_MINUTES || '60', 10),
+  },
   // JWT Configuration
   jwt: {
     secret: process.env.JWT_SECRET || 'your-secret-key-change-in-production',

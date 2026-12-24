@@ -10,6 +10,11 @@ import { FileUpload, GraphQLUpload } from 'graphql-upload-ts';
 import { PageImagesGenerateResult } from '../dto/page-images-generate-result.type.js';
 import { OpenRouterSeoService } from '../../seo/openrouter-seo.service.js';
 import { SeoSuggestionType } from '../../seo/seo-suggestion.type.js';
+import { Throttle } from '@nestjs/throttler';
+import { GraphqlThrottlerGuard } from '../../auth/guards/graphql-throttler.guard.js';
+import { readAiRateLimits } from '../../seo/ai-rate-limit.js';
+
+const AI_RATE_LIMITS = readAiRateLimits();
 
 @Resolver(() => CmsPage)
 export class PagesMutation {
@@ -19,8 +24,9 @@ export class PagesMutation {
   ) {}
 
   @Mutation(() => SeoSuggestionType, { name: 'pagesGenerateSeo' })
-  @UseGuards(PermissionsGuard)
+  @UseGuards(PermissionsGuard, GraphqlThrottlerGuard)
   @Permissions('ai.call')
+  @Throttle({ default: { limit: AI_RATE_LIMITS.callMax, ttl: AI_RATE_LIMITS.windowMs } })
   generateSeo(
     @Args('title') title: string,
     @Args('content') content: string,

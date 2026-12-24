@@ -18,9 +18,17 @@ export type JobQueueHistoryRow = {
   failedReason?: string | null;
 };
 
+export type JobQueueCurrentRow = {
+  id: string;
+  name: string;
+  state: string;
+  processedAt?: string | null;
+};
+
 export type JobQueueMonitorRow = {
   queueName: string;
   schedules: JobQueueScheduleRow[];
+  currentJobs: JobQueueCurrentRow[];
   history: JobQueueHistoryRow[];
   waitingCount: number;
   activeCount: number;
@@ -60,6 +68,12 @@ const JOB_QUEUE_MONITOR_QUERY = gql`
         pattern
         timezone
         nextRunAt
+      }
+      currentJobs {
+        id
+        name
+        state
+        processedAt
       }
       history {
         id

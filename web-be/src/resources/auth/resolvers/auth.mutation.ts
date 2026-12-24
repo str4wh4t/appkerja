@@ -20,16 +20,105 @@ import { PermissionsGuard } from '../guards/permissions.guard.js';
 import { GraphqlThrottlerGuard } from '../guards/graphql-throttler.guard.js';
 import { readAuthRateLimits } from '../auth-rate-limit.js';
 import { User } from '../../users/entities/user.entity.js';
+import { EmailService } from '../../email/email.service.js';
+import { readEmailRateLimits } from '../../email/email-rate-limit.js';
+import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { InputType, Field } from '@nestjs/graphql';
+
+@InputType()
+class AuthEmailInput {
+  @Field()
+  @IsEmail()
+  email: string;
+}
+
+@InputType()
+class AuthTokenPasswordInput {
+  @Field()
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+
+  @Field()
+  @IsString()
+  @MinLength(8, { message: 'Password must be at least 8 characters.' })
+  @Matches(/^(?=.*[0-9])(?=.*[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]).{8,}$/, {
+    message: 'Password must include at least one number and one symbol.',
+  })
+  @MaxLength(128)
+  password: string;
+}
+
+@InputType()
+class AuthEmailTokenInput {
+  @Field()
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+}
 
 const {
   loginMax: AUTH_LOGIN_RATE_LIMIT_MAX,
   refreshMax: AUTH_REFRESH_RATE_LIMIT_MAX,
   windowMs: AUTH_RATE_LIMIT_WINDOW_MS,
 } = readAuthRateLimits();
+const EMAIL_RATE_LIMITS = readEmailRateLimits();
 
 @Resolver()
 export class AuthMutation {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly emailService: EmailService,
+  ) {}
+
+  @Mutation(() => Boolean, { name: 'authRequestPasswordReset' })
+  @Public()
+  @UseGuards(GraphqlThrottlerGuard)
+  @Throttle({ default: { limit: EMAIL_RATE_LIMITS.publicRequestMax, ttl: EMAIL_RATE_LIMITS.windowMs } })
+  async authRequestPasswordReset(
+    @Args('authEmailInput') input: AuthEmailInput,
+  ): Promise<boolean> {
+    await this.emailService.requestPasswordReset(input.email);
+    return true;
+  }
+
+  @Mutation(() => Boolean, { name: 'authResetPassword' })
+  @Public()
+  @UseGuards(GraphqlThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: AUTH_RATE_LIMIT_WINDOW_MS } })
+  async authResetPassword(
+    @Args('authTokenPasswordInput') input: AuthTokenPasswordInput,
+  ): Promise<boolean> {
+    return this.emailService.resetPassword(input.token, input.password);
+  }
+
+  @Mutation(() => Boolean, { name: 'authActivateAccount' })
+  @Public()
+  @UseGuards(GraphqlThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: AUTH_RATE_LIMIT_WINDOW_MS } })
+  async authActivateAccount(
+    @Args('authTokenPasswordInput') input: AuthTokenPasswordInput,
+  ): Promise<boolean> {
+    return this.emailService.activateAccount(input.token, input.password);
+  }
+
+  @Mutation(() => Boolean, { name: 'authVerifyEmail' })
+  @Public()
+  @UseGuards(GraphqlThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: AUTH_RATE_LIMIT_WINDOW_MS } })
+  async authVerifyEmail(
+    @Args('authEmailTokenInput') input: AuthEmailTokenInput,
+  ): Promise<boolean> {
+    return this.emailService.verifyEmail(input.token);
+  }
+
+  @Mutation(() => Boolean, { name: 'authResendEmailVerification' })
+  @UseGuards(GraphqlThrottlerGuard)
+  @Throttle({ default: { limit: EMAIL_RATE_LIMITS.authenticatedRequestMax, ttl: EMAIL_RATE_LIMITS.windowMs } })
+  async authResendEmailVerification(@CurrentUser() user: User): Promise<boolean> {
+    await this.emailService.requestVerification(user.id);
+    return true;
+  }
 
   private extractClientMeta(ctx: any): {
     userAgent?: string | null;

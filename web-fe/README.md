@@ -34,30 +34,16 @@ yarn dev
 
 ## Production
 
-Build the application for production:
+Build the production image through Docker Compose from this directory so the build uses the container's dependency and platform environment:
 
 ```bash
-# npm
-npm run build
-
-# pnpm
-pnpm run build
-
-# yarn
-yarn build
+docker compose --profile prod build app
 ```
 
-Locally preview production build:
+Run the production-like container:
 
 ```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm run preview
-
-# yarn
-yarn preview
+docker compose --profile prod up
 ```
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.

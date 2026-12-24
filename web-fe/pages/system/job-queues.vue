@@ -4,6 +4,7 @@ import {
   clearJobQueueHistory,
   getJobQueueMonitor,
   getJobQueueNames,
+  type JobQueueCurrentRow,
   type JobQueueHistoryRow,
   type JobQueueScheduleRow,
 } from "@/services/graphql/job-queue.service";
@@ -23,12 +24,15 @@ const errorMessage = ref("");
 const successMessage = ref("");
 const queueOptions = ref<string[]>([]);
 const selectedQueue = ref("");
+const selectedCurrentJobState = ref("");
+const selectedHistoryState = ref("");
 const queueName = ref("");
 const waitingCount = ref(0);
 const activeCount = ref(0);
 const failedCount = ref(0);
 const completedCount = ref(0);
 const schedules = ref<JobQueueScheduleRow[]>([]);
+const currentJobs = ref<JobQueueCurrentRow[]>([]);
 const historyRows = ref<JobQueueHistoryRow[]>([]);
 
 const hasHistory = computed(() => historyRows.value.length > 0);
@@ -38,12 +42,28 @@ const scheduleHeaders = [
   { title: "Timezone", key: "timezone", sortable: false },
   { title: "Next Run", key: "nextRunAtText", sortable: false },
 ];
+const currentJobHeaders = [
+  { title: "Job ID", key: "id", sortable: false },
+  { title: "Job Name", key: "name", sortable: false },
+  { title: "State", key: "state", sortable: false },
+  { title: "Started At", key: "processedAtText", sortable: false },
+];
 const historyHeaders = [
   { title: "Job ID", key: "id", sortable: false },
   { title: "State", key: "state", sortable: false },
   { title: "Processed At", key: "processedAtText", sortable: false },
   { title: "Finished At", key: "finishedAtText", sortable: false },
   { title: "Error", key: "failedReasonText", sortable: false },
+];
+const historyStateOptions = [
+  { title: "All states", value: "" },
+  { title: "Completed", value: "completed" },
+  { title: "Failed", value: "failed" },
+];
+const currentJobStateOptions = [
+  { title: "All states", value: "" },
+  { title: "Waiting", value: "waiting" },
+  { title: "Active", value: "active" },
 ];
 
 const formatDate = (raw?: string | null) => {
@@ -64,12 +84,24 @@ const scheduleTableRows = computed(() =>
 );
 
 const historyTableRows = computed(() =>
-  historyRows.value.map((item) => ({
-    ...item,
-    processedAtText: formatDate(item.processedAt),
-    finishedAtText: formatDate(item.finishedAt),
-    failedReasonText: item.failedReason || "—",
-  })),
+  historyRows.value
+    .map((item) => ({
+      ...item,
+      processedAtText: formatDate(item.processedAt),
+      finishedAtText: formatDate(item.finishedAt),
+      failedReasonText: item.failedReason || "—",
+    }))
+    .filter((item) => !selectedHistoryState.value || item.state === selectedHistoryState.value),
+);
+
+const currentJobTableRows = computed(() =>
+  currentJobs.value
+    .map((item) => ({
+      ...item,
+      name: item.name || "—",
+      processedAtText: item.processedAt ? formatDate(item.processedAt) : "—",
+    }))
+    .filter((item) => !selectedCurrentJobState.value || item.state === selectedCurrentJobState.value),
 );
 
 const loadQueueNames = async () => {
@@ -116,6 +148,14 @@ const loadMonitor = async () => {
         nextRunAt: row?.nextRunAt ?? null,
       }),
     ).filter((row) => row.key.length > 0);
+    currentJobs.value = (payload.currentJobs ?? []).map(
+      (row): JobQueueCurrentRow => ({
+        id: String(row?.id ?? ""),
+        name: String(row?.name ?? ""),
+        state: String(row?.state ?? ""),
+        processedAt: row?.processedAt ?? null,
+      }),
+    ).filter((row) => row.id.length > 0);
     historyRows.value = (payload.history ?? []).map(
       (row): JobQueueHistoryRow => ({
         id: String(row?.id ?? ""),
@@ -193,6 +233,19 @@ onMounted(async () => {
               class="queue-table-filter"
               @update:model-value="loadMonitor"
             />
+            <v-btn
+              color="primary"
+              variant="tonal"
+              class="mobile-icon-btn"
+              prepend-icon="mdi-refresh"
+              :loading="isLoading"
+              density="compact"
+              height="40"
+              aria-label="Refresh job queue monitor"
+              @click="loadMonitor"
+            >
+              Refresh
+            </v-btn>
           </div>
 
           <v-row class="mb-4">
@@ -252,20 +305,87 @@ onMounted(async () => {
                 <v-toolbar-title class="text-subtitle-1 font-weight-bold">
                   Schedule
                 </v-toolbar-title>
+              </v-toolbar>
+            </template>
+            <template #no-data>
+              <div class="text-medium-emphasis py-4">No schedule rows found.</div>
+            </template>
+          </v-data-table>
+
+          <v-data-table
+            :key="`${selectedQueue}:${selectedCurrentJobState}`"
+            class="border rounded-md crud-tbl mb-4"
+            :headers="currentJobHeaders"
+            :items="currentJobTableRows"
+            :items-per-page="10"
+            :items-per-page-options="[10, 25, 50]"
+            item-value="id"
+            :loading="isLoading"
+            disable-sort
+          >
+            <template #top>
+              <v-toolbar flat elevation="0" class="border-bottom px-2">
+                <v-toolbar-title class="text-subtitle-1 font-weight-bold">
+                  Current jobs
+                </v-toolbar-title>
                 <v-spacer />
-                <v-btn
-                  color="primary"
-                  variant="tonal"
-                  class="mobile-icon-btn"
-                  prepend-icon="mdi-refresh"
-                  :loading="isLoading"
+                <v-select
+                  v-model="selectedCurrentJobState"
+                  label="State"
+                  :items="currentJobStateOptions"
+                  hide-details
                   density="compact"
-                  height="40"
-                  aria-label="Refresh"
-                  @click="loadMonitor"
-                >
-                  Refresh
-                </v-btn>
+                  variant="outlined"
+                  color="primary"
+                  class="history-state-filter"
+                />
+              </v-toolbar>
+            </template>
+            <template #item.state="{ item }">
+              <span
+                class="font-weight-medium"
+                :class="{
+                  'text-warning': item.state === 'active',
+                  'text-info': item.state === 'waiting',
+                }"
+              >
+                {{ item.state }}
+              </span>
+            </template>
+            <template #no-data>
+              <div class="text-medium-emphasis py-4">
+                {{ currentJobs.length ? "No jobs match this state." : "No waiting or active jobs." }}
+              </div>
+            </template>
+          </v-data-table>
+
+          <v-data-table
+            :key="`${selectedQueue}:${selectedHistoryState}`"
+            class="border rounded-md crud-tbl"
+            :headers="historyHeaders"
+            :items="historyTableRows"
+            :items-per-page="10"
+            :items-per-page-options="[10, 25, 50]"
+            item-value="id"
+            :loading="isLoading"
+            disable-sort
+          >
+            <template #top>
+              <v-toolbar flat elevation="0" class="border-bottom px-2">
+                <v-toolbar-title class="text-subtitle-1 font-weight-bold">
+                  History
+                </v-toolbar-title>
+                <v-spacer />
+                <v-select
+                  v-model="selectedHistoryState"
+                  label="State"
+                  :items="historyStateOptions"
+                  hide-details
+                  density="compact"
+                  variant="outlined"
+                  color="primary"
+                  class="history-state-filter"
+                />
                 <v-btn
                   color="error"
                   variant="tonal"
@@ -282,27 +402,6 @@ onMounted(async () => {
                 </v-btn>
               </v-toolbar>
             </template>
-            <template #no-data>
-              <div class="text-medium-emphasis py-4">No schedule rows found.</div>
-            </template>
-          </v-data-table>
-
-          <v-data-table
-            class="border rounded-md crud-tbl"
-            :headers="historyHeaders"
-            :items="historyTableRows"
-            item-value="id"
-            :loading="isLoading"
-            hide-default-footer
-            disable-sort
-          >
-            <template #top>
-              <v-toolbar flat elevation="0" class="border-bottom px-2">
-                <v-toolbar-title class="text-subtitle-1 font-weight-bold">
-                  History
-                </v-toolbar-title>
-              </v-toolbar>
-            </template>
             <template #item.state="{ item }">
               <span
                 class="font-weight-medium"
@@ -315,7 +414,9 @@ onMounted(async () => {
               </span>
             </template>
             <template #no-data>
-              <div class="text-medium-emphasis py-4">No history yet.</div>
+              <div class="text-medium-emphasis py-4">
+                {{ historyRows.length ? "No jobs match this state." : "No history yet." }}
+              </div>
             </template>
           </v-data-table>
         </v-card-text>
@@ -330,12 +431,22 @@ onMounted(async () => {
   max-width: 320px;
 }
 
+.history-state-filter {
+  min-width: 160px;
+  max-width: 200px;
+}
+
 @media (max-width: 959.98px) {
   .queue-table-filter {
     min-width: 0;
     max-width: none;
     width: 100%;
     flex: 1 1 100%;
+  }
+
+  .history-state-filter {
+    min-width: 140px;
+    max-width: 180px;
   }
 }
 </style>

@@ -241,15 +241,13 @@ onMounted(async () => {
             @click:append-inner="show1 = !show1"
             class="pwdInput"
         />
-        <div class="d-flex flex-wrap align-center my-3 ml-n2">
-            <!-- <v-checkbox v-model="checkbox" :rules="[(v:any) => !!v || 'You must agree to continue!']" required hide-details color="primary">
-                <template v-slot:label class="">Remeber this Device</template>
-            </v-checkbox>
-            <div class="ml-sm-auto">
-                <NuxtLink to="/auth/forgot-password" class="text-primary text-decoration-none text-body-1 opacity-1 font-weight-medium"
-                    >Forgot Password ?</NuxtLink
-                >
-            </div> -->
+        <div class="d-flex justify-end mt-3 mb-1">
+            <NuxtLink
+                to="/auth/Forgot-Password"
+                class="text-primary text-decoration-none text-body-1 font-weight-medium"
+            >
+                Forgot Password?
+            </NuxtLink>
         </div>
         <v-btn class="mt-8" size="large" rounded="pill" color="primary" block type="submit" flat :loading="signingIn" :disabled="googleLoading || isSsoProcessing">
             Sign In

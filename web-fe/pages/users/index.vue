@@ -33,6 +33,7 @@ type UserRow = {
   id?: string;
   username?: string;
   email?: string;
+  isEmailVerified?: boolean;
   fullname?: string | null;
   phone?: string | null;
   isEmailVerified?: boolean;
@@ -69,6 +70,7 @@ const headers = ref([
   { title: "Name", key: "fullname" },
   { title: "Username", key: "username" },
   { title: "Email", key: "email" },
+  { title: "Email verified", key: "isEmailVerified", sortable: false },
   { title: "Status", key: "statusName" },
   { title: "Roles", key: "rolesText", sortable: false },
 ]);
@@ -628,6 +630,14 @@ onBeforeUnmount(() => {
                 }"
               >
                 {{ item.statusName || "-" }}
+              </span>
+            </template>
+            <template #item.isEmailVerified="{ item }">
+              <span
+                class="font-weight-medium"
+                :class="item.isEmailVerified ? 'text-success' : 'text-warning'"
+              >
+                {{ item.isEmailVerified ? "Verified" : "Not verified" }}
               </span>
             </template>
             <template #item.actions="{ item }">

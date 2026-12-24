@@ -30,11 +30,13 @@ export class JobQueueMonitorService {
     const queue = this.getQueueOrThrow(queueName);
     const normalizedName = String(queueName).trim();
 
-    const [waitingCount, activeCount, failedCount, completedCount] = await Promise.all([
+    const [waitingCount, activeCount, failedCount, completedCount, waitingJobs, activeJobs] = await Promise.all([
       queue.getWaitingCount(),
       queue.getActiveCount(),
       queue.getFailedCount(),
       queue.getCompletedCount(),
+      queue.getJobs(['waiting'], 0, 99),
+      queue.getJobs(['active'], 0, 99),
     ]);
 
     let scheduleRows: Array<{
@@ -103,6 +105,20 @@ export class JobQueueMonitorService {
             ? new Date(row.nextMillis)
             : null,
       })),
+      currentJobs: [
+        ...waitingJobs.map((job) => ({
+          id: String(job.id ?? ''),
+          name: job.name,
+          state: 'waiting',
+          processedAt: job.processedOn ? new Date(job.processedOn) : null,
+        })),
+        ...activeJobs.map((job) => ({
+          id: String(job.id ?? ''),
+          name: job.name,
+          state: 'active',
+          processedAt: job.processedOn ? new Date(job.processedOn) : null,
+        })),
+      ].filter((row) => row.id),
       history,
       waitingCount,
       activeCount,

@@ -15,6 +15,7 @@ import { UserRole } from '../user-roles/entities/user-role.entity.js';
 import { AuthSession } from './entities/index.js';
 import { JobQueueModule } from '../../jobs/job-queue.module.js';
 import { AuthSessionRetentionProcessor, AuthSessionRetentionScheduler } from './jobs/index.js';
+import { EmailModule } from '../email/email.module.js';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { AuthSessionRetentionProcessor, AuthSessionRetentionScheduler } from './
     JobQueueModule,
     TypeOrmModule.forFeature([Tenant, UserTenant, UserRole, Role, AuthSession]),
     UsersModule,
+    EmailModule,
   ],
   providers: [
     AuthService,

@@ -1,5 +1,5 @@
 import { Resolver, Mutation, Args, ID } from '@nestjs/graphql';
-import { UseGuards } from '@nestjs/common';
+import { BadRequestException, UseGuards } from '@nestjs/common';
 import { UsersService } from '../users.service.js';
 import { User } from '../entities/user.entity.js';
 import {
@@ -13,10 +13,19 @@ import {
 import { PermissionsGuard, RolesGuard } from '../../auth/guards/index.js';
 import { Permissions, Roles, CurrentUser } from '../../auth/decorators/index.js';
 import { SUPERADMIN_ROLE_CODE } from '../../roles/entities/role.entity.js';
+import { EmailService } from '../../email/email.service.js';
+import { Throttle } from '@nestjs/throttler';
+import { GraphqlThrottlerGuard } from '../../auth/guards/graphql-throttler.guard.js';
+import { readEmailRateLimits } from '../../email/email-rate-limit.js';
+
+const EMAIL_RATE_LIMITS = readEmailRateLimits();
 
 @Resolver(() => User)
 export class UsersMutation {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly emailService: EmailService,
+  ) {}
 
   @Mutation(() => User)
   @UseGuards(PermissionsGuard)
@@ -169,26 +178,51 @@ export class UsersMutation {
     name: 'usersOwnResetPassword',
     nullable: true,
     description:
-      'Reset password user yang sedang login ke nilai default aplikasi. JWT wajib (tanpa permission users.update).',
+      'Kirim tautan reset password ke email user yang sedang login. JWT wajib.',
   })
+  @UseGuards(GraphqlThrottlerGuard)
+  @Throttle({ default: { limit: EMAIL_RATE_LIMITS.authenticatedRequestMax, ttl: EMAIL_RATE_LIMITS.windowMs } })
   async usersOwnResetPassword(
     @CurrentUser() currentUser: User,
   ): Promise<User | null> {
-    return this.usersService.resetPassword(currentUser.id, currentUser);
+    await this.emailService.sendPasswordResetForUser(currentUser);
+    return currentUser;
   }
 
   @Mutation(() => User, {
     name: 'usersResetPassword',
     nullable: true,
     description:
-      'Reset password user lain di tenant aktif ke nilai `USER_PASSWORD_DEFAULT`. `@Roles(admin)`: hanya role admin; superadmin tetap boleh (bypass RolesGuard, sama seperti PermissionsGuard). Target dalam tenant yang sama; bukan diri sendiri (pakai `usersOwnResetPassword`).',
+      'Antrekan tautan reset password untuk user lain di tenant aktif. Admin dibatasi dari reset akun admin; superadmin boleh. Target bukan diri sendiri.',
   })
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, GraphqlThrottlerGuard)
   @Roles('admin')
+  @Throttle({ default: { limit: EMAIL_RATE_LIMITS.authenticatedRequestMax, ttl: EMAIL_RATE_LIMITS.windowMs } })
   async usersResetPassword(
     @Args('id', { type: () => ID }) id: string,
     @CurrentUser() currentUser: User,
   ): Promise<User | null> {
-    return this.usersService.resetPasswordForUser(id, currentUser);
+    const user = await this.usersService.getPasswordResetTarget(id, currentUser);
+    await this.emailService.sendPasswordResetForUser(user);
+    return user;
+  }
+
+  @Mutation(() => Boolean, {
+    name: 'usersSendActivation',
+    description: 'Antrekan email aktivasi akun secara manual untuk pengiriman pertama atau pengiriman ulang.',
+  })
+  @UseGuards(PermissionsGuard, GraphqlThrottlerGuard)
+  @Permissions('users.update')
+  @Throttle({ default: { limit: EMAIL_RATE_LIMITS.authenticatedRequestMax, ttl: EMAIL_RATE_LIMITS.windowMs } })
+  async usersSendActivation(
+    @Args('id', { type: () => ID }) id: string,
+    @CurrentUser() currentUser: User,
+  ): Promise<boolean> {
+    const user = await this.usersService.getPasswordResetTarget(id, currentUser);
+    if (user.isEmailVerified) {
+      throw new BadRequestException('This user email is already verified.');
+    }
+    await this.emailService.sendActivation(user);
+    return true;
   }
 }

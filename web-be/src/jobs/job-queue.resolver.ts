@@ -25,7 +25,7 @@ export class JobQueueResolver {
   @Query(() => JobQueueMonitorType, {
     name: 'jobQueueMonitor',
     description:
-      'Statistik, jadwal repeat/cron, dan riwayat job completed/failed untuk satu queue.',
+      'Statistik, jadwal repeat/cron, current jobs waiting/active, dan riwayat job completed/failed untuk satu queue.',
   })
   async jobQueueMonitor(
     @Args('queueName', { type: () => String }) queueName: string,

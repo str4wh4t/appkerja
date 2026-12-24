@@ -21,6 +21,7 @@ Validasi input dan aturan bisnis ditegakkan di backend untuk setiap jalur API, t
 - [Rate limit auth](#rate-limit-auth)
 - [Surat internal dan notifikasi](#surat-internal-dan-notifikasi)
 - [CMS blog](#cms-blog)
+- [Transactional email](EMAIL.md)
 - [Job queue monitor](#job-queue-monitor)
 - [Log viewer](#log-viewer)
 - [Izin role per tenant](#izin-role-per-tenant)
@@ -170,6 +171,7 @@ Format: `[timestamp]-[MigrationName].ts` — contoh: `1738569600000-CreateUsersT
 ### Kebijakan untuk project ini
 
 - Selama project masih dalam tahap awal dan belum menjadi basis rilis production, perubahan pada schema awal dirapikan di file migration yang sudah ada. Perubahan data development diterapkan langsung; jangan menambah migration koreksi hanya untuk menyelaraskan database development.
+- Sebelum migration dipakai di production, migration koreksi yang hanya menambah kolom atau melengkapi tabel baru digabung ke migration pembuat tabel terkait. Saat menghapus migration yang sudah pernah dijalankan di database development, pertahankan schema dan data yang dihasilkannya, sesuaikan riwayat tabel `migrations` dalam transaksi, lalu verifikasi `migration:show` dan bandingkan schema database development dengan hasil migration bersih. Jangan menerapkan prosedur ini pada database production atau migration yang sudah dirilis.
 - Migration baru dibuat saat fitur baru menambah atau mengubah schema. Seeder baru dibuat saat fitur baru membutuhkan data referensi/awal tersendiri; untuk penyesuaian katalog awal, rapikan seeder yang sudah ada.
 - Setelah migration dipakai pada rilis production, jangan edit migration tersebut. Perubahan schema berikutnya harus memakai migration baru.
 
@@ -354,6 +356,14 @@ docker exec -it nestapi-app-dev ping postgres-container
 - **Port bentrok**: set `PORT` di `.env` atau override environment saat `docker compose up`
 
 ### Build & cleanup
+
+Build backend untuk verifikasi harus memakai image Docker service terkait, bukan Bun/Node di host. Dari `web-be`, jalankan `docker compose --profile prod build app`. Build frontend dan aturan monorepo ada di root `README.md`. Service lain mengikuti Dockerfile dan Compose masing-masing; jangan memvalidasi build memakai toolchain host.
+
+```bash
+docker compose --profile prod build app
+```
+
+Perintah berikutnya mengelola image/container dan volume; gunakan hanya bila memang diperlukan:
 
 ```bash
 docker compose --profile prod build
@@ -625,21 +635,25 @@ Import yang dipakai adalah `graphql-query-complexity/cjs`. Build ESM pustaka itu
 
 ---
 
-## Rate limit auth
+## Rate limit
 
-Tidak ada batas permintaan untuk seluruh aplikasi. `RATE_LIMIT_MAX` dan `RATE_LIMIT_WINDOW_MS` tidak dibaca. `@fastify/rate-limit` dan guard throttler global sudah dilepas, supaya ribuan pengguna di satu IP publik tidak saling menghabiskan kuota.
+Tidak ada rate limit global untuk seluruh aplikasi. `RATE_LIMIT_MAX` dan `RATE_LIMIT_WINDOW_MS` tidak digunakan. Limit diterapkan hanya pada mutation yang tercantum di bawah.
 
-Percobaan credential dibatasi per IP, lewat `GraphqlThrottlerGuard` pada mutation terkait:
+| Env key | Default | Dampak |
+|---------|---------|--------|
+| `AUTH_LOGIN_RATE_LIMIT_MAX` | 10 | Jumlah `authLogin` per IP dalam satu window. |
+| `AUTH_REFRESH_RATE_LIMIT_MAX` | 10 | Jumlah `authRefreshToken` per IP dalam satu window. |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | 60000 ms | Window untuk login, refresh token, perubahan password, dan mutation publik yang memvalidasi token. `authChangePassword` memiliki limit tetap 10; `authResetPassword`, `authActivateAccount`, dan `authVerifyEmail` masing-masing limit tetap 5. |
+| `EMAIL_PUBLIC_REQUEST_RATE_LIMIT_MAX` | 5 | Jumlah request publik `authRequestPasswordReset` per IP dalam window email. Respons tetap generik. |
+| `EMAIL_AUTHENTICATED_REQUEST_RATE_LIMIT_MAX` | 5 | Jumlah request email oleh satu user terautentikasi dalam window email: resend verifikasi, reset password sendiri/oleh admin, dan kirim/resend aktivasi. |
+| `EMAIL_RATE_LIMIT_WINDOW_MS` | 60000 ms | Window untuk dua limit email di atas. |
+| `EMAIL_TARGET_COOLDOWN_SECONDS` | 60 detik | Cooldown lintas pemanggil untuk kombinasi akun penerima dan jenis email yang sama. Diterapkan atomik melalui Redis sebelum job masuk antrean. Tidak menghitung kuota pemanggil. |
+| `AI_CALL_RATE_LIMIT_MAX` | 10 | Jumlah panggilan per user untuk masing-masing mutation `blogsGenerateSeo` dan `pagesGenerateSeo` dalam window AI. Permission `ai.call` tetap wajib. |
+| `AI_CALL_RATE_LIMIT_WINDOW_MS` | 60000 ms | Window untuk mutation AI SEO. |
+| `MESSAGES_SEND_RATE_LIMIT_MAX` | 10 | Jumlah mutation `messagesSend` per user dalam window messages. |
+| `MESSAGES_SEND_RATE_LIMIT_WINDOW_MS` | 60000 ms | Window untuk `messagesSend`. |
 
-| Mutation | Env | Default |
-|----------|-----|---------|
-| `authLogin` | `AUTH_LOGIN_RATE_LIMIT_MAX` | 10 |
-| `authRefreshToken` | `AUTH_REFRESH_RATE_LIMIT_MAX` | 10 |
-| `authChangePassword` | (tetap 10) | 10 |
-
-Jendela waktunya `AUTH_RATE_LIMIT_WINDOW_MS` (default 60000 ms). Query dan mutation lain tidak kena batas ini, kecuali `messagesSend`. Satu IP publik berbagi kuota login tersebut: itu batas anti brute force, bukan kapasitas pengguna.
-
-Kirim surat internal memakai jendela sendiri: `MESSAGES_SEND_RATE_LIMIT_MAX` (default 10) dan `MESSAGES_SEND_RATE_LIMIT_WINDOW_MS` (default 60000). Guard-nya `GraphqlThrottlerGuard` hanya pada `messagesSend`. Kunci pelacak adalah `user:{id}` bila pemanggil sudah masuk. Simpan draf, baca surat, dan polling notifikasi tidak memakai kuota itu. Batas ini tidak membaca `AUTH_*` atau `RATE_LIMIT_MAX`.
+`GraphqlThrottlerGuard` melacak request authenticated dengan user ID dan request publik dengan IP. Karena itu, limit email authenticated berlaku per orang yang menekan tombol, sedangkan cooldown penerima mencegah beberapa orang mengantrekan email berulang untuk akun tujuan yang sama. Tidak ada limiter tambahan pada worker BullMQ; queue tetap menangani proses kirim dan retry kegagalan SMTP. `AUTH_*`, `EMAIL_*`, `AI_CALL_*`, dan `MESSAGES_*` memiliki window terpisah kecuali key window yang disebutkan pada baris masing-masing.
 
 ---
 
@@ -722,7 +736,7 @@ Pages adalah resource CMS terpisah dari Blogs dan tersedia pada setiap tenant ak
 
 ## Job queue monitor
 
-`jobQueueNames`, `jobQueueMonitor`, dan `jobQueueClearHistory` hanya untuk role sesi `superadmin`. Guard-nya `RolesGuard` dengan `@Roles(SUPERADMIN_ROLE_CODE)` pada `JobQueueResolver`. Tanda tangan query dan mutation tidak berubah. Antrean yang boleh dipantau: `auth-session-retention` dan `blog-image-generate`.
+`jobQueueNames`, `jobQueueMonitor`, dan `jobQueueClearHistory` hanya untuk role sesi `superadmin`. Guard-nya `RolesGuard` dengan `@Roles(SUPERADMIN_ROLE_CODE)` pada `JobQueueResolver`. `jobQueueMonitor` mengembalikan statistik, schedule, sampai 100 job `waiting`/`active` pada `currentJobs`, dan sampai 100 job `completed`/`failed` pada `history`. Tabel **Current jobs** menunjukkan job yang masih antre atau berjalan; **History** berisi job terminal. Antrean yang boleh dipantau: `auth-session-retention`, `blog-image-generate`, `page-image-generate`, dan `email-delivery`. Email aktivasi hanya dikirim manual lewat `usersSendActivation` setelah user dibuat; field `activationEmailSentAt` menentukan label **Send Activation** atau **Resend Activation**. Email verifikasi dan reset password juga diproses worker `EmailDeliveryProcessor`; payload queue hanya berisi id user dan tujuan email.
 
 ---
 

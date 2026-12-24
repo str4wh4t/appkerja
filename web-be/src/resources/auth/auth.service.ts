@@ -21,6 +21,7 @@ import { UserRole } from '../user-roles/entities/user-role.entity.js';
 import { RedisService } from '../../redis/redis.service.js';
 import { AuthSession } from './entities/index.js';
 import { AuthSessionType } from './dto/auth-session.type.js';
+import { EmailService } from '../email/email.service.js';
 import {
   resolveSessionSelection,
   type SessionSelection,
@@ -71,6 +72,7 @@ export class AuthService {
     private readonly userRoleRepository: Repository<UserRole>,
     @InjectRepository(AuthSession)
     private readonly authSessionRepository: Repository<AuthSession>,
+    private readonly emailService: EmailService,
   ) {}
 
   private readonly logger = new Logger(AuthService.name);
@@ -813,19 +815,29 @@ export class AuthService {
     const userInfo = await this.googleOauthService.getUserInfo(
       token.access_token,
     );
-    if (userInfo.email_verified !== true) {
-      throw new UnauthorizedException('Email Google belum terverifikasi.');
-    }
+    const emailDomain = userInfo.email.toLowerCase().split('@')[1] || '';
+    const trustedGoogleEmail =
+      userInfo.email_verified === true &&
+      (emailDomain === 'gmail.com' ||
+        (Boolean(userInfo.hd) && userInfo.hd?.toLowerCase() === emailDomain));
 
     const synced = await this.usersService.syncFromGoogle({
       googleId: userInfo.sub,
       email: userInfo.email.toLowerCase(),
       firstName: userInfo.given_name,
       lastName: userInfo.family_name,
-      isEmailVerified: userInfo.email_verified,
+      isEmailVerified: trustedGoogleEmail,
+      hostedDomain: userInfo.hd,
       picture: userInfo.picture,
     });
     const user = synced.user;
+
+    if (!trustedGoogleEmail && !user.isEmailVerified) {
+      await this.emailService.requestVerification(user.id);
+      throw new UnauthorizedException(
+        'Verify your email using the link sent to your address before signing in.',
+      );
+    }
 
     const needsGoogleOnboarding = this.canContinueGoogleOnboarding(user);
     if (
@@ -937,6 +949,10 @@ export class AuthService {
 
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid credentials');
+    }
+
+    if (!user.isEmailVerified) {
+      throw new UnauthorizedException('Verify your email address before signing in.');
     }
 
     // Check if user is active

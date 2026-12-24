@@ -2,7 +2,7 @@
 import { computed } from "vue";
 
 const config = useRuntimeConfig();
-const appName = computed(() => String(config.public.appName || "Sipemu"));
+const appName = computed(() => String(config.public.appName || "AppKerja"));
 const appUrl = computed(() => String(config.public.appUrl || "/"));
 </script>
 <template>

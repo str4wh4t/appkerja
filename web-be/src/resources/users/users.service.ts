@@ -9,6 +9,7 @@ import { Repository, IsNull, In, Not, SelectQueryBuilder } from 'typeorm';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
 import { User, UserStatus } from './entities/index.js';
 import {
   ADMIN_ROLE_CODE,
@@ -513,12 +514,12 @@ export class UsersService {
 
     await this.assertCallerMayGrantAdminRole(currentUser, roleIds, false);
 
-    // Password user baru selalu menggunakan default password dari env.
-    const defaultPassword =
-      this.configService.get<string>('app.userPasswordDefault') ||
-      'ChangeMe123!';
-    const saltRounds = 10;
-    userData.password = await bcrypt.hash(defaultPassword, saltRounds);
+    // Akun baru menunggu aktivasi melalui email manual. Tidak pernah memakai
+    // password bersama atau nilai default dari environment.
+    userData.password = await bcrypt.hash(randomBytes(48).toString('base64url'), 12);
+    if (!options?.deferProfileCompletion) {
+      userData.isEmailVerified = false;
+    }
 
     // Set default status to 'active' if not provided
     if (!userData.statusId) {
@@ -1009,71 +1010,22 @@ export class UsersService {
     await this.invalidateUserCache(id);
   }
 
-  private async applyDefaultPasswordFromConfig(userId: string): Promise<void> {
-    const defaultPassword =
-      this.configService.get<string>('app.userPasswordDefault') ||
-      'ChangeMe123!';
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(defaultPassword, saltRounds);
-    await this.userRepository.update(userId, { password: hashedPassword });
-    await this.invalidateUserCache(userId);
-  }
-
-  async resetPassword(id: string, currentUser?: User): Promise<User | null> {
-    const targetUser = await this.findOne(id, currentUser?.activeTenantId);
-    if (!targetUser) {
-      return null;
-    }
-
-    // Business logic: Admin tidak bisa reset password superadmin
-    if (
-      currentUser &&
-      this.actingAs(currentUser, 'admin') &&
-      !this.actingAs(currentUser, SUPERADMIN_ROLE_CODE) &&
-      this.hasRole(targetUser, SUPERADMIN_ROLE_CODE)
-    ) {
-      throw new ForbiddenException('Admin cannot reset superadmin password');
-    }
-
-    await this.applyDefaultPasswordFromConfig(id);
-    return this.findOne(id, currentUser?.activeTenantId);
-  }
-
-  /**
-   * Admin/superadmin: reset password **another** user in the **active** tenant to
-   * `app.userPasswordDefault` (`USER_PASSWORD_DEFAULT`). Self-reset must use `resetPassword` via `usersOwnResetPassword`.
-   */
-  async resetPasswordForUser(id: string, currentUser: User): Promise<User | null> {
+  async getPasswordResetTarget(id: string, currentUser: User): Promise<User> {
     const tenantId = currentUser.activeTenantId;
-    if (!tenantId) {
-      throw new BadRequestException(
-        'Tenant context is required. Please select active tenant first.',
-      );
-    }
+    if (!tenantId) throw new BadRequestException('Tenant context is required.');
     if (id === currentUser.id) {
-      throw new ForbiddenException(
-        'Cannot reset your own password here. Use usersOwnResetPassword.',
-      );
+      throw new ForbiddenException('Use the password reset link for your own account.');
     }
     const targetUser = await this.findOne(id, tenantId);
-    if (!targetUser) {
-      throw new NotFoundException('User not found');
-    }
+    if (!targetUser) throw new NotFoundException('User not found');
     if (
       this.actingAs(currentUser, 'admin') &&
-      !this.actingAs(currentUser, SUPERADMIN_ROLE_CODE)
+      !this.actingAs(currentUser, SUPERADMIN_ROLE_CODE) &&
+      (this.hasRole(targetUser, 'admin') || this.hasRole(targetUser, SUPERADMIN_ROLE_CODE))
     ) {
-      if (
-        this.hasRole(targetUser, 'admin') ||
-        this.hasRole(targetUser, SUPERADMIN_ROLE_CODE)
-      ) {
-        throw new ForbiddenException(
-          'Admin can only reset passwords for non-admin users',
-        );
-      }
+      throw new ForbiddenException('Admin can only reset passwords for non-admin users');
     }
-    await this.applyDefaultPasswordFromConfig(id);
-    return this.findOne(id, tenantId);
+    return targetUser;
   }
 
   async assignRoles(
@@ -1447,15 +1399,23 @@ export class UsersService {
     firstName?: string;
     lastName?: string;
     isEmailVerified?: boolean;
+    hostedDomain?: string;
     picture?: string | null;
   }): Promise<{ user: User; created: boolean }> {
     const defaultPassword =
       this.configService.get<string>('app.userPasswordDefault') ||
       'ChangeMe123!';
 
-    let user =
-      (await this.findByGoogleId(profile.googleId)) ||
-      (await this.findByEmail(profile.email));
+    const existingByGoogleId = await this.findByGoogleId(profile.googleId);
+    const existingByEmail = existingByGoogleId
+      ? null
+      : await this.findByEmail(profile.email);
+    if (existingByEmail && !profile.isEmailVerified) {
+      throw new ForbiddenException(
+        'Verify this email address before linking it to an existing account.',
+      );
+    }
+    let user = existingByGoogleId || existingByEmail;
 
     if (!user) {
       const baseUsername = profile.email.split('@')[0]?.trim() || 'user';
@@ -1508,7 +1468,8 @@ export class UsersService {
       firstName: profile.firstName || user.firstName || null,
       lastName: profile.lastName || user.lastName || null,
       googleId: profile.googleId,
-      isEmailVerified: profile.isEmailVerified ?? user.isEmailVerified,
+      // Never downgrade verification performed through the application's email link.
+      isEmailVerified: profile.isEmailVerified === true || user.isEmailVerified,
       lastLoginAt: new Date(),
       ...(syncedAvatarUrl ? { avatarUrl: syncedAvatarUrl } : {}),
     });

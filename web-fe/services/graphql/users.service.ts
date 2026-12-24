@@ -8,6 +8,7 @@ type UserListResponse = {
       id: string;
       username: string;
       email: string;
+      isEmailVerified: boolean;
       fullname?: string | null;
       status?: { name?: string | null } | null;
       roles?: Array<{ id: number; name: string; code: string }> | null;
@@ -48,6 +49,7 @@ const USERS_PAGINATED_QUERY = gql`
         id
         username
         email
+        isEmailVerified
         fullname
         status {
           name
@@ -87,6 +89,7 @@ type UserDetailResponse = {
     lastName?: string | null;
     phone?: string | null;
     isEmailVerified?: boolean;
+    activationEmailSentAt?: string | null;
     lastLoginAt?: string | null;
     statusId?: number;
     status?: { id?: number; name?: string | null } | null;
@@ -207,6 +210,7 @@ const USER_DETAIL_QUERY = gql`
       lastName
       phone
       isEmailVerified
+      activationEmailSentAt
       lastLoginAt
       statusId
       status {
@@ -337,6 +341,12 @@ const USER_RESET_PASSWORD_MUTATION = gql`
     usersResetPassword(id: $id) {
       id
     }
+  }
+`;
+
+const USER_SEND_ACTIVATION_MUTATION = gql`
+  mutation UsersSendActivation($id: ID!) {
+    usersSendActivation(id: $id)
   }
 `;
 
@@ -474,6 +484,9 @@ export const resetUserPasswordById = async (id: string) => {
     { id },
   );
 };
+
+export const sendUserActivationById = async (id: string) =>
+  gqlMutation(USER_SEND_ACTIVATION_MUTATION, { id });
 
 export const restoreUserById = async (id: string) => {
   return gqlMutation<RestoreUserResponse, RestoreUserVariables>(USER_RESTORE_MUTATION, {

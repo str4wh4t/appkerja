@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import InfoList, { type InfoListItem, type InfoListSection } from "@/components/common/InfoList.vue";
 import { impersonateUser } from "@/services/graphql/auth.service";
-import { getUserById, resetUserPasswordById } from "@/services/graphql/users.service";
+import { getUserById, resetUserPasswordById, sendUserActivationById } from "@/services/graphql/users.service";
 import {
   getCurrentUserPermissionCodes,
   hasPermission,
@@ -26,13 +26,14 @@ type UserDetail = {
   fullname?: string | null;
   phone?: string | null;
   isEmailVerified?: boolean;
+  activationEmailSentAt?: string | null;
   lastLoginAt?: string | null;
   status?: { name?: string | null } | null;
   roles?: Array<{ name?: string }> | null;
 };
 
 const isLoading = ref(true);
-const busyAction = ref<"" | "reset" | "impersonate">("");
+const busyAction = ref<"" | "reset" | "activation" | "impersonate">("");
 const formError = ref("");
 const permissionCodes = ref<Set<string>>(new Set());
 const sessionUserId = ref(readSessionUserId());
@@ -45,6 +46,9 @@ const isOwnRecord = computed(() => {
 const record = ref<UserDetail | null>(null);
 const successSnackbar = ref(false);
 const successMessage = ref("");
+const errorSnackbar = ref(false);
+const errorSnackTitle = ref("");
+const errorSnackDescription = ref("");
 
 const pageSubtitle = computed(() => record.value?.username?.trim() || "User details");
 
@@ -57,6 +61,12 @@ const formatWhen = (value?: string | null) => {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+};
+
+const showActionError = (title: string, error: any) => {
+  errorSnackTitle.value = title;
+  errorSnackDescription.value = error?.message || "Please try again later.";
+  errorSnackbar.value = true;
 };
 
 const sections = computed<InfoListSection[]>(() => {
@@ -96,6 +106,12 @@ const canReset = computed(
 );
 const canUpdate = computed(
   () => canReset.value && statusName.value !== "inactive",
+);
+const canSendActivation = computed(
+  () => canReset.value && record.value?.isEmailVerified === false,
+);
+const activationActionLabel = computed(() =>
+  record.value?.activationEmailSentAt ? "Resend Activation" : "Send Activation",
 );
 const canImpersonate = computed(
   () =>
@@ -154,10 +170,25 @@ const resetPassword = async () => {
   formError.value = "";
   try {
     await resetUserPasswordById(String(record.value.id));
-    successMessage.value = "User password has been reset.";
+    successMessage.value = "Password reset email has been queued for delivery.";
     successSnackbar.value = true;
   } catch (error: any) {
-    formError.value = error?.message || "Failed to reset user password.";
+    showActionError("Could not send password reset email", error);
+  } finally {
+    busyAction.value = "";
+  }
+};
+
+const sendActivation = async () => {
+  if (!record.value?.id || busyAction.value) return;
+  busyAction.value = "activation";
+  formError.value = "";
+  try {
+    await sendUserActivationById(String(record.value.id));
+    successMessage.value = "Activation email has been queued for delivery.";
+    successSnackbar.value = true;
+  } catch (error: any) {
+    showActionError("Could not send activation email", error);
   } finally {
     busyAction.value = "";
   }
@@ -260,6 +291,17 @@ onMounted(async () => {
         Move tenant
       </v-btn>
       <v-btn
+        v-if="canSendActivation"
+        variant="tonal"
+        color="info"
+        class="rounded-pill px-4"
+        :loading="busyAction === 'activation'"
+        :disabled="!!busyAction"
+        @click="sendActivation"
+      >
+        {{ activationActionLabel }}
+      </v-btn>
+      <v-btn
         v-if="canReset"
         variant="tonal"
         color="warning"
@@ -277,6 +319,15 @@ onMounted(async () => {
     <div class="d-flex align-center ga-2">
       <v-icon size="18">mdi-check-circle-outline</v-icon>
       <span>{{ successMessage }}</span>
+    </div>
+  </v-snackbar>
+  <v-snackbar v-model="errorSnackbar" location="top right" color="error" rounded="lg" timeout="4000" max-width="420">
+    <div class="d-flex align-start ga-3">
+      <v-icon size="20">mdi-alert-circle-outline</v-icon>
+      <div>
+        <div class="text-body-1 font-weight-medium">{{ errorSnackTitle }}</div>
+        <div v-if="errorSnackDescription" class="text-body-2 text-medium-emphasis mt-1">{{ errorSnackDescription }}</div>
+      </div>
     </div>
   </v-snackbar>
 </template>

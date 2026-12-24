@@ -13,6 +13,7 @@ type GoogleUserInfo = {
   sub: string;
   email: string;
   email_verified: boolean;
+  hd?: string;
   given_name?: string;
   family_name?: string;
   name?: string;

@@ -10,6 +10,7 @@ import { UserTenant } from '../tenants/entities/user-tenant.entity.js';
 import { UserRole } from '../user-roles/entities/user-role.entity.js';
 import { RolePermission } from '../permissions/entities/role-permission.entity.js';
 import { Unit } from '../units/entities/unit.entity.js';
+import { EmailModule } from '../email/email.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { Unit } from '../units/entities/unit.entity.js';
       Unit,
     ]),
     StorageModule,
+    EmailModule,
   ],
   providers: [UsersService, UsersQuery, UsersMutation],
   exports: [TypeOrmModule, UsersService],

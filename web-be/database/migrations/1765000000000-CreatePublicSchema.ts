@@ -54,6 +54,7 @@ export class CreatePublicSchema1765000000000 implements MigrationInterface {
         "avatarUrl" varchar(255),
         "statusId" int NOT NULL REFERENCES "public"."user_statuses"("id"),
         "isEmailVerified" boolean NOT NULL DEFAULT false,
+        "activationEmailSentAt" TIMESTAMPTZ,
         "lastLoginAt" TIMESTAMPTZ,
         "completedAt" TIMESTAMPTZ,
         "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),

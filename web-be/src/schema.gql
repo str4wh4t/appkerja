@@ -14,6 +14,14 @@ input AuthCompleteSsoOnboardingInput {
   username: String!
 }
 
+input AuthEmailInput {
+  email: String!
+}
+
+input AuthEmailTokenInput {
+  token: String!
+}
+
 input AuthLoginInput {
   password: String!
   usernameOrEmail: String!
@@ -61,6 +69,11 @@ Tenant aktif untuk konteks data tenancy. Harus tenant yang bisa diakses user.
 """
 input AuthSetActiveTenantInput {
   activeTenantId: ID!
+}
+
+input AuthTokenPasswordInput {
+  password: String!
+  token: String!
 }
 
 type Blog {
@@ -296,6 +309,13 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+type JobQueueCurrentItemType {
+  id: String!
+  name: String!
+  processedAt: DateTime
+  state: String!
+}
+
 type JobQueueHistoryItemType {
   failedReason: String
   finishedAt: DateTime
@@ -308,6 +328,7 @@ type JobQueueHistoryItemType {
 type JobQueueMonitorType {
   activeCount: Int!
   completedCount: Int!
+  currentJobs: [JobQueueCurrentItemType!]!
   failedCount: Int!
   history: [JobQueueHistoryItemType!]!
   queueName: String!
@@ -540,6 +561,8 @@ type Mhs {
 }
 
 type Mutation {
+  authActivateAccount(authTokenPasswordInput: AuthTokenPasswordInput!): Boolean!
+
   """
   Change password for the signed-in user. Requires current password. JWT only; no permission code.
   """
@@ -551,6 +574,9 @@ type Mutation {
   authCompleteSsoOnboarding(authCompleteSsoOnboardingInput: AuthCompleteSsoOnboardingInput!): LoginResponse!
   authLogin(authLoginInput: AuthLoginInput!): LoginResponse!
   authRefreshToken(authRefreshTokenInput: AuthRefreshTokenInput!): RefreshTokenResponse!
+  authRequestPasswordReset(authEmailInput: AuthEmailInput!): Boolean!
+  authResendEmailVerification: Boolean!
+  authResetPassword(authTokenPasswordInput: AuthTokenPasswordInput!): Boolean!
 
   """
   Revoke semua session perangkat milik user (opsional keep current session).
@@ -569,6 +595,7 @@ type Mutation {
   Menerbitkan token baru untuk tenant yang dipilih. Role dan unit sesi memakai kombinasi pertama pada tenant itu.
   """
   authSetActiveTenant(authSetActiveTenantInput: AuthSetActiveTenantInput!): LoginResponse!
+  authVerifyEmail(authEmailTokenInput: AuthEmailTokenInput!): Boolean!
   blogCategoriesCreate(blogCategoryCreateInput: BlogCategoryCreateInput!): BlogCategory!
   blogCategoriesDelete(id: ID!): Boolean!
   blogCategoriesUpdate(blogCategoryUpdateInput: BlogCategoryUpdateInput!, id: ID!): BlogCategory
@@ -670,7 +697,7 @@ type Mutation {
   usersOwnAvatarUpdate(usersOwnAvatarUpdateInput: UsersOwnAvatarUpdateInput!): User
 
   """
-  Reset password user yang sedang login ke nilai default aplikasi. JWT wajib (tanpa permission users.update).
+  Kirim tautan reset password ke email user yang sedang login. JWT wajib.
   """
   usersOwnResetPassword: User
 
@@ -680,12 +707,17 @@ type Mutation {
   usersOwnUpdateProfile(usersOwnUpdateProfileInput: UsersOwnUpdateProfileInput!): User
 
   """
-  Reset password user lain di tenant aktif ke nilai `USER_PASSWORD_DEFAULT`. `@Roles(admin)`: hanya role admin; superadmin tetap boleh (bypass RolesGuard, sama seperti PermissionsGuard). Target dalam tenant yang sama; bukan diri sendiri (pakai `usersOwnResetPassword`).
+  Antrekan tautan reset password untuk user lain di tenant aktif. Admin dibatasi dari reset akun admin; superadmin boleh. Target bukan diri sendiri.
   """
   usersResetPassword(id: ID!): User
 
   """Pulihkan user lain. Record diri sendiri ditolak."""
   usersRestore(id: ID!): User
+
+  """
+  Antrekan email aktivasi akun secara manual untuk pengiriman pertama atau pengiriman ulang.
+  """
+  usersSendActivation(id: ID!): Boolean!
 
   """
   Update user lain. Record diri sendiri ditolak; profil sendiri memakai usersOwnUpdateProfile.
@@ -824,7 +856,7 @@ type Query {
   blogsFindOne(id: ID!, isDeleted: Boolean = false): Blog
 
   """
-  Statistik, jadwal repeat/cron, dan riwayat job completed/failed untuk satu queue.
+  Statistik, jadwal repeat/cron, current jobs waiting/active, dan riwayat job completed/failed untuk satu queue.
   """
   jobQueueMonitor(queueName: String!): JobQueueMonitorType!
 
@@ -1028,6 +1060,8 @@ input UnitUpdateInput {
 scalar Upload
 
 type User {
+  activationEmailSentAt: DateTime
+
   """Role sesi dari JWT. Izin API mengikuti role ini pada tenant aktif."""
   activeRoleCode: String
 

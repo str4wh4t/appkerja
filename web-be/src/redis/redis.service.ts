@@ -95,6 +95,34 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Atomic short-lived claim used for distributed cooldowns. Null means Redis is unavailable. */
+  async setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean | null> {
+    if (!this.client || this.client.status !== 'ready') return null;
+    try {
+      // ioredis supports SET PX NX at runtime; its command type in the current
+      // Bun dependency graph exposes only the two-argument overload here.
+      const redis = this.client as unknown as {
+        set(
+          key: string,
+          value: string,
+          expiry: 'PX',
+          ttlMs: number,
+          condition: 'NX',
+        ): Promise<'OK' | null>;
+      };
+      const result = await redis.set(
+        this.key(key),
+        value,
+        'PX',
+        Math.max(1, Math.ceil(ttlMs)),
+        'NX',
+      );
+      return result === 'OK';
+    } catch {
+      return null;
+    }
+  }
+
   async del(key: string): Promise<void> {
     if (!this.client) return;
     try {

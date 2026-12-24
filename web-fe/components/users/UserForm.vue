@@ -234,7 +234,7 @@ const submit = async () => {
         statusId: Number(form.value.statusId) || undefined,
         roleIds: roleIds.length ? roleIds : undefined,
       });
-      await returnToList("User has been created.");
+      await returnToList("User has been created. Send the activation email from the user details when ready.");
       return;
     }
 
@@ -274,7 +274,7 @@ const resetPassword = async () => {
   formError.value = "";
   try {
     await resetUserPasswordById(props.recordId);
-    successMessage.value = "User password has been reset.";
+    successMessage.value = "Password reset email has been queued for delivery.";
     successSnackbar.value = true;
   } catch (error: any) {
     formError.value = error?.message || "Failed to reset user password.";

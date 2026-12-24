@@ -1,6 +1,36 @@
 import { gql } from "@apollo/client/core";
 import { gqlMutation, gqlQuery } from "./client";
 
+const AUTH_REQUEST_PASSWORD_RESET_MUTATION = gql`
+  mutation AuthRequestPasswordReset($authEmailInput: AuthEmailInput!) {
+    authRequestPasswordReset(authEmailInput: $authEmailInput)
+  }
+`;
+const AUTH_RESET_PASSWORD_MUTATION = gql`
+  mutation AuthResetPassword($authTokenPasswordInput: AuthTokenPasswordInput!) {
+    authResetPassword(authTokenPasswordInput: $authTokenPasswordInput)
+  }
+`;
+const AUTH_ACTIVATE_ACCOUNT_MUTATION = gql`
+  mutation AuthActivateAccount($authTokenPasswordInput: AuthTokenPasswordInput!) {
+    authActivateAccount(authTokenPasswordInput: $authTokenPasswordInput)
+  }
+`;
+const AUTH_VERIFY_EMAIL_MUTATION = gql`
+  mutation AuthVerifyEmail($authEmailTokenInput: AuthEmailTokenInput!) {
+    authVerifyEmail(authEmailTokenInput: $authEmailTokenInput)
+  }
+`;
+
+export const requestPasswordReset = (email: string) =>
+  gqlMutation(AUTH_REQUEST_PASSWORD_RESET_MUTATION, { authEmailInput: { email } });
+export const resetPassword = (token: string, password: string) =>
+  gqlMutation(AUTH_RESET_PASSWORD_MUTATION, { authTokenPasswordInput: { token, password } });
+export const activateAccount = (token: string, password: string) =>
+  gqlMutation(AUTH_ACTIVATE_ACCOUNT_MUTATION, { authTokenPasswordInput: { token, password } });
+export const verifyEmail = (token: string) =>
+  gqlMutation(AUTH_VERIFY_EMAIL_MUTATION, { authEmailTokenInput: { token } });
+
 type LoginResponse = {
   authLogin: {
     access_token: string;

@@ -40,6 +40,21 @@ export class JobQueueHistoryItemType {
 }
 
 @ObjectType()
+export class JobQueueCurrentItemType {
+  @Field(() => String)
+  id: string;
+
+  @Field(() => String)
+  name: string;
+
+  @Field(() => String)
+  state: string;
+
+  @Field(() => Date, { nullable: true })
+  processedAt: Date | null;
+}
+
+@ObjectType()
 export class JobQueueMonitorType {
   @Field(() => String)
   queueName: string;
@@ -49,6 +64,9 @@ export class JobQueueMonitorType {
 
   @Field(() => [JobQueueHistoryItemType])
   history: JobQueueHistoryItemType[];
+
+  @Field(() => [JobQueueCurrentItemType])
+  currentJobs: JobQueueCurrentItemType[];
 
   @Field(() => Int)
   waitingCount: number;

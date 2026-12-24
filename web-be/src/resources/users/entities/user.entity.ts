@@ -80,6 +80,10 @@ export class User {
 
   @Field(() => Date, { nullable: true })
   @Column({ type: 'timestamptz', nullable: true })
+  activationEmailSentAt: Date | null;
+
+  @Field(() => Date, { nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 
   @Field(() => Date, {
