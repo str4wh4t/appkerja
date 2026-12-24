@@ -97,7 +97,7 @@ export class BlogImageGenerateService {
     ids: string[],
     tenantId: string | null | undefined,
   ): Promise<{ queuedCount: number; skippedCount: number }> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     const uniqueIds = [
       ...new Set(ids.map((id) => String(id || '').trim()).filter(Boolean)),
     ];

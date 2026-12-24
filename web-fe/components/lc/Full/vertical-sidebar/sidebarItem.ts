@@ -18,8 +18,6 @@ export interface menu {
   requiredAnyPermissions?: string[];
   /** Visible only when the permission set is the superadmin bypass (`*`). */
   superadminOnly?: boolean;
-  /** Visible only when the active tenant is the default tenant. */
-  defaultTenantOnly?: boolean;
 }
 
 const sidebarItem: menu[] = [
@@ -85,7 +83,13 @@ const sidebarItem: menu[] = [
     BgColor: "primary",
     to: "/blogs",
     requiredPermission: "blogs.read",
-    defaultTenantOnly: true,
+  },
+  {
+    title: "Pages",
+    icon: "documents-linear",
+    BgColor: "info",
+    to: "/pages",
+    requiredPermission: "pages.read",
   },
   {
     title: "Blog categories",
@@ -93,7 +97,6 @@ const sidebarItem: menu[] = [
     BgColor: "info",
     to: "/blog-categories",
     requiredPermission: "blog_categories.read",
-    defaultTenantOnly: true,
   },
   {
     title: "Blog tags",
@@ -101,7 +104,6 @@ const sidebarItem: menu[] = [
     BgColor: "warning",
     to: "/blog-tags",
     requiredPermission: "blog_tags.read",
-    defaultTenantOnly: true,
   },
   { header: "Tenancy" },
   {

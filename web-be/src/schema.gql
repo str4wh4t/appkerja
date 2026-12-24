@@ -249,6 +249,48 @@ input BlogUpdateInput {
   title: String
 }
 
+type CmsPage {
+  authorName: String
+  authorUserId: ID!
+  content: String!
+  createdAt: DateTime!
+  id: ID!
+  imageGenerateError: String
+  imageGenerateStatus: String!
+  imageGeneratedAt: DateTime
+  imageUrl: String
+  images: [CmsPageImage!]!
+  parent: CmsPage
+  parentId: ID
+  path: String!
+  portraitUrl: String
+  publishedAt: DateTime
+  seoDescription: String
+  seoImageUrl: String
+  seoTitle: String
+  slug: String!
+  squareUrl: String
+  status: String!
+  storyUrl: String
+  tenantId: ID!
+  thumbnailUrl: String
+  title: String!
+  updatedAt: DateTime!
+  youtubeUrl: String
+}
+
+type CmsPageImage {
+  createdAt: DateTime!
+  height: Int
+  id: ID!
+  kind: String!
+  pageId: ID!
+  sizeBytes: Int
+  updatedAt: DateTime!
+  url: String!
+  width: Int
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -539,6 +581,7 @@ type Mutation {
   blogsCreateWithImage(blogCreateInput: BlogCreateInput!, file: Upload): Blog!
   blogsDelete(id: ID!): Boolean!
   blogsDuplicate(id: ID!): Blog!
+  blogsGenerateSeo(content: String!, title: String!): SeoSuggestionType!
   blogsImagesGenerate(ids: [ID!]!): BlogImagesGenerateResult!
   blogsPublish(id: ID!): Blog
   blogsRestore(id: ID!): Blog
@@ -561,6 +604,16 @@ type Mutation {
   messagesSend(messageSendInput: MessageSendInput!): MessageDetail!
   notificationsMarkAllAsRead: Boolean!
   notificationsMarkAsRead(id: ID!): Notification!
+  pagesCreate(pageCreateInput: PageCreateInput!): CmsPage!
+  pagesCreateWithImage(file: Upload, pageCreateInput: PageCreateInput!): CmsPage!
+  pagesDelete(id: ID!): Boolean!
+  pagesGenerateSeo(content: String!, title: String!): SeoSuggestionType!
+  pagesImagesGenerate(ids: [ID!]!): PageImagesGenerateResult!
+  pagesPublish(id: ID!): CmsPage
+  pagesRestore(id: ID!): CmsPage
+  pagesUnpublish(id: ID!): CmsPage
+  pagesUpdate(id: ID!, pageUpdateInput: PageUpdateInput!): CmsPage
+  pagesUpdateWithImage(file: Upload, id: ID!, pageUpdateInput: PageUpdateInput!, removeImage: Boolean! = false): CmsPage!
   rolesAssignPermissions(roleAssignPermissionsInput: RoleAssignPermissionsInput!): Role
   rolesAssignPermissionsForAllTenants(roleAssignPermissionsInput: RoleAssignPermissionsInput!): Role
   rolesImportPermissions(payload: String!): Boolean!
@@ -670,6 +723,54 @@ type NotificationPaginationResponse {
   totalPages: Int!
 }
 
+input PageCreateInput {
+  content: String!
+  parentId: ID
+  publishedAt: DateTime
+  seoDescription: String
+  seoTitle: String
+  slug: String
+  status: String = "draft"
+  title: String!
+}
+
+type PageImagesGenerateResult {
+  queuedCount: Int!
+  skippedCount: Int!
+}
+
+input PagePaginationInput {
+  descending: Boolean = true
+  isDeleted: Boolean = false
+  limit: Int = 10
+  page: Int = 1
+  parentId: ID
+  search: String
+  sortBy: String = "updatedAt"
+  status: String
+}
+
+type PagePaginationResponse {
+  data: [CmsPage!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+input PageUpdateInput {
+  content: String
+  parentId: ID
+  publishedAt: DateTime
+  seoDescription: String
+  seoTitle: String
+  slug: String
+  status: String
+  title: String
+}
+
 type Pegawai {
   foto: String
   glr_blkg: String
@@ -746,6 +847,9 @@ type Query {
   messagesFindThread(threadId: ID!): MessageThreadDetail!
   notificationsCountUnread: Int!
   notificationsFindAllPaginated(paginationInput: NotificationFindAllPaginationInput): NotificationPaginationResponse!
+  pagesFindAllPaginated(paginationInput: PagePaginationInput): PagePaginationResponse!
+  pagesFindCmsAccess: Boolean!
+  pagesFindOne(id: ID!, isDeleted: Boolean = false): CmsPage
   permissionsFindAll: [Permission!]!
   permissionsFindByAction(action: String!): [Permission!]!
   permissionsFindByResource(resource: String!): [Permission!]!
@@ -832,6 +936,11 @@ input RoleAssignPermissionsInput {
 type RoleUnitScope {
   label: String!
   unitId: ID!
+}
+
+type SeoSuggestionType {
+  seoDescription: String!
+  seoTitle: String!
 }
 
 type Tenant {

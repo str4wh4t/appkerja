@@ -212,7 +212,7 @@ export class BlogsService {
     tenantId: string | null | undefined,
     isDeleted = false,
   ): Promise<Blog | null> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     const row = await this.blogRepository.findOne({
       where: {
         id,
@@ -238,7 +238,7 @@ export class BlogsService {
     categoryId?: string,
     featured?: boolean,
   ) {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     const skip = (page - 1) * limit;
     const qb = this.blogRepository.createQueryBuilder('blog');
     if (isDeleted) {
@@ -295,7 +295,7 @@ export class BlogsService {
   }
 
   async create(input: BlogCreateInput, user: User, newId?: string): Promise<Blog> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(
       user.activeTenantId,
     );
     const title = String(input.title || '').trim();
@@ -374,7 +374,7 @@ export class BlogsService {
   }
 
   async duplicate(id: string, user: User): Promise<Blog> {
-    const tenantId = await this.blogsAccess.assertDefaultTenant(user.activeTenantId);
+    const tenantId = await this.blogsAccess.assertActiveTenant(user.activeTenantId);
     const source = await this.findOne(id, tenantId);
     if (!source) throw new BadRequestException('Blog not found.');
     const copySuffix = ' (Copy)';
@@ -408,7 +408,7 @@ export class BlogsService {
     removeImage = false,
   ): Promise<Blog> {
     if (file && removeImage) throw new BadRequestException('Choose an image or remove it, not both.');
-    const tenantId = await this.blogsAccess.assertDefaultTenant(user.activeTenantId);
+    const tenantId = await this.blogsAccess.assertActiveTenant(user.activeTenantId);
     const blogId = id || randomUUID();
     let uploadedUrl: string | null = null;
     let previousUrls: string[] = [];
@@ -591,7 +591,7 @@ export class BlogsService {
     id: string,
     tenantId: string | null | undefined,
   ): Promise<Blog | null> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     const target = await this.blogRepository
       .createQueryBuilder('blog')
       .where('blog.id = :id', { id })

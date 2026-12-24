@@ -41,7 +41,7 @@ export class BlogTagsService {
     id: string,
     tenantId: string | null | undefined,
   ): Promise<BlogTag | null> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     return this.tagRepository.findOne({
       where: {
         id,
@@ -58,7 +58,7 @@ export class BlogTagsService {
     sortBy = 'createdAt',
     descending = true,
   ) {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     const skip = (page - 1) * limit;
     const qb = this.tagRepository.createQueryBuilder('tag');
     qb.where('tag.tenantId = :tenantId', { tenantId: activeTenantId });
@@ -91,7 +91,7 @@ export class BlogTagsService {
     input: BlogTagCreateInput,
     tenantId: string | null | undefined,
   ): Promise<BlogTag> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     const name = String(input.name || '').trim();
     if (!name) throw new BadRequestException('Name is required.');
     if (name.length > BLOG_TAG_NAME_MAX) {

@@ -6,6 +6,7 @@ import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader
 import {
   saveBlogWithImage,
   getBlogById,
+  generateBlogSeo,
   type BlogStatus,
 } from "@/services/graphql/blogs.service";
 import { getBlogCategoriesPaginated } from "@/services/graphql/blog-categories.service";
@@ -29,7 +30,7 @@ const isCreate = computed(() => props.mode === "create");
 const pageTitle = computed(() => (isCreate.value ? "Create Blog" : "Update Blog"));
 const pageSubtitle = computed(() =>
   isCreate.value
-    ? "Add a blog article for the default tenant."
+    ? "Add a blog article for the active tenant."
     : "Update this blog article, publishing state, and SEO fields.",
 );
 const breadcrumbs = computed(() => [
@@ -40,6 +41,7 @@ const breadcrumbs = computed(() => [
 
 const isLoading = ref(false);
 const isSaving = ref(false);
+const isGeneratingSeo = ref(false);
 const formReady = ref(false);
 const formError = ref("");
 const successSnackbar = ref(false);
@@ -50,6 +52,7 @@ const saveErrorMessage = ref("");
 const allowed = ref(true);
 const canView = ref(false);
 const canPublish = ref(false);
+const canCallAi = ref(false);
 const slugTouched = ref(false);
 const contentTouched = ref(false);
 
@@ -99,6 +102,26 @@ const blogImageFile = ref<File | null>(null);
 const removeImagePending = ref(false);
 const categoryItems = ref<Array<{ title: string; value: string }>>([]);
 const tagItems = ref<Array<{ title: string; value: string }>>([]);
+
+const generateSeo = async () => {
+  formError.value = '';
+  if (!form.value.title.trim() || !blogBodyPlainText(form.value.content)) {
+    formError.value = 'Enter a title and content before generating SEO metadata.';
+    return;
+  }
+  isGeneratingSeo.value = true;
+  try {
+    const response = await generateBlogSeo(form.value.title, form.value.content);
+    const suggestion = response.data?.blogsGenerateSeo;
+    if (!suggestion) throw new Error('SEO metadata could not be generated.');
+    form.value.seoTitle = suggestion.seoTitle;
+    form.value.seoDescription = suggestion.seoDescription;
+  } catch (error: any) {
+    formError.value = error?.message || 'SEO metadata could not be generated.';
+  } finally {
+    isGeneratingSeo.value = false;
+  }
+};
 
 const statusItems = computed(() => {
   const items = [
@@ -305,6 +328,7 @@ onMounted(async () => {
     allowed.value = hasPermission(codes, needed);
     canView.value = hasPermission(codes, "blogs.read");
     canPublish.value = hasPermission(codes, "blogs.publish");
+    canCallAi.value = hasPermission(codes, "ai.call");
     if (!allowed.value) {
       formError.value = "You do not have permission for this action.";
       return;
@@ -500,6 +524,9 @@ onMounted(async () => {
               title="SEO"
               hint="Optional title and description for search and sharing."
             />
+            <div v-if="canCallAi" class="d-flex justify-start mt-3 mb-2">
+              <v-btn variant="tonal" color="primary" class="rounded-pill px-4" prepend-icon="mdi-auto-fix" :loading="isGeneratingSeo" :disabled="isSaving || !form.title.trim() || !blogBodyPlainText(form.content)" @click="generateSeo">Generate SEO</v-btn>
+            </div>
             <v-row dense>
               <v-col cols="12">
                 <v-text-field
@@ -537,7 +564,7 @@ onMounted(async () => {
         variant="tonal"
         color="secondary"
         class="rounded-pill px-4"
-        :disabled="isSaving"
+        :disabled="isSaving || isGeneratingSeo"
         @click="returnToList()"
       >
         Back
@@ -550,6 +577,7 @@ onMounted(async () => {
         color="success"
         class="rounded-pill px-4"
         :loading="isSaving"
+        :disabled="isGeneratingSeo"
       >
         Save
       </v-btn>
@@ -559,7 +587,7 @@ onMounted(async () => {
         color="info"
         class="rounded-pill px-4"
         prepend-icon="mdi-eye"
-        :disabled="isSaving"
+        :disabled="isSaving || isGeneratingSeo"
         @click="goView"
       >
         View
@@ -568,7 +596,7 @@ onMounted(async () => {
         variant="tonal"
         color="secondary"
         class="rounded-pill px-4"
-        :disabled="isSaving"
+        :disabled="isSaving || isGeneratingSeo"
         @click="resetForm"
       >
         Cancel

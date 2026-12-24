@@ -18,6 +18,7 @@ import { BlogImageGenerateService } from './blog-image-generate.service.js';
 import { BlogImageGenerateProcessor } from './jobs/blog-image-generate.processor.js';
 import { BlogCategoriesService } from './blog-categories.service.js';
 import { BlogTagsService } from './blog-tags.service.js';
+import { OpenRouterSeoService } from '../seo/openrouter-seo.service.js';
 import {
   BlogsQuery,
   BlogImagesQuery,
@@ -50,6 +51,7 @@ import {
     BlogImageGenerateProcessor,
     BlogCategoriesService,
     BlogTagsService,
+    OpenRouterSeoService,
     BlogsQuery,
     BlogImagesQuery,
     BlogsMutation,

@@ -19,6 +19,7 @@ const resources = [
   'user_role_scopes',
   'user_roles',
   'blogs',
+  'pages',
   'blog_categories',
   'blog_tags',
 ];
@@ -34,6 +35,7 @@ const resourcesWithRestore = [
   'units',
   'tenants',
   'blogs',
+  'pages',
 ];
 
 const permissionsData: PermissionData[] = [];
@@ -82,6 +84,22 @@ permissionsData.push({
   description: 'Permission to schedule, publish, or archive blogs',
   resource: 'blogs',
   action: 'publish',
+});
+
+permissionsData.push({
+  code: 'pages.publish',
+  name: 'Publish Pages',
+  description: 'Permission to schedule, publish, or archive CMS pages',
+  resource: 'pages',
+  action: 'publish',
+});
+
+permissionsData.push({
+  code: 'ai.call',
+  name: 'Call AI',
+  description: 'Permission to request AI-generated content from configured providers',
+  resource: 'ai',
+  action: 'call',
 });
 
 const resourcesWithForceDelete = ['users', 'units', 'tenants'];

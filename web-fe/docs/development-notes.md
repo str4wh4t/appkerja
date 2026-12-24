@@ -100,7 +100,7 @@ Keputusan yang mengubah perilaku frontend dicatat di dokumen yang sesuai pada sa
 
 - Dashboard custom:
   - Route dedicated: `/dashboards/dashboard`.
-  - Sidebar menu produk ada di Access, CMS, dan Tenancy, bukan hanya Home. Bagian CMS hanya tampil di tenant default.
+  - Sidebar menu produk ada di Access, CMS, dan Tenancy, bukan hanya Home. Item CMS tampil sesuai permission pada tenant aktif dan datanya tetap terisolasi per tenant.
   - Header saat ini mengikuti bagian **0f** di [`UI-CONVENTIONS.md`](./UI-CONVENTIONS.md): tanpa kotak cari, dengan chip peran, menu profil, dan lonceng notifikasi. Di bawah 960px, chip desktop, lonceng, dan avatar disembunyikan; peran, tenant, Impersonating, lonceng, dan avatar ada di menu titik tiga. Badge di menu itu tetap lengkap dan ditumpuk di kanan. Settings tetap di header. Panel titik tiga, menu profil, dan menu notifikasi sejajar dengan header. Logo mobile menampilkan nama aplikasi penuh, tanpa `w-40`. Jangan menaruh `d-flex` pada elemen yang sama dengan `hidden-sm-and-down`.
   - Menu **Messages** ada di Home, tanpa izin katalog. Halaman `/messages` mengikuti bagian **0j**.
   - Polling memakai satu timer bersama. Messages dan lonceng mendaftar ke poller itu.
@@ -251,7 +251,7 @@ Catatan ini untuk melanjutkan CMS blog keesokan harinya. Aturan yang sudah berla
 ### Yang sudah diterapkan
 
 - Branch kerja `starter`, HEAD `e3d73eb5`. Perubahan CMS belum di-commit.
-- CMS admin ada di `/blogs`, `/blog-categories`, dan `/blog-tags`. Hanya tenant default. Route `/news` sudah tidak dipakai.
+- CMS admin ada di `/blogs`, `/pages`, `/blog-categories`, dan `/blog-tags`. Semua memakai tenant aktif dan tampil sesuai permission role. Route `/news` sudah tidak dipakai.
 - Isi blog adalah JSON TipTap di `blogs.content` (`jsonb`). GraphQL tetap mengirim `content` sebagai `String`.
 - Gambar master ada di `blogs.imageUrl`, nullable varchar(500). Nama sebelumnya `blogImageUrl` sudah diganti. `blog_images` hanya menyimpan ukuran turunan: `thumbnail`, `seo`, `youtube`, `square`, `portrait`, `story`. Tidak ada baris master dan tidak ada jenis cover.
 - Label UI tetap **Blog image**. Mutation tetap `blogsBlogImageUpdate` dan `blogsBlogImageDelete`. File baru disimpan sebagai `blog-image-{uuid}.jpg`.

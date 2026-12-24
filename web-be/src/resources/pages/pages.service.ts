@@ -1,0 +1,325 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
+import { isAfter, isValid } from 'date-fns';
+import { randomUUID } from 'node:crypto';
+import { FileUpload } from 'graphql-upload-ts';
+import { CmsPage } from './entities/cms-page.entity.js';
+import { User } from '../users/entities/user.entity.js';
+import { BlogsAccessService } from '../blogs/blogs-access.service.js';
+import { activeRolePermissionCodes, isActiveSuperadmin } from '../auth/session-access.js';
+import { normalizeBlogBody } from '../blogs/blog-body.js';
+import { UploadService } from '../../storage/upload.service.js';
+import { PageImagesService } from './page-images.service.js';
+import { PageImageGenerateService, resetPageImageGenerateState } from './page-image-generate.service.js';
+import { PageCreateInput, PageUpdateInput } from './dto/index.js';
+import {
+  CMS_PAGE_CONTENT_MAX,
+  CMS_PAGE_SEO_DESCRIPTION_MAX,
+  CMS_PAGE_SEO_TITLE_MAX,
+  CMS_PAGE_SLUG_MAX,
+  CMS_PAGE_SLUG_PATTERN,
+  CMS_PAGE_STATUSES,
+  CMS_PAGE_TITLE_MAX,
+  CmsPageStatus,
+  slugifyCmsPage,
+} from './pages.constants.js';
+
+@Injectable()
+export class PagesService {
+  constructor(
+    @InjectRepository(CmsPage) private readonly pageRepository: Repository<CmsPage>,
+    @InjectRepository(User) private readonly userRepository: Repository<User>,
+    private readonly cmsAccess: BlogsAccessService,
+    private readonly uploadService: UploadService,
+    private readonly pageImages: PageImagesService,
+    private readonly imageGenerate: PageImageGenerateService,
+  ) {}
+
+  private assertPublishPermission(user: User): void {
+    if (isActiveSuperadmin(user)) return;
+    if (!activeRolePermissionCodes(user).has('pages.publish')) {
+      throw new ForbiddenException('Insufficient permissions. Required permissions: pages.publish');
+    }
+  }
+
+  private normalizeSlug(raw: string | undefined, title: string): string {
+    const slug = slugifyCmsPage(raw || title);
+    if (!slug || slug.length > CMS_PAGE_SLUG_MAX || !CMS_PAGE_SLUG_PATTERN.test(slug)) {
+      throw new BadRequestException('Slug may contain only lowercase letters, numbers, and hyphens.');
+    }
+    return slug;
+  }
+
+  private parseStatus(value: string | undefined, fallback: CmsPageStatus): CmsPageStatus {
+    const status = String(value || fallback).trim() as CmsPageStatus;
+    if (!CMS_PAGE_STATUSES.includes(status)) throw new BadRequestException('Page status is not valid.');
+    return status;
+  }
+
+  private parseDate(value: Date | string | null | undefined): Date | null {
+    if (value == null || value === '') return null;
+    const date = value instanceof Date ? value : new Date(value);
+    if (!isValid(date)) throw new BadRequestException('Publish date is not valid.');
+    return date;
+  }
+
+  private resolveSchedule(status: CmsPageStatus, publishedAt: Date | null) {
+    if (status === 'scheduled') {
+      if (!publishedAt) throw new BadRequestException('Scheduled page needs a publish date.');
+      if (!isAfter(publishedAt, new Date())) throw new BadRequestException('Scheduled page needs a publish date in the future.');
+    }
+    if (status === 'published' && !publishedAt) publishedAt = new Date();
+    if (status === 'draft') publishedAt = null;
+    return { status, publishedAt };
+  }
+
+  private async validateParent(parentId: string | null | undefined, tenantId: string, pageId?: string): Promise<CmsPage | null> {
+    if (!parentId) return null;
+    const seen = new Set<string>();
+    let currentId: string | null = parentId;
+    let directParent: CmsPage | null = null;
+    while (currentId) {
+      if (currentId === pageId) throw new BadRequestException('A page cannot be its own ancestor.');
+      if (seen.has(currentId)) throw new BadRequestException('Page hierarchy contains a cycle.');
+      seen.add(currentId);
+      const current = await this.pageRepository.findOne({
+        where: { id: currentId, tenantId, deletedAt: IsNull() },
+      });
+      if (!current) throw new BadRequestException('Parent page was not found.');
+      if (!directParent) directParent = current;
+      currentId = current.parentId;
+    }
+    return directParent;
+  }
+
+  private async hydrate(page: CmsPage, tenantId: string): Promise<CmsPage> {
+    const [author, parent] = await Promise.all([
+      this.userRepository.findOne({ where: { id: page.authorUserId } }),
+      page.parentId
+        ? this.pageRepository.findOne({ where: { id: page.parentId, tenantId, deletedAt: IsNull() } })
+        : Promise.resolve(null),
+    ]);
+    page.authorName = author?.fullname?.trim() || author?.username || null;
+    page.parent = parent;
+    const segments = [page.slug];
+    const seen = new Set([page.id]);
+    let current = parent;
+    while (current && !seen.has(current.id)) {
+      seen.add(current.id);
+      segments.unshift(current.slug);
+      current = current.parentId
+        ? await this.pageRepository.findOne({ where: { id: current.parentId, tenantId, deletedAt: IsNull() } })
+        : null;
+    }
+    page.path = `/${segments.join('/')}`;
+    return page;
+  }
+
+  async findOne(id: string, tenantId: string | null | undefined, isDeleted = false): Promise<CmsPage | null> {
+    const activeTenantId = await this.cmsAccess.assertActiveTenant(tenantId);
+    const page = await this.pageRepository.findOne({
+      where: { id, tenantId: activeTenantId, deletedAt: isDeleted ? Not(IsNull()) : IsNull() },
+      ...(isDeleted ? { withDeleted: true } : {}),
+    });
+    if (!page) return null;
+    const hydrated = await this.hydrate(page, activeTenantId);
+    const images = await this.pageImages.findByPageIds([page.id]);
+    return this.pageImages.attach([hydrated], images)[0];
+  }
+
+  async findAllPaginated(
+    tenantId: string | null | undefined,
+    options: { page?: number; limit?: number; search?: string; sortBy?: string; descending?: boolean; isDeleted?: boolean; status?: string; parentId?: string } = {},
+  ) {
+    const activeTenantId = await this.cmsAccess.assertActiveTenant(tenantId);
+    const page = Math.max(1, Number(options.page) || 1);
+    const limit = Math.min(250, Math.max(1, Number(options.limit) || 10));
+    const qb = this.pageRepository.createQueryBuilder('page');
+    if (options.isDeleted) qb.withDeleted().where('page.deletedAt IS NOT NULL');
+    else qb.where('page.deletedAt IS NULL');
+    qb.andWhere('page.tenantId = :tenantId', { tenantId: activeTenantId });
+    if (options.search?.trim()) {
+      qb.andWhere('(page.title ILIKE :search OR page.slug ILIKE :search)', { search: `%${options.search.trim()}%` });
+    }
+    if (options.status) qb.andWhere('page.status = :status', { status: options.status });
+    if (options.parentId) qb.andWhere('page.parentId = :parentId', { parentId: options.parentId });
+    const sortBy = ['title', 'slug', 'status', 'publishedAt', 'createdAt', 'updatedAt'].includes(options.sortBy || '')
+      ? options.sortBy!
+      : 'updatedAt';
+    const [rows, total] = await qb
+      .orderBy(`page.${sortBy}`, options.descending === false ? 'ASC' : 'DESC', sortBy === 'publishedAt' ? 'NULLS LAST' : undefined)
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+    const hydratedRows = await Promise.all(rows.map((row) => this.hydrate(row, activeTenantId)));
+    const data = this.pageImages.attach(hydratedRows, await this.pageImages.findByPageIds(rows.map((row) => row.id)));
+    const totalPages = Math.ceil(total / limit);
+    return { data, total, page, limit, totalPages, hasNextPage: page < totalPages, hasPreviousPage: page > 1 };
+  }
+
+  async create(input: PageCreateInput, user: User, newId?: string): Promise<CmsPage> {
+    const tenantId = await this.cmsAccess.assertActiveTenant(user.activeTenantId);
+    const title = String(input.title || '').trim();
+    if (!title) throw new BadRequestException('Title is required.');
+    if (title.length > CMS_PAGE_TITLE_MAX) throw new BadRequestException(`Title must be at most ${CMS_PAGE_TITLE_MAX} characters.`);
+    const content = normalizeBlogBody(input.content);
+    if (!content.trim() || content.length > CMS_PAGE_CONTENT_MAX) throw new BadRequestException('Content is required.');
+    const parent = await this.validateParent(input.parentId, tenantId);
+    const status = this.parseStatus(input.status, 'draft');
+    if (status !== 'draft') this.assertPublishPermission(user);
+    const schedule = this.resolveSchedule(status, this.parseDate(input.publishedAt));
+    const seoTitle = String(input.seoTitle || '').trim() || null;
+    const seoDescription = String(input.seoDescription || '').trim() || null;
+    if (seoTitle && seoTitle.length > CMS_PAGE_SEO_TITLE_MAX) throw new BadRequestException(`SEO title must be at most ${CMS_PAGE_SEO_TITLE_MAX} characters.`);
+    if (seoDescription && seoDescription.length > CMS_PAGE_SEO_DESCRIPTION_MAX) throw new BadRequestException(`SEO description must be at most ${CMS_PAGE_SEO_DESCRIPTION_MAX} characters.`);
+    const row = this.pageRepository.create({
+      ...(newId ? { id: newId } : {}),
+      tenantId,
+      parentId: parent?.id ?? null,
+      authorUserId: user.id,
+      title,
+      slug: this.normalizeSlug(input.slug, title),
+      content,
+      imageUrl: null,
+      status: schedule.status,
+      publishedAt: schedule.publishedAt,
+      seoTitle,
+      seoDescription,
+    });
+    try {
+      const saved = await this.hydrate(await this.pageRepository.save(row), tenantId);
+      return this.pageImages.attach([saved], [])[0];
+    } catch (error: any) {
+      if (error?.code === '23505') throw new BadRequestException('Page slug is already used under this parent.');
+      throw error;
+    }
+  }
+
+  async update(id: string, input: PageUpdateInput, user: User): Promise<CmsPage | null> {
+    const existing = await this.findOne(id, user.activeTenantId);
+    if (!existing) return null;
+    const patch: Partial<CmsPage> = {};
+    if (input.title !== undefined) {
+      const title = String(input.title || '').trim();
+      if (!title) throw new BadRequestException('Title is required.');
+      if (title.length > CMS_PAGE_TITLE_MAX) throw new BadRequestException(`Title must be at most ${CMS_PAGE_TITLE_MAX} characters.`);
+      patch.title = title;
+    }
+    if (input.slug !== undefined || input.title !== undefined) patch.slug = this.normalizeSlug(input.slug, patch.title || existing.title);
+    if (input.parentId !== undefined) {
+      const parent = await this.validateParent(input.parentId, existing.tenantId, id);
+      patch.parentId = parent?.id ?? null;
+    }
+    if (input.content !== undefined) {
+      const content = normalizeBlogBody(input.content);
+      if (!content.trim()) throw new BadRequestException('Content is required.');
+      if (content.length > CMS_PAGE_CONTENT_MAX) throw new BadRequestException(`Content must be at most ${CMS_PAGE_CONTENT_MAX} characters.`);
+      patch.content = content;
+    }
+    if (input.seoTitle !== undefined) {
+      const value = String(input.seoTitle || '').trim() || null;
+      if (value && value.length > CMS_PAGE_SEO_TITLE_MAX) throw new BadRequestException(`SEO title must be at most ${CMS_PAGE_SEO_TITLE_MAX} characters.`);
+      patch.seoTitle = value;
+    }
+    if (input.seoDescription !== undefined) {
+      const value = String(input.seoDescription || '').trim() || null;
+      if (value && value.length > CMS_PAGE_SEO_DESCRIPTION_MAX) throw new BadRequestException(`SEO description must be at most ${CMS_PAGE_SEO_DESCRIPTION_MAX} characters.`);
+      patch.seoDescription = value;
+    }
+    const nextStatus = this.parseStatus(input.status, existing.status);
+    const nextPublishedAt = input.publishedAt !== undefined ? this.parseDate(input.publishedAt) : existing.publishedAt;
+    if (nextStatus !== existing.status || (input.publishedAt !== undefined && nextPublishedAt?.getTime() !== existing.publishedAt?.getTime())) {
+      this.assertPublishPermission(user);
+    }
+    const schedule = this.resolveSchedule(nextStatus, nextPublishedAt);
+    patch.status = schedule.status;
+    patch.publishedAt = schedule.publishedAt;
+    try {
+      await this.pageRepository.update(id, patch);
+    } catch (error: any) {
+      if (error?.code === '23505') throw new BadRequestException('Page slug is already used under this parent.');
+      throw error;
+    }
+    return this.findOne(id, existing.tenantId);
+  }
+
+  async publish(id: string, user: User): Promise<CmsPage | null> {
+    this.assertPublishPermission(user);
+    const existing = await this.findOne(id, user.activeTenantId);
+    if (!existing) return null;
+    if (existing.status !== 'published') {
+      await this.pageRepository.update(id, { status: 'published', publishedAt: new Date() });
+    }
+    return this.findOne(id, existing.tenantId);
+  }
+
+  async unpublish(id: string, user: User): Promise<CmsPage | null> {
+    this.assertPublishPermission(user);
+    const existing = await this.findOne(id, user.activeTenantId);
+    if (!existing) return null;
+    if (existing.status !== 'draft' || existing.publishedAt) {
+      await this.pageRepository.update(id, { status: 'draft', publishedAt: null });
+    }
+    return this.findOne(id, existing.tenantId);
+  }
+
+  async queueImageGenerate(ids: string[], tenantId: string | null | undefined): Promise<{ queuedCount: number; skippedCount: number }> {
+    return this.imageGenerate.queueGenerate(ids, tenantId);
+  }
+
+  async remove(id: string, tenantId: string | null | undefined): Promise<void> {
+    const existing = await this.findOne(id, tenantId);
+    if (!existing) return;
+    const children = await this.pageRepository.count({ where: { tenantId: existing.tenantId, parentId: id, deletedAt: IsNull() } });
+    if (children > 0) throw new BadRequestException('Move or delete child pages before deleting this page.');
+    await this.pageRepository.softDelete(id);
+  }
+
+  async restore(id: string, tenantId: string | null | undefined): Promise<CmsPage | null> {
+    const existing = await this.findOne(id, tenantId, true);
+    if (!existing) return null;
+    if (existing.parentId) await this.validateParent(existing.parentId, existing.tenantId, id);
+    await this.pageRepository.restore(id);
+    return this.findOne(id, existing.tenantId);
+  }
+
+  async saveWithImage(
+    id: string | null,
+    input: PageCreateInput | PageUpdateInput,
+    user: User,
+    file?: FileUpload | null,
+    removeImage = false,
+  ): Promise<CmsPage> {
+    if (file && removeImage) throw new BadRequestException('Choose an image or remove it, not both.');
+    const tenantId = await this.cmsAccess.assertActiveTenant(user.activeTenantId);
+    const pageId = id || randomUUID();
+    const existing = id ? await this.findOne(id, tenantId) : null;
+    if (id && !existing) throw new BadRequestException('Page not found.');
+    let uploadedUrl: string | null = null;
+    let imageCommitted = false;
+    try {
+      if (file) uploadedUrl = (await this.uploadService.saveBlogImageFromUpload(file, pageId, 'page-image', 'pages')).url;
+      let saved = id
+        ? await this.update(id, input as PageUpdateInput, user)
+        : await this.create(input as PageCreateInput, user, pageId);
+      if (!saved) throw new BadRequestException('Page not found.');
+      if (file || removeImage) {
+        await this.imageGenerate.cancelWaitingJob(existing?.imageGenerateJobId);
+        await this.pageRepository.update(pageId, { imageUrl: uploadedUrl, ...resetPageImageGenerateState });
+        imageCommitted = true;
+        const obsoleteDerived = await this.pageImages.deleteDerived(pageId);
+        await this.imageGenerate.deleteDerivedFiles(obsoleteDerived);
+        saved = await this.findOne(pageId, tenantId);
+        if (!saved) throw new BadRequestException('Page could not be loaded after save.');
+      }
+      if ((file || removeImage) && existing?.imageUrl) {
+        await this.uploadService.deleteStoredUploadByUrl(existing.imageUrl);
+      }
+      return saved;
+    } catch (error) {
+      if (uploadedUrl && !imageCommitted) await this.uploadService.deleteStoredUploadByUrl(uploadedUrl);
+      throw error;
+    }
+  }
+}

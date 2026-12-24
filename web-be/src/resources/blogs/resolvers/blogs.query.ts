@@ -20,7 +20,7 @@ export class BlogsQuery {
 
   @Query(() => Boolean, { name: 'blogsFindCmsAccess' })
   async findCmsAccess(@CurrentUser() currentUser: User): Promise<boolean> {
-    return this.blogsAccess.isDefaultTenant(currentUser?.activeTenantId);
+    return this.blogsAccess.isActiveTenant(currentUser?.activeTenantId);
   }
 
   @Query(() => Blog, { name: 'blogsFindOne', nullable: true })

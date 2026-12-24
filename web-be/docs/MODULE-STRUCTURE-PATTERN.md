@@ -167,6 +167,7 @@ Detail lengkap, daftar pengecualian (`auth*`, `usersMe`, `mhs*` / `pegawai*`), d
 - Nama class menggunakan PascalCase
 - Nama file menggunakan kebab-case: `{module}-create.input.ts`
 - Format: `{Module}{Action}{Type}`
+- Pada field GraphQL nullable yang TypeScript-nya union seperti `string | null`, tulis tipe eksplisit: `@Field(() => String, { nullable: true })`. Gunakan juga tipe eksplisit untuk field dengan nilai awal/inferensi, misalnya `@Field(() => String, { defaultValue: 'updatedAt' })` dan `@Field(() => Boolean, { defaultValue: true })`. Jangan mengandalkan refleksi TypeScript untuk union atau literal initializer; schema bisa gagal saat aplikasi boot meski `nest build` lolos.
 
 **Contoh File:**
 ```

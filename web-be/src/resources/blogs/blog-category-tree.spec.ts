@@ -14,7 +14,7 @@ describe('Blog category hierarchy', () => {
     };
     const manager = { query, getRepository: () => repo };
     const repository = { manager: { transaction: async (fn: any) => fn(manager) } };
-    const access = { assertDefaultTenant: async () => 'tenant' };
+    const access = { assertActiveTenant: async () => 'tenant' };
     return { service: new BlogCategoriesService(repository as any, access as any), repo, query };
   };
 

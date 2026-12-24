@@ -8,25 +8,22 @@ import {
   hasPermission,
   isSuperAdminPermissionSet,
 } from '@/services/graphql/user-permissions.service';
-import { getBlogsCmsAccess } from '@/services/graphql/blogs.service';
 const customizer = useCustomizerStore();
 const sidebarMenu = shallowRef<menu[]>([]);
 
 const filterSidebarByPermissions = (
   items: menu[],
   permissionCodes: Set<string>,
-  cmsAllowed: boolean,
 ): menu[] => {
   const filtered = items
     .map((item) => {
       if (item.header) return item;
 
       const children = item.children
-        ? filterSidebarByPermissions(item.children, permissionCodes, cmsAllowed)
+        ? filterSidebarByPermissions(item.children, permissionCodes)
         : undefined;
 
       if (item.superadminOnly && !isSuperAdminPermissionSet(permissionCodes)) return null;
-      if (item.defaultTenantOnly && !cmsAllowed) return null;
 
       const allowedSelf = item.requiredAnyPermissions?.length
         ? hasAnyPermission(permissionCodes, item.requiredAnyPermissions)
@@ -66,17 +63,10 @@ const filterSidebarByPermissions = (
 onMounted(async () => {
   try {
     const permissionCodes = await getCurrentUserPermissionCodes();
-    let cmsAllowed = false;
-    try {
-      const access = await getBlogsCmsAccess();
-      cmsAllowed = Boolean(access.data?.blogsFindCmsAccess);
-    } catch {
-      cmsAllowed = false;
-    }
-    sidebarMenu.value = filterSidebarByPermissions(sidebarItems, permissionCodes, cmsAllowed);
+    sidebarMenu.value = filterSidebarByPermissions(sidebarItems, permissionCodes);
   } catch {
     // Keep UX usable if user profile query fails.
-    sidebarMenu.value = filterSidebarByPermissions(sidebarItems, new Set<string>(), false);
+    sidebarMenu.value = filterSidebarByPermissions(sidebarItems, new Set<string>());
   }
 });
 </script>

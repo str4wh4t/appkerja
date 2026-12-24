@@ -27,10 +27,10 @@ Selalu set **`name`** eksplisit pada decorator:
 
 | Pola | Contoh |
 |------|--------|
-| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated`, `blogsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated` |
+| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated`, `blogsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated`, `pagesFindAllPaginated` |
 | Satu entitas | `achievementsFindOne`, `achievementDocumentsFindOne` (resource = `achievementDocuments`) |
 | Filter / relasi | `approvalLogsFindByAchievementId`, `approvalStepHasRolesFindAll`, `userRoleScopesFindByUserRole` |
-| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogsFindCmsAccess` |
+| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogsFindCmsAccess`, `pagesFindCmsAccess` |
 | Hierarki | `unitsFindDescendants`, `unitsFindAncestors` |
 
 ## Mutation — contoh yang dipakai
@@ -38,7 +38,7 @@ Selalu set **`name`** eksplisit pada decorator:
 | Pola | Contoh |
 |------|--------|
 | CRUD | `achievementsCreate`, `achievementsUpdate`, `achievementsDelete`, `achievementsRestore` |
-| Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore`, `blogsPublish`, `blogsUnpublish`, `blogsSetFeatured` |
+| Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore`, `blogsPublish`, `blogsUnpublish`, `blogsSetFeatured`, `blogsGenerateSeo`, `pagesPublish`, `pagesUnpublish`, `pagesGenerateSeo` |
 | Relasi / utility | `usersAssignRoles`, `usersMoveTenant`, `rolesAssignPermissions`, `rolesAssignPermissionsForAllTenants`, `rolesExportPermissions`, `rolesImportPermissions`, `rolesExportRolePermissions`, `rolesImportRolePermissions`, `approvalStepHasRolesAssign`, `blogsBlogImageUpdate`, `blogsBlogImageDelete`, `blogsSeoImageUpdate`, `blogsSeoImageDelete`, `blogsImagesGenerate` |
 | Notifikasi | `approvalNotificationsMarkAsRead`, `approvalNotificationsMarkAllAsRead` |
 

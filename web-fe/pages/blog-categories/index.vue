@@ -325,7 +325,7 @@ onBeforeUnmount(() => {
         <div class="pa-6 border-b">
           <h3 class="text-h4 font-weight-bold mb-1">Blog categories</h3>
           <p class="text-subtitle-1 text-medium-emphasis mb-0">
-            Categories for blogs on the default tenant.
+            Categories for blogs in the active tenant.
           </p>
         </div>
         <v-card-text class="py-6 px-6">

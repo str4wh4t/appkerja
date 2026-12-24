@@ -19,7 +19,7 @@ describe('Blog categories and tags database integration', () => {
         SELECT c."tenantId", u.id AS "authorId" FROM blog_categories c
         CROSS JOIN users u WHERE c."isDefault" = true LIMIT 1
       `);
-      const access = { assertDefaultTenant: async () => tenantId };
+      const access = { assertActiveTenant: async () => tenantId };
       const categories = new BlogCategoriesService(runner.manager.getRepository(BlogCategory), access as any);
       const tags = new BlogTagsService(runner.manager.getRepository(BlogTag), access as any);
       const suffix = randomUUID().slice(0, 8);

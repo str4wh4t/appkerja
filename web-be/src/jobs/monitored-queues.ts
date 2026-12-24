@@ -8,6 +8,7 @@
 export const MONITORED_JOB_QUEUE_NAMES = [
   'auth-session-retention',
   'blog-image-generate',
+  'page-image-generate',
 ] as const;
 
 export type MonitoredJobQueueName = (typeof MONITORED_JOB_QUEUE_NAMES)[number];

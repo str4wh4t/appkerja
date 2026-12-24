@@ -8,6 +8,7 @@ const props = withDefaults(
     imageUrl: string;
     modelValue: File | null;
     removeLabel: string;
+    hint?: string;
     disabled?: boolean;
   }>(),
   {
@@ -53,11 +54,11 @@ const acceptFile = async (file: File | null) => {
   error.value = "";
   if (!file) return;
   try {
-    await assertBlogJpegFile(file);
+    await assertBlogJpegFile(file, props.label);
     emit("update:modelValue", file);
   } catch (err: any) {
     emit("update:modelValue", null);
-    error.value = err?.message || "Blog image must be a JPEG or JPG file.";
+    error.value = err?.message || `${props.label} must be a JPEG or JPG file.`;
   }
 };
 
@@ -170,7 +171,7 @@ const onDelete = () => {
         </div>
       </div>
     </div>
-    <div class="blog-image-field__hint">JPEG or JPG, exactly 3840×2160. The blog image is optional.</div>
+    <div class="blog-image-field__hint">{{ hint || `JPEG or JPG, exactly 3840×2160. The ${label.toLowerCase()} is optional.` }}</div>
     <div v-if="error" class="blog-image-field__error">{{ error }}</div>
   </div>
 </template>

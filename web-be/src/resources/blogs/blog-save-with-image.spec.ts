@@ -11,7 +11,7 @@ function setup() {
   const upload = { saveBlogImageFromUpload: mock(async () => ({ url: 'new-master' })) };
   const generation = { deleteDerivedFiles: mock(async (_urls: string[]) => {}), cancelWaitingJob: mock(async (_id: string) => {}) };
   const service = new BlogsService({ manager: { transaction } } as any, {} as any, {} as any, {} as any, {} as any,
-    { assertDefaultTenant: async () => 'tenant' } as any, {} as any, {} as any, upload as any, {} as any, generation as any);
+    { assertActiveTenant: async () => 'tenant' } as any, {} as any, {} as any, upload as any, {} as any, generation as any);
   service.findOne = mock(async () => ({ id: 'blog' } as any));
   return { service, transaction, upload, generation, blogRepo, imageRepo };
 }

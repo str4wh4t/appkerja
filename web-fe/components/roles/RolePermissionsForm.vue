@@ -57,7 +57,7 @@ const role = ref<RoleDetail | null>(null);
 const allPermissions = ref<PermissionRow[]>([]);
 const selectedIds = ref<number[]>([]);
 const baselineIds = ref<number[]>([]);
-const assignTab = ref<"resources" | "pages" | "widgets" | "other">("resources");
+const assignTab = ref<"resources" | "widgets" | "other">("resources");
 
 const pageSubtitle = computed(() => {
   const name = role.value?.name?.trim();
@@ -68,9 +68,6 @@ const pageSubtitle = computed(() => {
   }
   return `Choose permissions for ${roleLabel}. Save updates the active tenant. Save for all tenants updates every tenant. Export and Import use the active tenant.`;
 });
-
-const isPagePermission = (p: PermissionRow) =>
-  p.resource === "pages" || /^page[_-]/i.test(p.resource);
 
 const isWidgetPermission = (p: PermissionRow) => /widget/i.test(p.resource);
 
@@ -92,10 +89,9 @@ const countDistinctResources = (predicate: (p: PermissionRow) => boolean) => {
 
 const tabCounts = computed(() => {
   const inResources = (p: PermissionRow) =>
-    !isPagePermission(p) && !isWidgetPermission(p) && !isOtherPermission(p);
+    !isWidgetPermission(p) && !isOtherPermission(p);
   return {
     resources: countDistinctResources(inResources),
-    pages: countDistinctResources(isPagePermission),
     widgets: countDistinctResources(isWidgetPermission),
     other: countDistinctResources(isOtherPermission),
   };
@@ -103,11 +99,10 @@ const tabCounts = computed(() => {
 
 const permissionsForActiveTab = computed(() => {
   const all = allPermissions.value;
-  if (assignTab.value === "pages") return all.filter(isPagePermission);
   if (assignTab.value === "widgets") return all.filter(isWidgetPermission);
   if (assignTab.value === "other") return all.filter(isOtherPermission);
   return all.filter(
-    (p) => !isPagePermission(p) && !isWidgetPermission(p) && !isOtherPermission(p),
+    (p) => !isWidgetPermission(p) && !isOtherPermission(p),
   );
 });
 
@@ -125,14 +120,15 @@ const groupedByResource = computed(() => {
 });
 
 const emptyTabMessage = computed(() => {
-  if (assignTab.value === "pages") return "No page-type permissions yet.";
   if (assignTab.value === "widgets") return "No widget permissions yet.";
   if (assignTab.value === "other") return "No additional permissions.";
   return "No permissions in this category.";
 });
 
 const resourceTitle = (resource: string) =>
-  resource
+  resource.toLowerCase() === "ai"
+    ? "AI"
+    : resource
     .split(/[_-]/g)
     .filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
@@ -433,10 +429,6 @@ onMounted(async () => {
           <v-tab value="resources" class="text-none">
             <v-icon class="mr-2" size="20">mdi-folder-outline</v-icon>
             Resources ({{ tabCounts.resources }})
-          </v-tab>
-          <v-tab value="pages" class="text-none">
-            <v-icon class="mr-2" size="20">mdi-file-document-outline</v-icon>
-            Pages ({{ tabCounts.pages }})
           </v-tab>
           <v-tab value="widgets" class="text-none">
             <v-icon class="mr-2" size="20">mdi-widgets-outline</v-icon>

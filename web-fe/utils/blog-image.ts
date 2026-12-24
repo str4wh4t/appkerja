@@ -15,15 +15,15 @@ const jpegMime = (file: File) => {
   return mime === "image/jpeg" || mime === "image/jpg" || mime === "";
 };
 
-export const assertBlogJpegFile = async (file: File): Promise<void> => {
+export const assertBlogJpegFile = async (file: File, imageLabel = "Blog image"): Promise<void> => {
   if (!jpegMime(file) || !jpegName(file)) {
-    throw new Error("Blog image must be a JPEG or JPG file.");
+    throw new Error(`${imageLabel} must be a JPEG or JPG file.`);
   }
   const bitmap = await createImageBitmap(file);
   try {
     if (bitmap.width !== BLOG_IMAGE_WIDTH || bitmap.height !== BLOG_IMAGE_HEIGHT) {
       throw new Error(
-        `Blog image must be exactly ${BLOG_IMAGE_WIDTH}x${BLOG_IMAGE_HEIGHT} pixels.`,
+        `${imageLabel} must be exactly ${BLOG_IMAGE_WIDTH}x${BLOG_IMAGE_HEIGHT} pixels.`,
       );
     }
   } finally {

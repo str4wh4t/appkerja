@@ -77,7 +77,7 @@ export class BlogCategoriesService {
     id: string,
     tenantId: string | null | undefined,
   ): Promise<BlogCategory | null> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     return this.categoryRepository.findOne({
       where: {
         id,
@@ -94,7 +94,7 @@ export class BlogCategoriesService {
     sortBy = 'createdAt',
     descending = true,
   ) {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     const skip = (page - 1) * limit;
     const qb = this.categoryRepository.createQueryBuilder('category');
     qb.where('category.tenantId = :tenantId', { tenantId: activeTenantId });
@@ -128,7 +128,7 @@ export class BlogCategoriesService {
     input: BlogCategoryCreateInput,
     tenantId: string | null | undefined,
   ): Promise<BlogCategory> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     const name = String(input.name || '').trim();
     if (!name) {
       throw new BadRequestException('Name is required.');
@@ -162,7 +162,7 @@ export class BlogCategoriesService {
     input: BlogCategoryUpdateInput,
     tenantId: string | null | undefined,
   ): Promise<BlogCategory | null> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     return this.categoryRepository.manager.transaction(async (manager) => {
     await this.lockTree(manager, activeTenantId);
     const repo = manager.getRepository(BlogCategory);
@@ -201,7 +201,7 @@ export class BlogCategoriesService {
   }
 
   async remove(id: string, tenantId: string | null | undefined): Promise<void> {
-    const activeTenantId = await this.blogsAccess.assertDefaultTenant(tenantId);
+    const activeTenantId = await this.blogsAccess.assertActiveTenant(tenantId);
     await this.categoryRepository.manager.transaction(async (manager) => {
       await this.lockTree(manager, activeTenantId);
       const repo = manager.getRepository(BlogCategory);

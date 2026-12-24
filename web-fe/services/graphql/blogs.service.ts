@@ -92,6 +92,12 @@ const BLOG_CMS_ACCESS_QUERY = gql`
   }
 `;
 
+const BLOG_GENERATE_SEO = gql`
+  mutation BlogsGenerateSeo($title: String!, $content: String!) {
+    blogsGenerateSeo(title: $title, content: $content) { seoTitle seoDescription }
+  }
+`;
+
 const BLOG_PAGINATED_QUERY = gql`
   query BlogsFindAllPaginated($paginationInput: BlogPaginationInput) {
     blogsFindAllPaginated(paginationInput: $paginationInput) {
@@ -268,6 +274,9 @@ export const saveBlogWithImage = async (id: string | null, input: BlogWriteInput
     endpoint, accessToken, query, variables, file, fileMapPath: 'variables.file',
   });
 };
+
+export const generateBlogSeo = (title: string, content: string) =>
+  gqlMutation<{ blogsGenerateSeo: { seoTitle: string; seoDescription: string } }>(BLOG_GENERATE_SEO, { title, content });
 
 export const getBlogsCmsAccess = async () => {
   return gqlQuery<{ blogsFindCmsAccess: boolean }>(BLOG_CMS_ACCESS_QUERY);

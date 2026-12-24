@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
         <div class="pa-6 border-b">
           <h3 class="text-h4 font-weight-bold mb-1">Blog tags</h3>
           <p class="text-subtitle-1 text-medium-emphasis mb-0">
-            Tags for blogs on the default tenant.
+            Tags for blogs in the active tenant.
           </p>
         </div>
         <v-card-text class="py-6 px-6">

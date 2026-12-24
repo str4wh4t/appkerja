@@ -411,14 +411,16 @@ export class UploadService {
   }
 
   /**
-   * Gambar master CMS blog: JPEG atau JPG tepat 3840x2160, disimpan di bucket publik.
+   * Gambar master CMS blog atau page: JPEG atau JPG tepat 3840x2160, disimpan di bucket publik.
    * Ukuran turunan, termasuk thumbnail, tidak dibuat saat gambar disimpan.
    */
   async saveBlogImageFromUpload(
     upload: FileUpload,
     blogId: string,
-    kind: 'blog-image' | 'seo',
+    kind: 'blog-image' | 'seo' | 'page-image',
+    namespace = 'blogs',
   ): Promise<{ url: string; thumbnailUrl: string | null; sizeBytes: number }> {
+    const imageLabel = namespace === 'pages' ? 'Page image' : 'Blog image';
     const mime = upload.mimetype.toLowerCase().trim();
     const filename = String(upload.filename || '')
       .trim()
@@ -429,7 +431,7 @@ export class UploadService {
       filename.endsWith('.jpg') ||
       filename.endsWith('.jpeg');
     if (!jpegMime || !jpegName) {
-      throw new BadRequestException('Blog image must be a JPEG or JPG file.');
+      throw new BadRequestException(`${imageLabel} must be a JPEG or JPG file.`);
     }
     const buffer = await this.readUploadToBuffer(upload);
     const { label, maxBytes } = getDocumentUploadMaxFromConfig(
@@ -445,12 +447,12 @@ export class UploadService {
       metadata = await sharp(buffer).metadata();
     } catch {
       throw markErrorUploadStreamFullyConsumed(
-        new BadRequestException('Blog image must be a JPEG or JPG file.'),
+        new BadRequestException(`${imageLabel} must be a JPEG or JPG file.`),
       );
     }
     if (metadata.format !== 'jpeg') {
       throw markErrorUploadStreamFullyConsumed(
-        new BadRequestException('Blog image must be a JPEG or JPG file.'),
+        new BadRequestException(`${imageLabel} must be a JPEG or JPG file.`),
       );
     }
     if (
@@ -459,11 +461,11 @@ export class UploadService {
     ) {
       throw markErrorUploadStreamFullyConsumed(
         new BadRequestException(
-          `Blog image must be exactly ${BLOG_IMAGE_WIDTH}x${BLOG_IMAGE_HEIGHT} pixels.`,
+          `${imageLabel} must be exactly ${BLOG_IMAGE_WIDTH}x${BLOG_IMAGE_HEIGHT} pixels.`,
         ),
       );
     }
-    const key = `blogs/${blogId}/${kind}-${randomUUID()}.jpg`;
+    const key = `${namespace}/${blogId}/${kind}-${randomUUID()}.jpg`;
     const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
     return { url, thumbnailUrl: null, sizeBytes: buffer.length };
   }
@@ -475,6 +477,17 @@ export class UploadService {
     buffer: Buffer,
   ): Promise<{ url: string; sizeBytes: number }> {
     const key = `blogs/${blogId}/${kind}-${randomUUID()}.jpg`;
+    const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
+    return { url, sizeBytes: buffer.length };
+  }
+
+  /** Simpan satu JPEG turunan halaman di bucket publik. */
+  async savePageDerivedImage(
+    pageId: string,
+    kind: string,
+    buffer: Buffer,
+  ): Promise<{ url: string; sizeBytes: number }> {
+    const key = `pages/${pageId}/${kind}-${randomUUID()}.jpg`;
     const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
     return { url, sizeBytes: buffer.length };
   }

@@ -1,5 +1,5 @@
 import { Resolver, Mutation, Args, ID } from '@nestjs/graphql';
-import { UseGuards } from '@nestjs/common';
+import { Optional, UseGuards } from '@nestjs/common';
 import { BlogsService } from '../blogs.service.js';
 import { Blog } from '../entities/blog.entity.js';
 import { PermissionsGuard } from '../../auth/guards/index.js';
@@ -12,10 +12,26 @@ import {
 } from '../dto/index.js';
 import { User } from '../../users/entities/user.entity.js';
 import { FileUpload, GraphQLUpload } from 'graphql-upload-ts';
+import { OpenRouterSeoService } from '../../seo/openrouter-seo.service.js';
+import { SeoSuggestionType } from '../../seo/seo-suggestion.type.js';
 
 @Resolver(() => Blog)
 export class BlogsMutation {
-  constructor(private readonly blogsService: BlogsService) {}
+  constructor(
+    private readonly blogsService: BlogsService,
+    @Optional() private readonly seoService?: OpenRouterSeoService,
+  ) {}
+
+  @Mutation(() => SeoSuggestionType, { name: 'blogsGenerateSeo' })
+  @UseGuards(PermissionsGuard)
+  @Permissions('ai.call')
+  generateSeo(
+    @Args('title') title: string,
+    @Args('content') content: string,
+  ): Promise<SeoSuggestionType> {
+    if (!this.seoService) throw new Error('SEO generation service is unavailable.');
+    return this.seoService.generate(title, content);
+  }
 
   @Mutation(() => Blog, { name: 'blogsCreateWithImage' })
   @UseGuards(PermissionsGuard)
