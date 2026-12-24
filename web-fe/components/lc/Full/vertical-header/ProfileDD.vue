@@ -210,7 +210,6 @@ onMounted(async () => {
 
             <div class="profile-summary__details">
               <h6 class="profile-summary__name">{{ userName }}</h6>
-              <span class="profile-summary__role">{{ rolePill }}</span>
               <span v-if="activeUnitLabel" class="profile-summary__unit">{{ activeUnitLabel }}</span>
               <div class="profile-summary__email">
                 <MailIcon size="17" stroke-width="1.7" />

@@ -139,6 +139,11 @@ export class BlogCategoriesService {
       );
     }
     const slug = this.normalizeSlug(input.slug, name);
+    if (slug === 'articles') {
+      throw new BadRequestException(
+        'The slug "articles" is reserved for the default category.',
+      );
+    }
     try {
       return await this.categoryRepository.manager.transaction(async (manager) => {
         await this.lockTree(manager, activeTenantId);
@@ -184,6 +189,11 @@ export class BlogCategoriesService {
         input.slug,
         patch.name || existing.name,
       );
+      if (patch.slug === 'articles') {
+        throw new BadRequestException(
+          'The slug "articles" is reserved for the default category.',
+        );
+      }
     }
     if (input.description !== undefined) {
       patch.description = String(input.description || '').trim() || null;

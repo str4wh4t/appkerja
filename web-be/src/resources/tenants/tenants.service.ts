@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import { Tenant } from './entities/tenant.entity.js';
 import { User } from '../users/entities/user.entity.js';
+import { BlogCategory } from '../blogs/entities/blog-category.entity.js';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
 
 const TENANT_USER_RELATIONS = ['memberships', 'memberships.user'] as const;
@@ -70,8 +71,22 @@ export class TenantsService {
   }
 
   async create(data: Partial<Tenant>): Promise<Tenant> {
-    const tenant = this.tenantRepository.create(data);
-    return this.tenantRepository.save(tenant);
+    return this.tenantRepository.manager.transaction(async (manager) => {
+      const tenantRepository = manager.getRepository(Tenant);
+      const tenant = await tenantRepository.save(tenantRepository.create(data));
+      const categories = manager.getRepository(BlogCategory);
+      await categories.save(
+        categories.create({
+          tenantId: tenant.id,
+          name: 'Articles',
+          slug: 'articles',
+          parentId: null,
+          isDefault: true,
+          description: null,
+        }),
+      );
+      return tenant;
+    });
   }
 
   async update(id: string, data: Partial<Tenant>): Promise<Tenant | null> {

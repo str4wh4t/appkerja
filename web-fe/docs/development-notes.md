@@ -252,6 +252,7 @@ Catatan ini untuk melanjutkan CMS blog keesokan harinya. Aturan yang sudah berla
 
 - Branch kerja `starter`, HEAD `e3d73eb5`. Perubahan CMS belum di-commit.
 - CMS admin ada di `/blogs`, `/pages`, `/blog-categories`, dan `/blog-tags`. Semua memakai tenant aktif dan tampil sesuai permission role. Route `/news` sudah tidak dipakai.
+- Setiap tenant aktif wajib memiliki kategori blog **Articles** (`slug: articles`, `isDefault: true`). Seeder `blog-categories` memastikan kategori ini untuk semua tenant aktif dan tidak dipengaruhi `RUN_CMS_SEEDERS`; pembuatan tenant baru membuatnya dalam transaksi. Kategori default tidak dapat diubah atau dihapus lewat aplikasi, dan slug `articles` tidak boleh dipakai kategori biasa. `RUN_CMS_SEEDERS` hanya mengatur data contoh.
 - Isi blog adalah JSON TipTap di `blogs.content` (`jsonb`). GraphQL tetap mengirim `content` sebagai `String`.
 - Gambar master ada di `blogs.imageUrl`, nullable varchar(500). Nama sebelumnya `blogImageUrl` sudah diganti. `blog_images` hanya menyimpan ukuran turunan: `thumbnail`, `seo`, `youtube`, `square`, `portrait`, `story`. Tidak ada baris master dan tidak ada jenis cover.
 - Label UI tetap **Blog image**. Mutation tetap `blogsBlogImageUpdate` dan `blogsBlogImageDelete`. File baru disimpan sebagai `blog-image-{uuid}.jpg`.
