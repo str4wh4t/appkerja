@@ -30,7 +30,7 @@ Selalu set **`name`** eksplisit pada decorator:
 | Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated`, `blogPostsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated`, `blogPagesFindAllPaginated` |
 | Satu entitas | `achievementsFindOne`, `achievementDocumentsFindOne` (resource = `achievementDocuments`) |
 | Filter / relasi | `approvalLogsFindByAchievementId`, `approvalStepHasRolesFindAll`, `userRoleScopesFindByUserRole` |
-| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogPostsFindCmsAccess`, `blogPagesFindCmsAccess` |
+| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogPostsFindAccess`, `blogPagesFindAccess` |
 | Hierarki | `unitsFindDescendants`, `unitsFindAncestors` |
 
 ## Mutation — contoh yang dipakai

@@ -77,7 +77,7 @@ const sidebarItem: menu[] = [
     to: "/media",
     requiredPermission: "media.read",
   },
-  { header: "Blog CMS" },
+  { header: "Blog" },
   {
     title: "Posts",
     icon: "notebook-linear",

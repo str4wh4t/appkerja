@@ -16,7 +16,7 @@ import {
   hasPermission,
 } from "@/services/graphql/user-permissions.service";
 import { isAllowedPageSize } from "@/utils/page-size";
-import { requireCmsAccess } from "@/composables/useCmsAccess";
+import { requireBlogAccess } from "@/composables/useBlogAccess";
 import { BLOG_POST_LIST_STATE_KEY, BLOG_POST_LIST_PENDING_KEY, BLOG_POST_LIST_NOTICE_KEY } from "@/utils/blog-post-list-state";
 
 const props = defineProps<{ mode: "table" | "grid" }>();
@@ -441,8 +441,8 @@ const confirmDelete = async () => {
 };
 
 onMounted(async () => {
-  const cmsAllowed = await requireCmsAccess();
-  if (!cmsAllowed) return;
+  const blogAccessAllowed = await requireBlogAccess();
+  if (!blogAccessAllowed) return;
   if (import.meta.client) {
     const notice = sessionStorage.getItem(BLOG_POST_LIST_NOTICE_KEY);
     if (notice) {

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import BlogCmsBodyEditor from '@/components/blog-cms/BlogCmsBodyEditor.vue';
-import BlogCmsImageField from '@/components/blog-cms/BlogCmsImageField.vue';
+import BlogContentEditor from '@/components/blogs/shared/BlogContentEditor.vue';
+import BlogImageField from '@/components/blogs/shared/BlogImageField.vue';
 import EntityFormSectionHeader from '@/components/common/EntityFormSectionHeader.vue';
-import { generateBlogPageSeo, getBlogPageById, getBlogPagesCmsAccess, getBlogPagesPaginated, saveBlogPageWithImage, type BlogPageInput, type BlogPageRow, type BlogPageStatus } from '@/services/graphql/blog-pages.service';
+import { generateBlogPageSeo, getBlogPageById, getBlogPagesAccess, getBlogPagesPaginated, saveBlogPageWithImage, type BlogPageInput, type BlogPageRow, type BlogPageStatus } from '@/services/graphql/blog-pages.service';
 import { getCurrentUserPermissionCodes, hasPermission } from '@/services/graphql/user-permissions.service';
 import { blogBodyPlainText } from '@/utils/blog-body';
-import { slugifyBlogValue } from '@/composables/useCmsAccess';
+import { slugifyBlogValue } from '@/composables/useBlogAccess';
 
 const props = defineProps<{ mode: 'create' | 'edit'; recordId?: string }>();
 const router = useRouter();
@@ -194,8 +194,8 @@ const goView = () => { if (props.recordId) void router.push(`/blog-pages/${props
 onMounted(async () => {
   isLoading.value = true;
   try {
-    const access = await getBlogPagesCmsAccess();
-    if (!access.data?.blogPagesFindCmsAccess) { await router.replace('/dashboards/dashboard'); return; }
+    const access = await getBlogPagesAccess();
+    if (!access.data?.blogPagesFindAccess) { await router.replace('/dashboards/dashboard'); return; }
     const codes = await getCurrentUserPermissionCodes();
     canRead.value = hasPermission(codes, 'blog_pages.read');
     canPublish.value = hasPermission(codes, 'blog_pages.publish');
@@ -227,7 +227,7 @@ onMounted(async () => {
     <v-card-text v-if="isLoading" class="pa-6"><v-skeleton-loader type="article" /></v-card-text>
     <v-card-text v-else-if="allowed" class="pa-6">
       <v-alert v-if="formError" type="error" variant="tonal" density="compact" class="mb-4" rounded="md">{{ formError }}</v-alert>
-      <v-form id="cms-page-form" ref="formRef" validate-on="input lazy" @submit.prevent="submit">
+      <v-form id="blog-page-form" ref="formRef" validate-on="input lazy" @submit.prevent="submit">
         <v-row dense>
           <v-col cols="12" md="8">
             <v-text-field v-model="form.title" label="Title" variant="outlined" density="compact" color="primary" maxlength="200" hint="Required, max 200 characters" persistent-hint hide-details="auto" :rules="titleRules" @update:model-value="onTitleInput" />
@@ -240,7 +240,7 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12">
             <div class="text-subtitle-1 font-weight-medium mb-2">Content</div>
-            <BlogCmsBodyEditor v-model="form.content" :error="contentError" @blur="contentTouched = true" />
+            <BlogContentEditor v-model="form.content" :error="contentError" @blur="contentTouched = true" />
             <v-text-field v-model="form.content" class="d-none" :rules="contentRules" />
           </v-col>
           <v-col cols="12" md="6">
@@ -251,7 +251,7 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12" class="mt-4">
             <EntityFormSectionHeader title="Featured image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." />
-            <BlogCmsImageField v-model="imageFile" label="Page image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." :image-url="removeImagePending ? '' : form.imageUrl" remove-label="Remove page image" :disabled="isSaving" @remove="removeImagePending = true" />
+            <BlogImageField v-model="imageFile" label="Page image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." :image-url="removeImagePending ? '' : form.imageUrl" remove-label="Remove page image" :disabled="isSaving" @remove="removeImagePending = true" />
           </v-col>
           <v-col cols="12" class="mt-4">
             <EntityFormSectionHeader title="SEO" hint="Optional title and description for search and sharing." />
@@ -269,7 +269,7 @@ onMounted(async () => {
     <v-card-actions v-if="!isLoading && allowed" class="pa-5 border-t">
       <v-btn variant="tonal" color="secondary" class="rounded-pill px-4" :disabled="isSaving || isGeneratingSeo" to="/blog-pages">Back</v-btn>
       <v-spacer />
-      <v-btn type="submit" form="cms-page-form" variant="tonal" color="success" class="rounded-pill px-4" :loading="isSaving" :disabled="isGeneratingSeo">Save</v-btn>
+      <v-btn type="submit" form="blog-page-form" variant="tonal" color="success" class="rounded-pill px-4" :loading="isSaving" :disabled="isGeneratingSeo">Save</v-btn>
       <v-btn v-if="!isCreate && canRead" variant="tonal" color="info" class="rounded-pill px-4" prepend-icon="mdi-eye" :disabled="isSaving || isGeneratingSeo" @click="goView">View</v-btn>
       <v-btn variant="tonal" color="secondary" class="rounded-pill px-4" :disabled="isSaving || isGeneratingSeo" @click="cancel">Cancel</v-btn>
     </v-card-actions>

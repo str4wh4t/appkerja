@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from "vue";
-import BlogCmsBodyEditor from "@/components/blog-cms/BlogCmsBodyEditor.vue";
-import BlogCmsImageField from "@/components/blog-cms/BlogCmsImageField.vue";
+import BlogContentEditor from "@/components/blogs/shared/BlogContentEditor.vue";
+import BlogImageField from "@/components/blogs/shared/BlogImageField.vue";
 import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader.vue";
 import {
   saveBlogPostWithImage,
@@ -16,7 +16,7 @@ import {
   getCurrentUserPermissionCodes,
   hasPermission,
 } from "@/services/graphql/user-permissions.service";
-import { requireCmsAccess, slugifyBlogValue } from "@/composables/useCmsAccess";
+import { requireBlogAccess, slugifyBlogValue } from "@/composables/useBlogAccess";
 import { blogBodyPlainText } from "@/utils/blog-body";
 import { assertBlogJpegFile } from "@/utils/blog-image";
 
@@ -321,8 +321,8 @@ onMounted(async () => {
   isLoading.value = true;
   formError.value = "";
   try {
-    const cmsAllowed = await requireCmsAccess();
-    if (!cmsAllowed) return;
+    const blogAccessAllowed = await requireBlogAccess();
+    if (!blogAccessAllowed) return;
     const codes = await getCurrentUserPermissionCodes();
     const needed = isCreate.value ? "blog_posts.create" : "blog_posts.update";
     allowed.value = hasPermission(codes, needed);
@@ -415,7 +415,7 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12">
             <div class="text-body-2 mb-2">Content</div>
-            <BlogCmsBodyEditor
+            <BlogContentEditor
               v-model="form.content"
               :error="contentError"
               @blur="contentTouched = true"
@@ -510,7 +510,7 @@ onMounted(async () => {
               title="Images"
               hint="The post image is the 3840×2160 master image. Other sizes are generated later."
             />
-            <BlogCmsImageField
+            <BlogImageField
               v-model="blogImageFile"
               label="Post image"
               :image-url="removeImagePending ? '' : form.imageUrl"

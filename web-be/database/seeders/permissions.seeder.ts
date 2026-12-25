@@ -89,7 +89,7 @@ permissionsData.push({
 permissionsData.push({
   code: 'blog_pages.publish',
   name: 'Publish blog pages',
-  description: 'Permission to schedule, publish, or archive CMS blog pages',
+  description: 'Permission to schedule, publish, or archive blog pages',
   resource: 'blog_pages',
   action: 'publish',
 });

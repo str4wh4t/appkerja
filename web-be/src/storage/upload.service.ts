@@ -11,7 +11,7 @@ import sharp, { type Metadata as SharpMetadata } from 'sharp';
 import {
   BLOG_IMAGE_HEIGHT,
   BLOG_IMAGE_WIDTH,
-} from '../resources/blog-posts/blog-posts.constants.js';
+} from '../resources/blogs/shared/blog-image.constants.js';
 
 /**
  * MIME -> ekstensi file (semua format yang didukung upload).
@@ -411,7 +411,7 @@ export class UploadService {
   }
 
   /**
-   * Gambar master CMS blog atau page: JPEG atau JPG tepat 3840x2160, disimpan di bucket publik.
+   * Gambar master blog post atau page: JPEG atau JPG tepat 3840x2160, disimpan di bucket publik.
    * Ukuran turunan, termasuk thumbnail, tidak dibuat saat gambar disimpan.
    */
   async saveBlogPostImageFromUpload(

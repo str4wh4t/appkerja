@@ -22,6 +22,22 @@ Konsekuensinya:
 
 `app.module.ts` mengimpor modul resource dengan path `./resources/{module}/{module}.module.js` (sesuai nama file modul, format ESM).
 
+### Pengecualian domain bertingkat: blogs
+
+Domain blog memakai namespace `src/resources/blogs/` karena posts, pages, categories, dan tags merupakan bagian dari satu domain blog. `blogs.module.ts` menggabungkan modul anak berikut, dan `app.module.ts` hanya mengimpor `BlogsModule`:
+
+```
+src/resources/blogs/
+├── blog-posts/
+├── blog-pages/
+├── blog-categories/
+├── blog-tags/
+├── shared/
+└── blogs.module.ts
+```
+
+Setiap modul anak tetap mengikuti struktur modul standar di dokumen ini. Kode yang dipakai lintas modul blog berada di `shared/`. Jangan memindahkan categories atau tags ke dalam `blog-posts`, karena keduanya merupakan resource tersendiri.
+
 ## Struktur Direktori Modul
 
 Setiap modul domain harus mengikuti struktur direktori berikut:

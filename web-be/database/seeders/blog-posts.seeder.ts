@@ -1,7 +1,7 @@
 import dataSource from '../data-source.js';
-import { BlogPost } from '../../src/resources/blog-posts/entities/blog-post.entity.js';
-import { BlogCategory } from '../../src/resources/blog-posts/entities/blog-category.entity.js';
-import { BlogTag } from '../../src/resources/blog-posts/entities/blog-tag.entity.js';
+import { BlogPost } from '../../src/resources/blogs/blog-posts/entities/blog-post.entity.js';
+import { BlogCategory } from '../../src/resources/blogs/blog-categories/entities/blog-category.entity.js';
+import { BlogTag } from '../../src/resources/blogs/blog-tags/entities/blog-tag.entity.js';
 import { Tenant } from '../../src/resources/tenants/entities/tenant.entity.js';
 import { User } from '../../src/resources/users/entities/user.entity.js';
 import { UserTenant } from '../../src/resources/tenants/entities/user-tenant.entity.js';
@@ -30,8 +30,8 @@ const toTipTapContent = (text: string) => JSON.stringify({
 });
 
 export async function seedBlogPosts(): Promise<void> {
-  if (process.env.RUN_CMS_SEEDERS !== 'true') {
-    console.log('⏭️  Skipping CMS sample blog posts (RUN_CMS_SEEDERS is not true)');
+  if (process.env.RUN_BLOG_SEEDERS !== 'true') {
+    console.log('⏭️  Skipping sample blog posts (RUN_BLOG_SEEDERS is not true)');
     return;
   }
   const shouldClose = !dataSource.isInitialized;
