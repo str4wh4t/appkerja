@@ -418,9 +418,9 @@ export class UploadService {
     upload: FileUpload,
     blogPostId: string,
     kind: 'blog-image' | 'seo' | 'page-image',
-    namespace = 'blog-posts',
+    namespace = 'blogs/posts',
   ): Promise<{ url: string; thumbnailUrl: string | null; sizeBytes: number }> {
-    const imageLabel = namespace === 'blog-pages' ? 'Page image' : 'Blog post image';
+    const imageLabel = namespace === 'blogs/pages' ? 'Page image' : 'Blog post image';
     const mime = upload.mimetype.toLowerCase().trim();
     const filename = String(upload.filename || '')
       .trim()
@@ -476,7 +476,7 @@ export class UploadService {
     kind: string,
     buffer: Buffer,
   ): Promise<{ url: string; sizeBytes: number }> {
-    const key = `blog-posts/${blogPostId}/${kind}-${randomUUID()}.jpg`;
+    const key = `blogs/posts/${blogPostId}/${kind}-${randomUUID()}.jpg`;
     const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
     return { url, sizeBytes: buffer.length };
   }
@@ -487,7 +487,7 @@ export class UploadService {
     kind: string,
     buffer: Buffer,
   ): Promise<{ url: string; sizeBytes: number }> {
-    const key = `blog-pages/${blogPageId}/${kind}-${randomUUID()}.jpg`;
+    const key = `blogs/pages/${blogPageId}/${kind}-${randomUUID()}.jpg`;
     const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
     return { url, sizeBytes: buffer.length };
   }

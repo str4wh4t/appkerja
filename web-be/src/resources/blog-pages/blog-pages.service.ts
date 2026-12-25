@@ -299,7 +299,7 @@ export class BlogPagesService {
     let uploadedUrl: string | null = null;
     let imageCommitted = false;
     try {
-      if (file) uploadedUrl = (await this.uploadService.saveBlogPostImageFromUpload(file, blogPageId, 'page-image', 'blog-pages')).url;
+      if (file) uploadedUrl = (await this.uploadService.saveBlogPostImageFromUpload(file, blogPageId, 'page-image', 'blogs/pages')).url;
       let saved = id
         ? await this.update(id, input as BlogPageUpdateInput, user)
         : await this.create(input as BlogPageCreateInput, user, blogPageId);
