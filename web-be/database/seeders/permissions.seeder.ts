@@ -18,8 +18,8 @@ const resources = [
   'tenants',
   'user_role_scopes',
   'user_roles',
-  'blogs',
-  'pages',
+  'blog_posts',
+  'blog_pages',
   'blog_categories',
   'blog_tags',
 ];
@@ -34,8 +34,8 @@ const resourcesWithRestore = [
   'users',
   'units',
   'tenants',
-  'blogs',
-  'pages',
+  'blog_posts',
+  'blog_pages',
 ];
 
 const permissionsData: PermissionData[] = [];
@@ -79,18 +79,18 @@ permissionsData.push({
 });
 
 permissionsData.push({
-  code: 'blogs.publish',
-  name: 'Publish Blogs',
-  description: 'Permission to schedule, publish, or archive blogs',
-  resource: 'blogs',
+  code: 'blog_posts.publish',
+  name: 'Publish blog posts',
+  description: 'Permission to schedule, publish, or archive blog posts',
+  resource: 'blog_posts',
   action: 'publish',
 });
 
 permissionsData.push({
-  code: 'pages.publish',
-  name: 'Publish Pages',
-  description: 'Permission to schedule, publish, or archive CMS pages',
-  resource: 'pages',
+  code: 'blog_pages.publish',
+  name: 'Publish blog pages',
+  description: 'Permission to schedule, publish, or archive CMS blog pages',
+  resource: 'blog_pages',
   action: 'publish',
 });
 

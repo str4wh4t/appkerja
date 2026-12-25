@@ -37,7 +37,7 @@ Atur `FRONTEND_URL` ke origin frontend. Link email menggunakan route berikut:
 - Email aktivasi hanya dikirim atas tindakan admin. `activationEmailSentAt` diisi setelah server SMTP menerima email; field ini menentukan apakah UI menampilkan **Send Activation** atau **Resend Activation**.
 - Google SSO otomatis memverifikasi hanya jika Google mengirim `email_verified=true` dan alamat memakai Gmail atau domain Google Workspace yang cocok dengan klaim hosted domain. Alamat email pihak ketiga perlu verifikasi melalui aplikasi.
 - Mutation email publik dan terautentikasi dibatasi. Nilai default dapat diatur melalui `EMAIL_PUBLIC_REQUEST_RATE_LIMIT_MAX`, `EMAIL_AUTHENTICATED_REQUEST_RATE_LIMIT_MAX`, dan `EMAIL_RATE_LIMIT_WINDOW_MS`. Request publik dihitung per IP; request terautentikasi per user. `EMAIL_TARGET_COOLDOWN_SECONDS` membatasi satu tujuan email per penerima melalui Redis untuk melindungi antrean dari permintaan berulang lintas user/IP. Tidak ada rate limit tambahan pada worker BullMQ. Bila Redis tidak tersedia, endpoint throttling tetap berlaku dan BullMQ tetap membutuhkan Redis untuk menerima job. Jangan mencatat token mentah, kredensial SMTP, atau link reset lengkap ke log.
-- Mutation SEO `blogsGenerateSeo` dan `pagesGenerateSeo` dibatasi per user/per mutation melalui `AI_CALL_RATE_LIMIT_MAX` (default 10) dan `AI_CALL_RATE_LIMIT_WINDOW_MS` (default 60000 ms), selain tetap memerlukan permission `ai.call`.
+- Mutation SEO `blogPostsGenerateSeo` dan `blogPagesGenerateSeo` dibatasi per user/per mutation melalui `AI_CALL_RATE_LIMIT_MAX` (default 10) dan `AI_CALL_RATE_LIMIT_WINDOW_MS` (default 60000 ms), selain tetap memerlukan permission `ai.call`.
 
 ## Template email
 

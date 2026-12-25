@@ -11,7 +11,7 @@ const route = useRoute();
         <v-list-item
             density="compact"
             :to="item.type === 'external' ? '' : item.to"
-            :active="item.to === '/blogs' && route.path === '/blogs-grid' ? true : undefined"
+            :active="item.to === '/blog-posts' && route.path === '/blog-posts-grid' ? true : undefined"
             :href="item.type === 'external' ? item.to : ''"
             rounded
             :class="'  bg-hover-' + item.BgColor"

@@ -1,5 +1,5 @@
 import dataSource from '../data-source.js';
-import { BlogCategory } from '../../src/resources/blogs/entities/blog-category.entity.js';
+import { BlogCategory } from '../../src/resources/blog-posts/entities/blog-category.entity.js';
 import { Tenant } from '../../src/resources/tenants/entities/tenant.entity.js';
 
 const CATEGORIES = [

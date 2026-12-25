@@ -20,8 +20,8 @@ export class MediaService {
 
   private async references(): Promise<RefRow[]> {
     return this.db.query(`
-      SELECT b."imageUrl" AS ref, b."tenantId", 'blog' AS kind, NULL::uuid AS "senderId", NULL::uuid AS "recipientId", NULL::text AS "fileName" FROM blogs b WHERE b."imageUrl" IS NOT NULL
-      UNION ALL SELECT i.url, b."tenantId", 'blog', NULL::uuid, NULL::uuid, NULL::text FROM blog_images i JOIN blogs b ON b.id=i."blogId"
+      SELECT b."imageUrl" AS ref, b."tenantId", 'blog' AS kind, NULL::uuid AS "senderId", NULL::uuid AS "recipientId", NULL::text AS "fileName" FROM blog_posts b WHERE b."imageUrl" IS NOT NULL
+      UNION ALL SELECT i.url, b."tenantId", 'blog', NULL::uuid, NULL::uuid, NULL::text FROM blog_post_images i JOIN blog_posts b ON b.id=i."blogPostId"
       UNION ALL SELECT a."storageUrl", m."tenantId", 'message', m."senderId", m."recipientId", a."fileName" FROM message_attachments a JOIN messages m ON m.id=a."messageId"
       UNION ALL SELECT u."avatarUrl", ut."tenantId", 'avatar', NULL::uuid, NULL::uuid, NULL::text FROM users u LEFT JOIN user_tenants ut ON ut."userId"=u.id WHERE u."avatarUrl" IS NOT NULL
     `);

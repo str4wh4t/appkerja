@@ -25,7 +25,7 @@ const SEEDER_ORDER = [
   'user-tenants',
   'blog-categories-content',
   'blog-tags',
-  'blogs',
+  'blog-posts',
   'roles',
   'permissions',
   'role-permissions',
