@@ -11,17 +11,18 @@ interface Props {
   home?: boolean;
   pageType?: "WebPage" | "CollectionPage" | "ProfilePage";
 }
-const posts = (await getPosts(getLanguageFromPath(Astro.url.pathname))).map(
-  summarize,
-);
+const home = Astro.props.home ?? false;
+const posts = home
+  ? []
+  : (await getPosts(getLanguageFromPath(Astro.url.pathname))).map(summarize);
 ---
 
 <BaseLayout {...Astro.props}>
-  <div class="shell blog-grid">
-    <LeftSidebar posts={posts} />
-    <div class="page-content">
+  <div class:list={['shell', home ? 'home-shell' : 'blog-grid']}>
+    {!home && <LeftSidebar posts={posts} />}
+    <div class={home ? 'home-content' : 'page-content'}>
       <slot />
     </div>
-    <RightSidebar posts={posts} />
+    {!home && <RightSidebar posts={posts} />}
   </div>
 </BaseLayout>

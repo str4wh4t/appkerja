@@ -35,7 +35,7 @@
     },
     {
       "label": "nav.blogs",
-      "url": "/blogs/"
+      "url": "/blog/posts/"
     },
     {
       "label": "nav.projects",

@@ -8,7 +8,7 @@ import {
 import { categoryLabel } from "../../data/post-options";
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
 import type { PostSummary } from "../../lib/posts";
-type PublicBlogResult = {
+type PublicBlogPostResult = {
   id: string;
   title: string;
   slug: string;
@@ -26,11 +26,12 @@ const props = defineProps<{
 const t = useTranslations(props.lang);
 const postsPath = localizePath(props.lang, "/posts/");
 const normalizedPath = props.pathname.replace(/\/$/, "");
-const blogMode = normalizedPath === "/blogs" || normalizedPath.startsWith("/blogs/");
+const isHome = normalizedPath === "" || normalizedPath === "/" || normalizedPath === "/en" || normalizedPath === "/es";
+const blogMode = isHome || normalizedPath === "/blog/posts" || normalizedPath.startsWith("/blog/posts/");
 const dialog = ref<HTMLDialogElement>();
 const input = ref<HTMLInputElement>();
 const query = ref("");
-const blogResults = ref<PublicBlogResult[]>([]);
+const blogResults = ref<PublicBlogPostResult[]>([]);
 const blogSearchError = ref(false);
 const blogSearchLoading = ref(false);
 const results = computed(() => {
@@ -66,7 +67,7 @@ async function searchBlogs() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         query: `query SearchPublicBlogs($tenantCode: String!, $page: Int!, $limit: Int!, $search: String) {
-          blogsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit, search: $search) {
+          blogPostsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit, search: $search) {
             data { id title slug publishedAt categoryName tags }
           }
         }`,
@@ -81,7 +82,7 @@ async function searchBlogs() {
     if (!response.ok) throw new Error("Blog search failed");
     const result = await response.json();
     if (result.errors?.length) throw new Error("Blog search failed");
-    blogResults.value = result.data.blogsFindPublicPublishedPaginated.data;
+    blogResults.value = result.data.blogPostsFindPublicPublishedPaginated.data;
   } catch {
     blogResults.value = [];
     blogSearchError.value = true;
@@ -106,10 +107,15 @@ const open = async () => {
   await nextTick();
   input.value?.focus();
 };
-const selectBlog = (blog: PublicBlogResult) => {
+const selectBlogPost = (post: PublicBlogPostResult) => {
+  if (isHome) {
+    window.location.assign(`/blog/posts/${encodeURIComponent(post.slug)}/`);
+    close();
+    return;
+  }
   window.dispatchEvent(
     new CustomEvent("site:blog-search-select", {
-      detail: { title: blog.title, slug: blog.slug },
+      detail: { title: post.title, slug: post.slug },
     }),
   );
   close();
@@ -162,7 +168,7 @@ onUnmounted(() => {
         ref="input"
         v-model="query"
         type="search"
-        :placeholder="blogMode ? 'Search blogs, categories, or tags…' : t('search.placeholder')"
+        :placeholder="blogMode ? 'Search posts, categories, or tags…' : t('search.placeholder')"
         :aria-label="t('search.keywords')"
       /><button
         class="search-close"
@@ -183,18 +189,18 @@ onUnmounted(() => {
       <div class="search-results">
         <button
           v-if="blogMode"
-          v-for="blog in blogResults"
-          :key="blog.id"
+          v-for="post in blogResults"
+          :key="post.id"
           type="button"
           class="search-result"
-          @click="selectBlog(blog)"
+          @click="selectBlogPost(post)"
         >
           <span class="result-icon" aria-hidden="true"><span class="icon-[lucide--file-text]"></span></span>
           <div>
-            <strong>{{ blog.title }}</strong>
-            <p>{{ blog.categoryName || "Blog" }}<template v-if="blog.publishedAt"> · {{ formatDate(props.lang, blog.publishedAt) }}</template></p>
-            <p v-if="blog.tags?.length" class="result-tags">
-              <span v-for="tag in blog.tags" :key="tag"># {{ tag }}</span>
+            <strong>{{ post.title }}</strong>
+            <p>{{ post.categoryName || "Blog" }}<template v-if="post.publishedAt"> · {{ formatDate(props.lang, post.publishedAt) }}</template></p>
+            <p v-if="post.tags?.length" class="result-tags">
+              <span v-for="tag in post.tags" :key="tag"># {{ tag }}</span>
             </p>
           </div>
           <span class="result-arrow icon-[lucide--corner-down-left]" aria-hidden="true"></span>
@@ -223,7 +229,7 @@ onUnmounted(() => {
         <div v-if="blogMode && !blogSearchLoading && !blogSearchError && !blogResults.length" class="empty-state">
           <span class="icon-[lucide--search-x]"></span>
           <h3>{{ t("search.emptyTitle") }}</h3>
-          <p>{{ query.trim() ? "No matching blogs. Try another keyword." : "No published blogs yet." }}</p>
+          <p>{{ query.trim() ? "No matching posts. Try another keyword." : "No published posts yet." }}</p>
         </div>
         <div v-if="!blogMode && !results.length" class="empty-state">
           <span class="icon-[lucide--search-x]"></span>
@@ -233,7 +239,7 @@ onUnmounted(() => {
       </div>
     </div>
     <div class="search-footer">
-      <span>{{ blogMode ? "Search blogs by title, category, or tag" : t("search.footer") }}</span>
+      <span>{{ blogMode ? "Search posts by title, category, or tag" : t("search.footer") }}</span>
       <span>{{ t("search.shortcuts") }}</span>
     </div>
   </dialog>

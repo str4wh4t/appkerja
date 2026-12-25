@@ -46,6 +46,7 @@ const {
   title,
   description = siteInfo.description,
   heroTitle,
+  home = false,
   article,
   pageType = "WebPage",
   noindex = false,
@@ -291,21 +292,53 @@ const jsonLd = JSON.stringify({
       </main>
     </MainContainer>
     <footer class="site-footer">
-      <div class="shell">
-        <span class="footer-mark">
-          © {new Date().getFullYear()} {personalInfo.englishName}
-        </span>
-        <nav aria-label={t("footer.links")}>
-          <a href={localizePath(lang, "/about/")}>{t("common.aboutSite")}</a>
-          <a href={localizePath(lang, "/rss.xml")}>{t("common.rss")}</a>
-          <a
-            href={personalInfo.github}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            GitHub
-          </a>
-        </nav>
+      {home && (
+        <section class="footer-cta" aria-labelledby="footer-cta-title">
+          <div class="shell footer-cta-inner">
+            <h2 id="footer-cta-title">{t("footer.ctaTitle")}</h2>
+            <p>{t("footer.ctaDescription", { name: personalInfo.name })}</p>
+            <div class="footer-cta-actions">
+              <a class="footer-cta-primary" href={localizePath(lang, "/blog/posts/")}>{t("footer.ctaPrimary")}</a>
+              <a class="footer-cta-secondary" href={localizePath(lang, "/about/")}>{t("footer.ctaSecondary")}</a>
+            </div>
+          </div>
+        </section>
+      )}
+      <div class="footer-main">
+        <div class="shell footer-grid">
+          <section class="footer-brand" aria-label={personalInfo.englishName}>
+            <a class="footer-brand-name" href={localizePath(lang, "/")}>{personalInfo.englishName}</a>
+            <p>{t("site.description", { name: personalInfo.name })}</p>
+            <div class="footer-socials">
+              {personalInfo.socialLinks.map((item) => (
+                <a href={item.url} aria-label={item.name} target={item.url.startsWith("http") ? "_blank" : undefined} rel={item.url.startsWith("http") ? "noopener noreferrer" : undefined}>
+                  <span class={item.icon} aria-hidden="true"></span>
+                </a>
+              ))}
+            </div>
+          </section>
+          <nav class="footer-column" aria-label={t("footer.explore")}>
+            <h2>{t("footer.explore")}</h2>
+            <a href={localizePath(lang, "/about/")}>{t("nav.about")}</a>
+            <a href={localizePath(lang, "/projects/")}>{t("nav.projects")}</a>
+            <a href={localizePath(lang, "/blog/posts/")}>{t("nav.posts")}</a>
+          </nav>
+          <nav class="footer-column" aria-label={t("footer.resources")}>
+            <h2>{t("footer.resources")}</h2>
+            <a href={localizePath(lang, "/rss.xml")}>{t("common.rss")}</a>
+            <a href={personalInfo.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+          </nav>
+          <section class="footer-column footer-contact">
+            <h2>{t("footer.about")}</h2>
+            <p>{personalInfo.name}</p>
+            <p>{personalInfo.role}</p>
+            <a href={localizePath(lang, "/about/")}>{t("common.aboutSite")}</a>
+          </section>
+          <div class="footer-bottom">
+            <span>© {new Date().getFullYear()} {personalInfo.englishName}</span>
+            <span>{t("footer.rights")}</span>
+          </div>
+        </div>
       </div>
     </footer>
     <button

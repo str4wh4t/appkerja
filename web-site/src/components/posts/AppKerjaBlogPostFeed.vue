@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 
-type PublicBlog = {
+type PublicBlogPost = {
   id: string;
   title: string;
   slug: string;
@@ -17,9 +17,9 @@ type PublicBlog = {
 };
 
 const props = defineProps<{ endpoint: string; tenantCode: string }>();
-const rows = ref<PublicBlog[]>([]);
-const relatedBlogs = ref<PublicBlog[]>([]);
-const detail = ref<PublicBlog | null>(null);
+const rows = ref<PublicBlogPost[]>([]);
+const relatedPosts = ref<PublicBlogPost[]>([]);
+const detail = ref<PublicBlogPost | null>(null);
 const requestedSlug = ref("");
 const categories = ref<{ name: string; count: number }[]>([]);
 const total = ref(0);
@@ -29,14 +29,16 @@ const loading = ref(true);
 const error = ref(false);
 const query = ref("");
 const pageSize = 10;
+const blogPostsPath = "/blog/posts/";
+const blogPostPath = (slug: string) => `${blogPostsPath}${encodeURIComponent(slug)}/`;
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 const detailHtml = computed(() => renderBlogContent(detail.value?.content));
 const detailHeadings = computed(() => getBlogHeadings(detail.value?.content));
-const adjacentBlogs = computed(() => {
-  const index = relatedBlogs.value.findIndex((blog) => blog.slug === detail.value?.slug);
+const adjacentPosts = computed(() => {
+  const index = relatedPosts.value.findIndex((post) => post.slug === detail.value?.slug);
   return {
-    newer: index > 0 ? relatedBlogs.value[index - 1] : null,
-    older: index >= 0 ? relatedBlogs.value[index + 1] ?? null : null,
+    newer: index > 0 ? relatedPosts.value[index - 1] : null,
+    older: index >= 0 ? relatedPosts.value[index + 1] ?? null : null,
   };
 });
 const authorInitials = computed(() => (detail.value?.authorName || "AppKerja").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join(""));
@@ -61,8 +63,8 @@ function saveInitialMetadata() {
   }
 }
 
-function updatePageMetadata(blog: PublicBlog | null) {
-  if (!blog) {
+function updatePageMetadata(post: PublicBlogPost | null) {
+  if (!post) {
     document.title = initialTitle;
     for (const [selector, value] of initialMetadata) {
       const element = document.head.querySelector(selector);
@@ -71,8 +73,8 @@ function updatePageMetadata(blog: PublicBlog | null) {
     return;
   }
   const suffix = document.title.split(" · ").slice(1).join(" · ") || "Grimorio";
-  const title = `${blog.title} · ${suffix}`;
-  const description = blog.excerpt || blog.title;
+  const title = `${post.title} · ${suffix}`;
+  const description = post.excerpt || post.title;
   document.title = title;
   for (const [selector, value] of [
     ['meta[name="description"]', description],
@@ -173,8 +175,8 @@ async function loadPage(nextPage = 1) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        query: `query PublicBlogs($tenantCode: String!, $page: Int!, $limit: Int!, $search: String, $categoryName: String) {
-          blogsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit, search: $search, categoryName: $categoryName) {
+        query: `query PublicBlogPosts($tenantCode: String!, $page: Int!, $limit: Int!, $search: String, $categoryName: String) {
+          blogPostsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit, search: $search, categoryName: $categoryName) {
             data { id title slug featured excerpt publishedAt thumbnailUrl imageUrl categoryName tags }
             categories { name count }
             total page totalPages
@@ -186,10 +188,10 @@ async function loadPage(nextPage = 1) {
     if (!response.ok) throw new Error("Blog request failed");
     const result = await response.json();
     if (result.errors?.length) throw new Error("Blog request failed");
-    rows.value = result.data.blogsFindPublicPublishedPaginated.data;
-    relatedBlogs.value = rows.value;
-    categories.value = result.data.blogsFindPublicPublishedPaginated.categories;
-    total.value = result.data.blogsFindPublicPublishedPaginated.total;
+    rows.value = result.data.blogPostsFindPublicPublishedPaginated.data;
+    relatedPosts.value = rows.value;
+    categories.value = result.data.blogPostsFindPublicPublishedPaginated.categories;
+    total.value = result.data.blogPostsFindPublicPublishedPaginated.total;
     page.value = nextPage;
   } catch {
     error.value = true;
@@ -211,8 +213,8 @@ async function loadDetail(slug: string) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        query: `query PublicBlogDetail($tenantCode: String!, $slug: String!) {
-          blogsFindPublicPublishedBySlug(tenantCode: $tenantCode, slug: $slug) {
+        query: `query PublicBlogPostDetail($tenantCode: String!, $slug: String!) {
+          blogPostsFindPublicPublishedBySlug(tenantCode: $tenantCode, slug: $slug) {
             id title slug featured excerpt content authorName publishedAt thumbnailUrl imageUrl categoryName tags
           }
         }`,
@@ -222,15 +224,15 @@ async function loadDetail(slug: string) {
     if (!response.ok) throw new Error("Blog request failed");
     const result = await response.json();
     if (result.errors?.length) throw new Error("Blog request failed");
-    detail.value = result.data.blogsFindPublicPublishedBySlug;
-    if (!relatedBlogs.value.some((blog) => blog.slug === slug)) {
+    detail.value = result.data.blogPostsFindPublicPublishedBySlug;
+    if (!relatedPosts.value.some((post) => post.slug === slug)) {
       try {
         const relatedResponse = await fetch(props.endpoint, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            query: `query PublicBlogNeighbors($tenantCode: String!, $page: Int!, $limit: Int!) {
-              blogsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit) {
+            query: `query PublicBlogPostNeighbors($tenantCode: String!, $page: Int!, $limit: Int!) {
+              blogPostsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit) {
                 data { id title slug publishedAt }
               }
             }`,
@@ -239,10 +241,10 @@ async function loadDetail(slug: string) {
         });
         if (relatedResponse.ok) {
           const relatedResult = await relatedResponse.json();
-          relatedBlogs.value = relatedResult.data?.blogsFindPublicPublishedPaginated?.data ?? [];
+          relatedPosts.value = relatedResult.data?.blogPostsFindPublicPublishedPaginated?.data ?? [];
         }
       } catch {
-        relatedBlogs.value = [];
+        relatedPosts.value = [];
       }
     }
     updatePageMetadata(detail.value);
@@ -255,6 +257,9 @@ async function loadDetail(slug: string) {
 
 function selectCategory(value: string) {
   category.value = value;
+  const url = new URL(window.location.href);
+  value ? url.searchParams.set("category", value) : url.searchParams.delete("category");
+  window.history.pushState({}, "", url);
   void loadPage(1);
 }
 
@@ -264,12 +269,12 @@ function openSearch() {
 
 function selectSearchResult(event: Event) {
   const { slug } = (event as CustomEvent<{ title: string; slug: string }>).detail;
-  window.history.pushState({}, "", `/blogs/${encodeURIComponent(slug)}/`);
+  window.history.pushState({}, "", blogPostPath(slug));
   void loadDetail(slug);
 }
 
 function currentSlug() {
-  const path = window.location.pathname.replace(/^\/blogs\/?/, "").replace(/\/$/, "");
+  const path = window.location.pathname.replace(/^\/blog\/posts\/?/, "").replace(/\/$/, "");
   return path ? decodeURIComponent(path) : "";
 }
 
@@ -279,14 +284,17 @@ function syncRoute() {
   else {
     document.body.classList.remove("blog-detail-active");
     requestedSlug.value = "";
+    const params = new URLSearchParams(window.location.search);
+    category.value = params.get("category") ?? "";
+    query.value = params.get("q") ?? "";
     updatePageMetadata(null);
     void loadPage(1);
   }
 }
 
-function openDetail(blog: PublicBlog) {
-  window.history.pushState({}, "", `/blogs/${encodeURIComponent(blog.slug)}/`);
-  void loadDetail(blog.slug);
+function openDetail(post: PublicBlogPost) {
+  window.history.pushState({}, "", blogPostPath(post.slug));
+  void loadDetail(post.slug);
 }
 
 function formatDate(value?: string | null) {
@@ -298,7 +306,12 @@ onMounted(() => {
   saveInitialMetadata();
   const slug = currentSlug();
   if (slug) void loadDetail(slug);
-  else void loadPage();
+  else {
+    const params = new URLSearchParams(window.location.search);
+    category.value = params.get("category") ?? "";
+    query.value = params.get("q") ?? "";
+    void loadPage();
+  }
   window.addEventListener("site:blog-search-select", selectSearchResult);
   window.addEventListener("popstate", syncRoute);
 });
@@ -313,8 +326,8 @@ onUnmounted(() => {
   <section class="app-blog-feed" aria-live="polite">
     <template v-if="!requestedSlug">
       <div class="feed-title">
-        <h2>Latest blogs</h2>
-        <span class="feed-count">{{ total }} {{ total === 1 ? "blog" : "blogs" }}</span>
+        <h2>Latest posts</h2>
+        <span class="feed-count">{{ total }} {{ total === 1 ? "post" : "posts" }}</span>
       </div>
 
       <div class="feed-tabs" aria-label="Blog categories">
@@ -333,25 +346,25 @@ onUnmounted(() => {
       </button>
     </template>
 
-    <p v-if="loading" class="state card">Loading blogs…</p>
+    <p v-if="loading" class="state card">Loading posts…</p>
     <div v-else-if="error" class="state card" role="alert">
-      <h3>{{ requestedSlug ? "Blog is temporarily unavailable." : "Blogs are temporarily unavailable." }}</h3>
+      <h3>{{ requestedSlug ? "Post is temporarily unavailable." : "Posts are temporarily unavailable." }}</h3>
       <p>Please try again shortly.</p>
       <button class="btn secondary" @click="requestedSlug ? loadDetail(requestedSlug) : loadPage(page)">Retry</button>
     </div>
     <div v-else-if="requestedSlug && !detail" class="state card">
-      <h3>Blog not found</h3>
-      <p>This blog may no longer be published.</p>
-      <a class="btn secondary" href="/blogs/">Back to blogs</a>
+      <h3>Post not found</h3>
+      <p>This post may no longer be published.</p>
+      <a class="btn secondary" :href="blogPostsPath">Back to posts</a>
     </div>
     <div v-else-if="detail" class="detail-layout">
       <article class="blog-detail card">
-        <a href="/blogs/" class="detail-back"><span class="icon-[lucide--arrow-left]"></span> Back to blogs</a>
+        <a :href="blogPostsPath" class="detail-back"><span class="icon-[lucide--arrow-left]"></span> Back to posts</a>
         <header class="detail-header">
           <nav class="detail-breadcrumb" aria-label="Breadcrumb">
             <a href="/">Home</a>
             <span class="icon-[lucide--chevron-right]" aria-hidden="true"></span>
-            <a href="/blogs/">Blog</a>
+            <a :href="blogPostsPath">Blog</a>
             <template v-if="detail.categoryName">
               <span class="icon-[lucide--chevron-right]" aria-hidden="true"></span>
               <span aria-current="page">{{ detail.categoryName }}</span>
@@ -390,15 +403,15 @@ onUnmounted(() => {
             <p>Author</p>
           </div>
         </div>
-        <nav v-if="adjacentBlogs.newer || adjacentBlogs.older" class="adjacent-blogs" aria-label="More blogs">
-          <a v-if="adjacentBlogs.newer" :href="`/blogs/${encodeURIComponent(adjacentBlogs.newer.slug)}/`">
-            <span>Newer blog →</span>
-            <strong>{{ adjacentBlogs.newer.title }}</strong>
+        <nav v-if="adjacentPosts.newer || adjacentPosts.older" class="adjacent-blogs" aria-label="More posts">
+          <a v-if="adjacentPosts.newer" :href="blogPostPath(adjacentPosts.newer.slug)">
+            <span>Newer post →</span>
+            <strong>{{ adjacentPosts.newer.title }}</strong>
           </a>
           <div v-else></div>
-          <a v-if="adjacentBlogs.older" :href="`/blogs/${encodeURIComponent(adjacentBlogs.older.slug)}/`">
-            <span>Older blog →</span>
-            <strong>{{ adjacentBlogs.older.title }}</strong>
+          <a v-if="adjacentPosts.older" :href="blogPostPath(adjacentPosts.older.slug)">
+            <span>Older post →</span>
+            <strong>{{ adjacentPosts.older.title }}</strong>
           </a>
         </nav>
       </article>
@@ -420,28 +433,28 @@ onUnmounted(() => {
       </aside>
     </div>
     <div v-else-if="!rows.length" class="state card">
-      <h3>{{ query ? "No matching blogs" : "No published blogs yet" }}</h3>
-      <p>{{ query ? "Try another keyword." : "Published AppKerja blogs will appear here." }}</p>
+      <h3>{{ query ? "No matching posts" : "No published posts yet" }}</h3>
+      <p>{{ query ? "Try another keyword." : "Published AppKerja posts will appear here." }}</p>
     </div>
     <div v-else class="post-list">
-      <a v-for="blog in rows" :key="blog.id" class="post-card card" :href="`/blogs/${encodeURIComponent(blog.slug)}/`" @click.prevent="openDetail(blog)">
-        <div v-if="blog.thumbnailUrl || blog.imageUrl" class="cover-link">
-          <img class="cover-img" :src="blog.thumbnailUrl || blog.imageUrl || ''" :alt="blog.title" width="600" height="315" loading="lazy" />
+      <a v-for="post in rows" :key="post.id" class="post-card card" :href="blogPostPath(post.slug)" @click.prevent="openDetail(post)">
+        <div v-if="post.thumbnailUrl || post.imageUrl" class="cover-link">
+          <img class="cover-img" :src="post.thumbnailUrl || post.imageUrl || ''" :alt="post.title" width="600" height="315" loading="lazy" />
         </div>
         <div v-else class="cover-link cover-placeholder" aria-hidden="true">
           <span class="icon-[lucide--image]"></span>
         </div>
         <div class="post-info">
           <div class="post-kicker">
-            <span v-if="blog.featured" class="pin"><span class="icon-[lucide--star]"></span>Featured</span>
-            <span v-if="blog.categoryName">{{ blog.categoryName }}</span>
-            <span v-if="blog.categoryName && blog.publishedAt" class="meta-divider">/</span>
-            <time v-if="blog.publishedAt" :datetime="blog.publishedAt">{{ formatDate(blog.publishedAt) }}</time>
+            <span v-if="post.featured" class="pin"><span class="icon-[lucide--star]"></span>Featured</span>
+            <span v-if="post.categoryName">{{ post.categoryName }}</span>
+            <span v-if="post.categoryName && post.publishedAt" class="meta-divider">/</span>
+            <time v-if="post.publishedAt" :datetime="post.publishedAt">{{ formatDate(post.publishedAt) }}</time>
           </div>
-          <h3>{{ blog.title }}</h3>
-          <p class="post-description">{{ blog.excerpt || "" }}</p>
+          <h3>{{ post.title }}</h3>
+          <p class="post-description">{{ post.excerpt || "" }}</p>
           <div class="post-tags">
-            <span v-for="tag in (blog.tags ?? []).slice(0, 3)" :key="tag"># {{ tag }}</span>
+            <span v-for="tag in (post.tags ?? []).slice(0, 3)" :key="tag"># {{ tag }}</span>
           </div>
         </div>
       </a>

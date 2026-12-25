@@ -1,15 +1,13 @@
 ---
 import { getLanguage, languagePaths } from "../../i18n";
 import BlogLayout from "../../layouts/BlogLayout.astro";
-import PostFeed from "../../components/posts/PostFeed.vue";
-import PostListFallback from "../../components/posts/PostListFallback.astro";
-import { getPosts, summarize } from "../../lib/posts";
+import AppKerjaBlogHome from "../../components/home/AppKerjaBlogHome.vue";
 export const getStaticPaths = languagePaths;
 const lang = getLanguage(Astro.params.lang);
-const posts = (await getPosts(lang)).map(summarize);
+const endpoint = import.meta.env.PUBLIC_GRAPHQL_ENDPOINT || "http://localhost:3000/graphql";
+const tenantCode = import.meta.env.PUBLIC_BLOG_TENANT_CODE || "default";
 ---
 
 <BlogLayout home pageType="CollectionPage">
-  <PostFeed posts={posts} lang={lang} client:load />
-  <PostListFallback posts={posts} />
+  <AppKerjaBlogHome endpoint={endpoint} tenantCode={tenantCode} lang={lang} client:load />
 </BlogLayout>

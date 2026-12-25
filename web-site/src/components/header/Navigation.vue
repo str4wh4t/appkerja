@@ -12,9 +12,12 @@ import { initTheme, toggleTheme } from "../../scripts/theme";
 const props = defineProps<{ pathname: string; lang: Language }>();
 const t = useTranslations(props.lang);
 const headerConfig = getHeaderConfig(props.lang);
-const isBlogsSection = props.pathname === "/blogs/" || props.pathname.startsWith("/blogs/");
-const searchLabel = props.pathname === "/blogs/" ? t("nav.searchBlogs") : t("nav.search");
-const searchHint = props.pathname === "/blogs/" ? t("nav.searchBlogsHint") : t("nav.searchHint");
+const isBlogPostsSection = props.pathname === "/blog/posts/" || props.pathname.startsWith("/blog/posts/");
+const isBlogPostsIndex = props.pathname === "/blog/posts/";
+const normalizedPath = props.pathname.replace(/\/$/, "") || "/";
+const isHome = normalizedPath === "/" || normalizedPath === "/en" || normalizedPath === "/es";
+const searchLabel = isBlogPostsIndex ? t("nav.searchBlogs") : t("nav.search");
+const searchHint = isBlogPostsIndex ? t("nav.searchBlogsHint") : t("nav.searchHint");
 const home = localizePath(props.lang, "/");
 // Highlight any "0" in the logo text (e.g. a name like "r0ot").
 const brandParts = headerConfig.title.split(/(0)/).filter(Boolean);
@@ -85,7 +88,7 @@ onUnmounted(() => {
       </nav>
       <div class="nav-actions">
         <button
-          v-if="!isBlogsSection"
+          v-if="!isBlogPostsSection && !isHome"
           class="search-trigger"
           @click="openSearch"
           :aria-label="searchLabel"

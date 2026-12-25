@@ -29,8 +29,8 @@ export function getHeaderConfig(lang: Language) {
     title: settings.site.logoText,
     navLinks: settings.navigation.map(({ label, url }) => ({
       name: translate(lang, label as TranslationKey),
-      // AppKerja CMS currently publishes blogs in its default language only.
-      url: url === "/blogs/" ? url : localizePath(lang, url),
+      // AppKerja blog posts are currently published in their default language only.
+      url: url === "/blog/posts/" ? url : localizePath(lang, url),
     })),
   };
 }
