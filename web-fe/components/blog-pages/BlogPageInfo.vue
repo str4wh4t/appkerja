@@ -4,7 +4,7 @@ import InfoList, { type InfoListItem } from '@/components/common/InfoList.vue';
 import EntityFormSectionHeader from '@/components/common/EntityFormSectionHeader.vue';
 import { generateBlogPageImages, getBlogPageById, publishBlogPageById, unpublishBlogPageById, type BlogPageRow } from '@/services/graphql/blog-pages.service';
 import { getCurrentUserPermissionCodes, hasPermission } from '@/services/graphql/user-permissions.service';
-import { requireCmsAccess } from '@/composables/useCmsAccess';
+import { requireBlogAccess } from '@/composables/useBlogAccess';
 import { blogBodyToHtml } from '@/utils/blog-body';
 
 const props = defineProps<{ recordId: string; trashed?: boolean }>();
@@ -185,8 +185,8 @@ const changePublication = async () => {
 
 onMounted(async () => {
   try {
-    const cmsAllowed = await requireCmsAccess();
-    if (!cmsAllowed) return;
+    const blogAccessAllowed = await requireBlogAccess();
+    if (!blogAccessAllowed) return;
     const codes = await getCurrentUserPermissionCodes();
     if (!hasPermission(codes, 'blog_pages.read')) {
       formError.value = 'You do not have permission for this action.';

@@ -57,8 +57,8 @@ const PAGE_FIELDS = `
   parent { id title slug }
 `;
 
-const CMS_ACCESS_QUERY = gql`
-  query BlogPagesFindCmsAccess { blogPagesFindCmsAccess }
+const BLOG_PAGES_ACCESS_QUERY = gql`
+  query BlogPagesFindAccess { blogPagesFindAccess }
 `;
 
 const PAGE_ONE_QUERY = gql`
@@ -95,7 +95,7 @@ const PAGE_DELETE = gql`mutation BlogPagesDelete($id: ID!) { blogPagesDelete(id:
 const PAGE_RESTORE = gql`mutation BlogPagesRestore($id: ID!) { blogPagesRestore(id: $id) { id } }`;
 const PAGE_GENERATE_SEO = gql`mutation BlogPagesGenerateSeo($title: String!, $content: String!) { blogPagesGenerateSeo(title: $title, content: $content) { seoTitle seoDescription } }`;
 
-export const getBlogPagesCmsAccess = () => gqlQuery<{ blogPagesFindCmsAccess: boolean }>(CMS_ACCESS_QUERY);
+export const getBlogPagesAccess = () => gqlQuery<{ blogPagesFindAccess: boolean }>(BLOG_PAGES_ACCESS_QUERY);
 
 export const getBlogPagesPaginated = (paginationInput: Record<string, unknown>) =>
   gqlQuery<{

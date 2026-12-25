@@ -14,7 +14,7 @@ import {
   getCurrentUserPermissionCodes,
   hasPermission,
 } from "@/services/graphql/user-permissions.service";
-import { requireCmsAccess } from "@/composables/useCmsAccess";
+import { requireBlogAccess } from "@/composables/useBlogAccess";
 import { blogBodyToHtml } from "@/utils/blog-body";
 import { BLOG_POST_LIST_PENDING_KEY, getBlogPostListReturnPath } from "@/utils/blog-post-list-state";
 
@@ -282,8 +282,8 @@ onMounted(async () => {
     return;
   }
   try {
-    const cmsAllowed = await requireCmsAccess();
-    if (!cmsAllowed) return;
+    const blogAccessAllowed = await requireBlogAccess();
+    if (!blogAccessAllowed) return;
     const codes = await getCurrentUserPermissionCodes();
     if (!hasPermission(codes, "blog_posts.read")) {
       formError.value = "You do not have permission for this action.";

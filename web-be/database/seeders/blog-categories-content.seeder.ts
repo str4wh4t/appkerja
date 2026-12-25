@@ -1,5 +1,5 @@
 import dataSource from '../data-source.js';
-import { BlogCategory } from '../../src/resources/blog-posts/entities/blog-category.entity.js';
+import { BlogCategory } from '../../src/resources/blogs/blog-categories/entities/blog-category.entity.js';
 import { Tenant } from '../../src/resources/tenants/entities/tenant.entity.js';
 
 const CATEGORIES = [
@@ -8,15 +8,15 @@ const CATEGORIES = [
 ];
 
 export async function seedBlogCategoriesContent(): Promise<void> {
-  if (process.env.RUN_CMS_SEEDERS !== 'true') {
-    console.log('⏭️  Skipping CMS sample categories (RUN_CMS_SEEDERS is not true)');
+  if (process.env.RUN_BLOG_SEEDERS !== 'true') {
+    console.log('⏭️  Skipping sample blog categories (RUN_BLOG_SEEDERS is not true)');
     return;
   }
   const shouldClose = !dataSource.isInitialized;
   if (shouldClose) await dataSource.initialize();
   try {
     const tenant = await dataSource.getRepository(Tenant).findOneBy({ code: process.env.DEFAULT_TENANT_CODE || 'default' });
-    if (!tenant) throw new Error('Default tenant is required before seeding CMS categories.');
+    if (!tenant) throw new Error('Default tenant is required before seeding blog categories.');
     const repo = dataSource.getRepository(BlogCategory);
     for (const item of CATEGORIES) {
       const existing = await repo.findOneBy({ tenantId: tenant.id, slug: item.slug });

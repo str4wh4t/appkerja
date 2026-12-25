@@ -86,9 +86,9 @@ const BLOG_FIELDS = `
   tags { id name slug }
 `;
 
-const BLOG_CMS_ACCESS_QUERY = gql`
-  query BlogPostsFindCmsAccess {
-    blogPostsFindCmsAccess
+const BLOG_POSTS_ACCESS_QUERY = gql`
+  query BlogPostsFindAccess {
+    blogPostsFindAccess
   }
 `;
 
@@ -278,8 +278,8 @@ export const saveBlogPostWithImage = async (id: string | null, input: BlogPostWr
 export const generateBlogPostSeo = (title: string, content: string) =>
   gqlMutation<{ blogPostsGenerateSeo: { seoTitle: string; seoDescription: string } }>(BLOG_GENERATE_SEO, { title, content });
 
-export const getBlogPostsCmsAccess = async () => {
-  return gqlQuery<{ blogPostsFindCmsAccess: boolean }>(BLOG_CMS_ACCESS_QUERY);
+export const getBlogPostsAccess = async () => {
+  return gqlQuery<{ blogPostsFindAccess: boolean }>(BLOG_POSTS_ACCESS_QUERY);
 };
 
 export const getBlogPostsPaginated = async (

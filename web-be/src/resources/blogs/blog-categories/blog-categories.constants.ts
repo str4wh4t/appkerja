@@ -1,0 +1,2 @@
+export const BLOG_CATEGORY_NAME_MAX = 100;
+export const BLOG_CATEGORY_SLUG_MAX = 120;

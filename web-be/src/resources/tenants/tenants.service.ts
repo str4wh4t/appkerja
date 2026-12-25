@@ -7,7 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import { Tenant } from './entities/tenant.entity.js';
 import { User } from '../users/entities/user.entity.js';
-import { BlogCategory } from '../blog-posts/entities/blog-category.entity.js';
+import { BlogCategory } from '../blogs/blog-categories/entities/blog-category.entity.js';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
 
 const TENANT_USER_RELATIONS = ['memberships', 'memberships.user'] as const;

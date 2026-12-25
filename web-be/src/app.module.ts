@@ -28,8 +28,7 @@ import { TenantsModule } from './resources/tenants/tenants.module.js';
 import { MessagesModule } from './resources/messages/messages.module.js';
 import { NotificationsModule } from './resources/notifications/notifications.module.js';
 import { LogsModule } from './logs/logs.module.js';
-import { BlogPostsModule } from './resources/blog-posts/blog-posts.module.js';
-import { BlogPagesModule } from './resources/blog-pages/blog-pages.module.js';
+import { BlogsModule } from './resources/blogs/blogs.module.js';
 import { MediaModule } from './resources/media/media.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -203,8 +202,7 @@ import { BullModule } from '@nestjs/bullmq';
     TenantsModule,
     MessagesModule,
     NotificationsModule,
-    BlogPostsModule,
-    BlogPagesModule,
+    BlogsModule,
     MediaModule,
     LogsModule,
   ],

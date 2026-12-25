@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import DeleteRecordSummary from '@/components/common/DeleteRecordSummary.vue';
-import { deleteBlogPageById, getBlogPagesCmsAccess, getBlogPagesPaginated, publishBlogPageById, restoreBlogPageById, unpublishBlogPageById, type BlogPageRow } from '@/services/graphql/blog-pages.service';
+import { deleteBlogPageById, getBlogPagesAccess, getBlogPagesPaginated, publishBlogPageById, restoreBlogPageById, unpublishBlogPageById, type BlogPageRow } from '@/services/graphql/blog-pages.service';
 import { getCurrentUserPermissionCodes, hasAnyPermission, hasPermission } from '@/services/graphql/user-permissions.service';
 
 const router = useRouter();
@@ -145,8 +145,8 @@ const onTableOptions = (options: { page: number; itemsPerPage: number }) => {
 
 onMounted(async () => {
   try {
-    const access = await getBlogPagesCmsAccess();
-    if (!access.data?.blogPagesFindCmsAccess) { await router.replace('/dashboards/dashboard'); return; }
+    const access = await getBlogPagesAccess();
+    if (!access.data?.blogPagesFindAccess) { await router.replace('/dashboards/dashboard'); return; }
     permissions.value = await getCurrentUserPermissionCodes();
     if (!canRead.value) { error.value = 'You do not have permission for this action.'; return; }
     ready.value = true;

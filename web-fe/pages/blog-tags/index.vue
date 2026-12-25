@@ -16,7 +16,7 @@ import {
   hasPermission,
 } from "@/services/graphql/user-permissions.service";
 import { isAllowedPageSize } from "@/utils/page-size";
-import { requireCmsAccess, slugifyBlogValue } from "@/composables/useCmsAccess";
+import { requireBlogAccess, slugifyBlogValue } from "@/composables/useBlogAccess";
 
 definePageMeta({ middleware: ["auth"] });
 
@@ -254,8 +254,8 @@ const confirmDelete = async () => {
 };
 
 onMounted(async () => {
-  const cmsAllowed = await requireCmsAccess();
-  if (!cmsAllowed) return;
+  const blogAccessAllowed = await requireBlogAccess();
+  if (!blogAccessAllowed) return;
   permissionCodes.value = await getCurrentUserPermissionCodes();
   await loadRows();
 });

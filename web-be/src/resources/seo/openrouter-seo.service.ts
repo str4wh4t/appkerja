@@ -37,7 +37,7 @@ export class OpenRouterSeoService {
           messages: [
             {
               role: 'system',
-              content: 'You write accurate SEO metadata for a CMS page or article. Use the same language as the source. Do not invent facts or keywords. Return only a JSON object with string properties seoTitle and seoDescription. Keep seoTitle at or below 60 characters where practical and never above 200 characters. Keep seoDescription around 140–160 characters where practical and never above 300 characters. Make both clear, specific, and useful in search results.',
+              content: 'You write accurate SEO metadata for a blog page or post. Use the same language as the source. Do not invent facts or keywords. Return only a JSON object with string properties seoTitle and seoDescription. Keep seoTitle at or below 60 characters where practical and never above 200 characters. Keep seoDescription around 140–160 characters where practical and never above 300 characters. Make both clear, specific, and useful in search results.',
             },
             { role: 'user', content: JSON.stringify({ title, content }) },
           ],
@@ -86,7 +86,7 @@ export class OpenRouterSeoService {
       const text = collect(parsed);
       if (text) return text;
     } catch {
-      // Older CMS content may be HTML; strip markup before sending it to the provider.
+      // Older blog content may be HTML; strip markup before sending it to the provider.
     }
     return content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ');
   }

@@ -880,11 +880,11 @@ type Query {
   authMyTenants: [Tenant!]!
   blogCategoriesFindAllPaginated(paginationInput: BlogCategoryPaginationInput): BlogCategoryPaginationResponse!
   blogCategoriesFindOne(id: ID!): BlogCategory
+  blogPagesFindAccess: Boolean!
   blogPagesFindAllPaginated(paginationInput: BlogPagePaginationInput): BlogPagePaginationResponse!
-  blogPagesFindCmsAccess: Boolean!
   blogPagesFindOne(id: ID!, isDeleted: Boolean = false): BlogPage
+  blogPostsFindAccess: Boolean!
   blogPostsFindAllPaginated(paginationInput: BlogPostPaginationInput): BlogPostPaginationResponse!
-  blogPostsFindCmsAccess: Boolean!
   blogPostsFindOne(id: ID!, isDeleted: Boolean = false): BlogPost
   blogPostsFindPublicPublishedBySlug(slug: String!, tenantCode: String!): PublicBlogPostSummary
   blogPostsFindPublicPublishedPaginated(categoryName: String, limit: Int! = 10, page: Int! = 1, search: String, tenantCode: String!): PublicBlogPostPaginationResponse!

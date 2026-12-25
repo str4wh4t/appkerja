@@ -1,5 +1,5 @@
 import dataSource from '../data-source.js';
-import { BlogTag } from '../../src/resources/blog-posts/entities/blog-tag.entity.js';
+import { BlogTag } from '../../src/resources/blogs/blog-tags/entities/blog-tag.entity.js';
 import { Tenant } from '../../src/resources/tenants/entities/tenant.entity.js';
 
 const TAGS = [
@@ -10,8 +10,8 @@ const TAGS = [
 ];
 
 export async function seedBlogTags(): Promise<void> {
-  if (process.env.RUN_CMS_SEEDERS !== 'true') {
-    console.log('⏭️  Skipping CMS sample tags (RUN_CMS_SEEDERS is not true)');
+  if (process.env.RUN_BLOG_SEEDERS !== 'true') {
+    console.log('⏭️  Skipping sample blog tags (RUN_BLOG_SEEDERS is not true)');
     return;
   }
   const shouldClose = !dataSource.isInitialized;

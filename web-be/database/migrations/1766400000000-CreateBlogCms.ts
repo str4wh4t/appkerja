@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * CMS schema: categories, tags, posts, pages, and their image/tag relations.
+ * Blog schema: categories, tags, posts, pages, and their image/tag relations.
  */
 export class CreateBlogCms1766400000000 implements MigrationInterface {
   name = 'CreateBlogCms1766400000000';
