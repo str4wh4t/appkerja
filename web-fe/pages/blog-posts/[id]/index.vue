@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BlogInfo from "@/components/blogs/BlogInfo.vue";
+import BlogPostInfo from "@/components/blog-posts/BlogPostInfo.vue";
 
 definePageMeta({ middleware: ["auth"] });
 
@@ -9,5 +9,5 @@ const trashed = computed(() => route.query.trashed === "1");
 </script>
 
 <template>
-  <BlogInfo :record-id="recordId" :trashed="trashed" />
+  <BlogPostInfo :record-id="recordId" :trashed="trashed" />
 </template>

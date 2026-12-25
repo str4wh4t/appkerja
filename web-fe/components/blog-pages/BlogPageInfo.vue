@@ -2,14 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import InfoList, { type InfoListItem } from '@/components/common/InfoList.vue';
 import EntityFormSectionHeader from '@/components/common/EntityFormSectionHeader.vue';
-import { generatePageImages, getPageById, publishPageById, unpublishPageById, type CmsPageRow } from '@/services/graphql/pages.service';
+import { generateBlogPageImages, getBlogPageById, publishBlogPageById, unpublishBlogPageById, type BlogPageRow } from '@/services/graphql/blog-pages.service';
 import { getCurrentUserPermissionCodes, hasPermission } from '@/services/graphql/user-permissions.service';
 import { requireCmsAccess } from '@/composables/useCmsAccess';
 import { blogBodyToHtml } from '@/utils/blog-body';
 
 const props = defineProps<{ recordId: string; trashed?: boolean }>();
 const router = useRouter();
-const record = ref<CmsPageRow | null>(null);
+const record = ref<BlogPageRow | null>(null);
 const isLoading = ref(true);
 const formError = ref('');
 const actionError = ref('');
@@ -62,7 +62,7 @@ const previewSizeLabel = computed(() => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 });
 const breadcrumbs = [
-  { title: 'Pages', to: '/pages', disabled: false },
+  { title: 'Pages', to: '/blog-pages', disabled: false },
   { title: 'View', disabled: true },
 ];
 
@@ -104,8 +104,8 @@ const loadPage = async (silent = false) => {
   }
   if (!silent) isLoading.value = true;
   try {
-    const response = await getPageById(props.recordId.trim(), Boolean(props.trashed));
-    const detail = response.data?.pagesFindOne;
+    const response = await getBlogPageById(props.recordId.trim(), Boolean(props.trashed));
+    const detail = response.data?.blogPagesFindOne;
     if (!detail) throw new Error('Page not found.');
     record.value = detail;
     if (detail.imageGenerateStatus === 'queued' || detail.imageGenerateStatus === 'running') startGeneratePoll();
@@ -141,8 +141,8 @@ const queueGenerate = async () => {
   generateError.value = '';
   generateSubmitting.value = true;
   try {
-    const response = await generatePageImages([record.value.id]);
-    const result = response.data?.pagesImagesGenerate;
+    const response = await generateBlogPageImages([record.value.id]);
+    const result = response.data?.blogPagesImagesGenerate;
     if (!result || result.queuedCount < 1) {
       generateError.value = 'Page image is required to generate images.';
       return;
@@ -155,10 +155,10 @@ const queueGenerate = async () => {
   }
 };
 
-const returnToList = async () => { await router.push('/pages'); };
+const returnToList = async () => { await router.push('/blog-pages'); };
 const goEdit = () => {
   if (!props.recordId.trim()) return;
-  void router.push(`/pages/${props.recordId}/edit`);
+  void router.push(`/blog-pages/${props.recordId}/edit`);
 };
 
 const changePublication = async () => {
@@ -170,8 +170,8 @@ const changePublication = async () => {
   actionKind.value = shouldPublish ? 'publish' : 'unpublish';
   actionSubmitting.value = true;
   try {
-    if (shouldPublish) await publishPageById(row.id);
-    else await unpublishPageById(row.id);
+    if (shouldPublish) await publishBlogPageById(row.id);
+    else await unpublishBlogPageById(row.id);
     await loadPage(true);
     actionSuccessText.value = shouldPublish ? 'Page has been published.' : 'Page has been unpublished.';
     actionSuccess.value = true;
@@ -188,12 +188,12 @@ onMounted(async () => {
     const cmsAllowed = await requireCmsAccess();
     if (!cmsAllowed) return;
     const codes = await getCurrentUserPermissionCodes();
-    if (!hasPermission(codes, 'pages.read')) {
+    if (!hasPermission(codes, 'blog_pages.read')) {
       formError.value = 'You do not have permission for this action.';
       return;
     }
-    canUpdate.value = !props.trashed && hasPermission(codes, 'pages.update');
-    canPublish.value = hasPermission(codes, 'pages.publish');
+    canUpdate.value = !props.trashed && hasPermission(codes, 'blog_pages.update');
+    canPublish.value = hasPermission(codes, 'blog_pages.publish');
     await loadPage();
   } catch (error: any) {
     formError.value = error?.message || 'Failed to load page details.';

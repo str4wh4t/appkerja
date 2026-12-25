@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import DeleteRecordSummary from '@/components/common/DeleteRecordSummary.vue';
-import { deletePageById, getPagesCmsAccess, getPagesPaginated, publishPageById, restorePageById, unpublishPageById, type CmsPageRow } from '@/services/graphql/pages.service';
+import { deleteBlogPageById, getBlogPagesCmsAccess, getBlogPagesPaginated, publishBlogPageById, restoreBlogPageById, unpublishBlogPageById, type BlogPageRow } from '@/services/graphql/blog-pages.service';
 import { getCurrentUserPermissionCodes, hasAnyPermission, hasPermission } from '@/services/graphql/user-permissions.service';
 
 const router = useRouter();
-const rows = ref<CmsPageRow[]>([]);
+const rows = ref<BlogPageRow[]>([]);
 const page = ref(1);
 const limit = ref(10);
 const total = ref(0);
@@ -20,19 +20,19 @@ const error = ref('');
 const success = ref(false);
 const successText = ref('');
 const deleteOpen = ref(false);
-const selected = ref<CmsPageRow | null>(null);
+const selected = ref<BlogPageRow | null>(null);
 const permissions = ref<Set<string>>(new Set());
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-const canCreate = computed(() => hasPermission(permissions.value, 'pages.create'));
-const canUpdate = computed(() => hasPermission(permissions.value, 'pages.update'));
-const canDelete = computed(() => hasPermission(permissions.value, 'pages.delete'));
-const canRestore = computed(() => hasPermission(permissions.value, 'pages.restore'));
-const canPublish = computed(() => hasPermission(permissions.value, 'pages.publish'));
-const canRead = computed(() => hasPermission(permissions.value, 'pages.read'));
+const canCreate = computed(() => hasPermission(permissions.value, 'blog_pages.create'));
+const canUpdate = computed(() => hasPermission(permissions.value, 'blog_pages.update'));
+const canDelete = computed(() => hasPermission(permissions.value, 'blog_pages.delete'));
+const canRestore = computed(() => hasPermission(permissions.value, 'blog_pages.restore'));
+const canPublish = computed(() => hasPermission(permissions.value, 'blog_pages.publish'));
+const canRead = computed(() => hasPermission(permissions.value, 'blog_pages.read'));
 const canAct = computed(() => deleted.value
-  ? hasAnyPermission(permissions.value, ['pages.read', 'pages.restore'])
-  : hasAnyPermission(permissions.value, ['pages.read', 'pages.update', 'pages.delete', 'pages.publish']));
+  ? hasAnyPermission(permissions.value, ['blog_pages.read', 'blog_pages.restore'])
+  : hasAnyPermission(permissions.value, ['blog_pages.read', 'blog_pages.update', 'blog_pages.delete', 'blog_pages.publish']));
 const activeFilterCount = computed(() => status.value ? 1 : 0);
 
 const headers = [
@@ -55,8 +55,8 @@ const load = async () => {
   loading.value = true;
   error.value = '';
   try {
-    const response = await getPagesPaginated({ page: page.value, limit: limit.value, search: search.value, sortBy: 'updatedAt', descending: true, isDeleted: deleted.value, status: status.value || undefined });
-    const result = response.data?.pagesFindAllPaginated;
+    const response = await getBlogPagesPaginated({ page: page.value, limit: limit.value, search: search.value, sortBy: 'updatedAt', descending: true, isDeleted: deleted.value, status: status.value || undefined });
+    const result = response.data?.blogPagesFindAllPaginated;
     rows.value = result?.data || [];
     total.value = result?.total || 0;
   } catch (err: any) {
@@ -66,16 +66,16 @@ const load = async () => {
   }
 };
 
-const goCreate = () => { void router.push('/pages/create'); };
-const goView = (row: CmsPageRow) => { void router.push({ path: `/pages/${row.id}`, query: deleted.value ? { trashed: '1' } : undefined }); };
-const goEdit = (row: CmsPageRow) => { void router.push(`/pages/${row.id}/edit`); };
-const askDelete = (row: CmsPageRow) => { selected.value = row; deleteOpen.value = true; };
+const goCreate = () => { void router.push('/blog-pages/create'); };
+const goView = (row: BlogPageRow) => { void router.push({ path: `/blog-pages/${row.id}`, query: deleted.value ? { trashed: '1' } : undefined }); };
+const goEdit = (row: BlogPageRow) => { void router.push(`/blog-pages/${row.id}/edit`); };
+const askDelete = (row: BlogPageRow) => { selected.value = row; deleteOpen.value = true; };
 
-const publishAction = async (row: CmsPageRow) => {
+const publishAction = async (row: BlogPageRow) => {
   actionLoading.value = true;
   try {
-    if (row.status === 'published') await unpublishPageById(row.id);
-    else await publishPageById(row.id);
+    if (row.status === 'published') await unpublishBlogPageById(row.id);
+    else await publishBlogPageById(row.id);
     successText.value = row.status === 'published' ? 'Page has been unpublished.' : 'Page has been published.';
     success.value = true;
     await load();
@@ -90,7 +90,7 @@ const confirmDelete = async () => {
   if (!selected.value) return;
   actionLoading.value = true;
   try {
-    await deletePageById(selected.value.id);
+    await deleteBlogPageById(selected.value.id);
     deleteOpen.value = false;
     successText.value = 'Page has been deleted.';
     success.value = true;
@@ -102,11 +102,11 @@ const confirmDelete = async () => {
   }
 };
 
-const restore = async (row: CmsPageRow) => {
+const restore = async (row: BlogPageRow) => {
   actionLoading.value = true;
   try {
-    const response = await restorePageById(row.id);
-    if (!response.data?.pagesRestore?.id) throw new Error('Page could not be restored.');
+    const response = await restoreBlogPageById(row.id);
+    if (!response.data?.blogPagesRestore?.id) throw new Error('Page could not be restored.');
     successText.value = 'Page has been restored.';
     success.value = true;
     await load();
@@ -145,8 +145,8 @@ const onTableOptions = (options: { page: number; itemsPerPage: number }) => {
 
 onMounted(async () => {
   try {
-    const access = await getPagesCmsAccess();
-    if (!access.data?.pagesFindCmsAccess) { await router.replace('/dashboards/dashboard'); return; }
+    const access = await getBlogPagesCmsAccess();
+    if (!access.data?.blogPagesFindCmsAccess) { await router.replace('/dashboards/dashboard'); return; }
     permissions.value = await getCurrentUserPermissionCodes();
     if (!canRead.value) { error.value = 'You do not have permission for this action.'; return; }
     ready.value = true;

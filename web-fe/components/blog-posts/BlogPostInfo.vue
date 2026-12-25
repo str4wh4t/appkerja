@@ -3,20 +3,20 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import InfoList, { type InfoListItem } from "@/components/common/InfoList.vue";
 import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader.vue";
 import {
-  generateBlogImages,
-  getBlogById,
-  publishBlogById,
-  setBlogFeaturedById,
-  unpublishBlogById,
-  type BlogRow,
-} from "@/services/graphql/blogs.service";
+  generateBlogPostImages,
+  getBlogPostById,
+  publishBlogPostById,
+  setBlogPostFeaturedById,
+  unpublishBlogPostById,
+  type BlogPostRow,
+} from "@/services/graphql/blog-posts.service";
 import {
   getCurrentUserPermissionCodes,
   hasPermission,
 } from "@/services/graphql/user-permissions.service";
 import { requireCmsAccess } from "@/composables/useCmsAccess";
 import { blogBodyToHtml } from "@/utils/blog-body";
-import { BLOG_LIST_PENDING_KEY, getBlogListReturnPath } from "@/utils/blog-list-state";
+import { BLOG_POST_LIST_PENDING_KEY, getBlogPostListReturnPath } from "@/utils/blog-post-list-state";
 
 const props = defineProps<{
   recordId: string;
@@ -29,7 +29,7 @@ const isLoading = ref(true);
 const formError = ref("");
 const canUpdate = ref(false);
 const canPublish = ref(false);
-const record = ref<BlogRow | null>(null);
+const record = ref<BlogPostRow | null>(null);
 const viewTab = ref("content");
 const generateError = ref("");
 const generateSubmitting = ref(false);
@@ -58,7 +58,7 @@ const canGenerate = computed(
 const generateAlert = computed(() => {
   if (generateError.value) return generateError.value;
   if (generateStatus.value === "failed") {
-    return record.value?.imageGenerateError || "Blog images could not be generated.";
+    return record.value?.imageGenerateError || "Post images could not be generated.";
   }
   return "";
 });
@@ -128,21 +128,21 @@ const stopGeneratePoll = () => {
 const loadBlog = async (silent = false) => {
   const id = props.recordId.trim();
   if (!id) {
-    formError.value = "Blog not found.";
+    formError.value = "Post not found.";
     isLoading.value = false;
     return;
   }
   if (!silent) isLoading.value = true;
   try {
-    const response = await getBlogById(id, props.trashed);
-    const detail = response.data?.blogsFindOne;
-    if (!detail) throw new Error("Blog not found.");
+    const response = await getBlogPostById(id, props.trashed);
+    const detail = response.data?.blogPostsFindOne;
+    if (!detail) throw new Error("Post not found.");
     record.value = detail;
     const status = String(detail.imageGenerateStatus || "idle");
     if (status === "queued" || status === "running") startGeneratePoll();
     else stopGeneratePoll();
   } catch (error: any) {
-    if (!silent) formError.value = error?.message || "Failed to load blog details.";
+    if (!silent) formError.value = error?.message || "Failed to load post details.";
   } finally {
     if (!silent) isLoading.value = false;
   }
@@ -161,26 +161,26 @@ const queueGenerate = async () => {
   generateError.value = "";
   generateSubmitting.value = true;
   try {
-    const response = await generateBlogImages([id]);
-    const result = response.data?.blogsImagesGenerate;
+    const response = await generateBlogPostImages([id]);
+    const result = response.data?.blogPostsImagesGenerate;
     if (!result || result.queuedCount < 1) {
-      generateError.value = "Blog image is required to generate images.";
+      generateError.value = "A post image is required to generate images.";
       return;
     }
     await loadBlog(true);
   } catch (error: any) {
-    generateError.value = error?.message || "Blog images could not be generated.";
+    generateError.value = error?.message || "Post images could not be generated.";
   } finally {
     generateSubmitting.value = false;
   }
 };
 
-const pageSubtitle = computed(() => record.value?.title?.trim() || "Blog details");
+const pageSubtitle = computed(() => record.value?.title?.trim() || "Post details");
 const canManagePublication = computed(
   () => !props.trashed && canPublish.value && !!record.value,
 );
 const breadcrumbs = [
-  { title: "Blogs", to: "/blogs", disabled: false },
+  { title: "Posts", to: "/blog-posts", disabled: false },
   { title: "View", disabled: true },
 ];
 
@@ -223,13 +223,13 @@ const items = computed<InfoListItem[]>(() => [
 ]);
 
 const returnToList = async () => {
-  if (import.meta.client) sessionStorage.setItem(BLOG_LIST_PENDING_KEY, "1");
-  await router.push(getBlogListReturnPath());
+  if (import.meta.client) sessionStorage.setItem(BLOG_POST_LIST_PENDING_KEY, "1");
+  await router.push(getBlogPostListReturnPath());
 };
 
 const goEdit = () => {
   if (!props.recordId.trim()) return;
-  router.push(`/blogs/${props.recordId}/edit`);
+  router.push(`/blog-posts/${props.recordId}/edit`);
 };
 
 const changePublication = async () => {
@@ -241,13 +241,13 @@ const changePublication = async () => {
   actionKind.value = shouldPublish ? "publish" : "unpublish";
   actionSubmitting.value = true;
   try {
-    if (shouldPublish) await publishBlogById(row.id);
-    else await unpublishBlogById(row.id);
+    if (shouldPublish) await publishBlogPostById(row.id);
+    else await unpublishBlogPostById(row.id);
     await loadBlog(true);
-    actionSuccessText.value = shouldPublish ? "Blog has been published." : "Blog has been unpublished.";
+    actionSuccessText.value = shouldPublish ? "Post has been published." : "Post has been unpublished.";
     actionSuccess.value = true;
   } catch (error: any) {
-    actionError.value = error?.message || (shouldPublish ? "Blog could not be published." : "Blog could not be unpublished.");
+    actionError.value = error?.message || (shouldPublish ? "Post could not be published." : "Post could not be unpublished.");
   } finally {
     actionSubmitting.value = false;
     actionKind.value = "";
@@ -262,9 +262,9 @@ const toggleFeatured = async () => {
   actionKind.value = "featured";
   actionSubmitting.value = true;
   try {
-    await setBlogFeaturedById(row.id, !row.featured);
+    await setBlogPostFeaturedById(row.id, !row.featured);
     await loadBlog(true);
-    actionSuccessText.value = row.featured ? "Blog is no longer featured." : "Blog has been featured.";
+    actionSuccessText.value = row.featured ? "Post is no longer featured." : "Post has been featured.";
     actionSuccess.value = true;
   } catch (error: any) {
     actionError.value = error?.message || "Featured status could not be updated.";
@@ -277,7 +277,7 @@ const toggleFeatured = async () => {
 onMounted(async () => {
   const id = props.recordId.trim();
   if (!id) {
-    formError.value = "Blog not found.";
+    formError.value = "Post not found.";
     isLoading.value = false;
     return;
   }
@@ -285,15 +285,15 @@ onMounted(async () => {
     const cmsAllowed = await requireCmsAccess();
     if (!cmsAllowed) return;
     const codes = await getCurrentUserPermissionCodes();
-    if (!hasPermission(codes, "blogs.read")) {
+    if (!hasPermission(codes, "blog_posts.read")) {
       formError.value = "You do not have permission for this action.";
       return;
     }
-    canUpdate.value = !props.trashed && hasPermission(codes, "blogs.update");
-    canPublish.value = hasPermission(codes, "blogs.publish");
+    canUpdate.value = !props.trashed && hasPermission(codes, "blog_posts.update");
+    canPublish.value = hasPermission(codes, "blog_posts.publish");
     await loadBlog();
   } catch (error: any) {
-    formError.value = error?.message || "Failed to load blog details.";
+    formError.value = error?.message || "Failed to load post details.";
   } finally {
     isLoading.value = false;
   }
@@ -306,7 +306,7 @@ onBeforeUnmount(stopGeneratePoll);
   <v-card elevation="10">
     <div class="d-flex align-center justify-space-between flex-wrap ga-3 pa-6 border-b">
       <div class="min-width-0">
-        <h3 class="text-h5 font-weight-bold mb-1">Blogs</h3>
+        <h3 class="text-h5 font-weight-bold mb-1">Posts</h3>
         <p class="text-subtitle-1 text-medium-emphasis mb-0">{{ pageSubtitle }}</p>
       </div>
       <v-breadcrumbs :items="breadcrumbs" class="record-form-crumbs pa-0 flex-shrink-0" density="compact">
@@ -385,7 +385,7 @@ onBeforeUnmount(stopGeneratePoll);
             <div class="blog-image-card blog-image-card--master mb-6">
               <div class="d-flex align-center justify-space-between ga-3 mb-2">
                 <div>
-                  <div class="text-body-2 font-weight-medium">Blog image</div>
+                  <div class="text-body-2 font-weight-medium">Post image</div>
                   <div class="text-caption text-medium-emphasis">3840×2160</div>
                 </div>
               </div>
@@ -393,17 +393,17 @@ onBeforeUnmount(stopGeneratePoll);
                 <img
                   v-if="record.imageUrl"
                   :src="record.imageUrl"
-                  alt="Blog image"
+                  alt="Post image"
                   class="blog-image-preview blog-image-preview--open"
                   role="button"
                   tabindex="0"
-                  @click="openPreview(record.imageUrl, 'Blog image', 'blogImage')"
-                  @keydown.enter.prevent="openPreview(record.imageUrl, 'Blog image', 'blogImage')"
-                  @keydown.space.prevent="openPreview(record.imageUrl, 'Blog image', 'blogImage')"
+                  @click="openPreview(record.imageUrl, 'Post image', 'blogImage')"
+                  @keydown.enter.prevent="openPreview(record.imageUrl, 'Post image', 'blogImage')"
+                  @keydown.space.prevent="openPreview(record.imageUrl, 'Post image', 'blogImage')"
                 />
                 <div v-else class="blog-image-placeholder">
                   <v-icon icon="mdi-image-outline" size="32" />
-                  <span>No blog image yet. Add the blog image on the edit page.</span>
+                  <span>No post image yet. Add the post image on the edit page.</span>
                 </div>
               </div>
             </div>

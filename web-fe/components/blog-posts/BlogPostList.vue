@@ -3,13 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import DeleteRecordSummary from "@/components/common/DeleteRecordSummary.vue";
 import { getBlogCategoriesPaginated, type BlogCategoryRow } from "@/services/graphql/blog-categories.service";
 import {
-  deleteBlogById,
-  generateBlogImages,
-  duplicateBlogById,
-  getBlogsPaginated,
-  restoreBlogById,
-  type BlogRow,
-} from "@/services/graphql/blogs.service";
+  deleteBlogPostById,
+  generateBlogPostImages,
+  duplicateBlogPostById,
+  getBlogPostsPaginated,
+  restoreBlogPostById,
+  type BlogPostRow,
+} from "@/services/graphql/blog-posts.service";
 import {
   getCurrentUserPermissionCodes,
   hasAnyPermission,
@@ -17,14 +17,14 @@ import {
 } from "@/services/graphql/user-permissions.service";
 import { isAllowedPageSize } from "@/utils/page-size";
 import { requireCmsAccess } from "@/composables/useCmsAccess";
-import { BLOG_LIST_STATE_KEY, BLOG_LIST_PENDING_KEY, BLOG_LIST_NOTICE_KEY } from "@/utils/blog-list-state";
+import { BLOG_POST_LIST_STATE_KEY, BLOG_POST_LIST_PENDING_KEY, BLOG_POST_LIST_NOTICE_KEY } from "@/utils/blog-post-list-state";
 
 const props = defineProps<{ mode: "table" | "grid" }>();
 
 const isLoading = ref(false);
 const scopeLoading = ref(false);
 const errorMessage = ref("");
-const rows = ref<BlogRow[]>([]);
+const rows = ref<BlogPostRow[]>([]);
 const page = ref(1);
 const limit = ref(10);
 const total = ref(0);
@@ -57,7 +57,7 @@ const showErrorSnack = (title: string, description?: string | null) => {
   errorSnackbar.value = true;
 };
 const deleteDialog = ref(false);
-const selectedBlog = ref<BlogRow | null>(null);
+const selectedBlog = ref<BlogPostRow | null>(null);
 const selectedBlogIds = ref<string[]>([]);
 const failedImages = ref<Record<string, number>>({});
 const sortOptions = [
@@ -74,10 +74,10 @@ const toggleSelectPage = (selected: boolean | null) => {
     ? [...new Set([...selectedBlogIds.value, ...ids])]
     : selectedBlogIds.value.filter((id) => !ids.has(id));
 };
-const imageSource = (row: BlogRow) => {
+const imageSource = (row: BlogPostRow) => {
   return failedImages.value[row.id] ? "" : row.thumbnailUrl || "";
 };
-const onImageError = (row: BlogRow) => {
+const onImageError = (row: BlogPostRow) => {
   failedImages.value[row.id] = 1;
 };
 
@@ -93,15 +93,15 @@ const headers = ref([
 const blogListScope = ref<"active" | "deleted">("active");
 const isDeletedBlogList = computed(() => blogListScope.value === "deleted");
 const permissionCodes = ref<Set<string>>(new Set());
-const canCreate = computed(() => hasPermission(permissionCodes.value, "blogs.create"));
-const canUpdate = computed(() => hasPermission(permissionCodes.value, "blogs.update"));
-const canDelete = computed(() => hasPermission(permissionCodes.value, "blogs.delete"));
-const canRestore = computed(() => hasPermission(permissionCodes.value, "blogs.restore"));
+const canCreate = computed(() => hasPermission(permissionCodes.value, "blog_posts.create"));
+const canUpdate = computed(() => hasPermission(permissionCodes.value, "blog_posts.update"));
+const canDelete = computed(() => hasPermission(permissionCodes.value, "blog_posts.delete"));
+const canRestore = computed(() => hasPermission(permissionCodes.value, "blog_posts.restore"));
 const hasAnyActiveAction = computed(() =>
-  hasAnyPermission(permissionCodes.value, ["blogs.read", "blogs.create", "blogs.update", "blogs.delete"]),
+  hasAnyPermission(permissionCodes.value, ["blog_posts.read", "blog_posts.create", "blog_posts.update", "blog_posts.delete"]),
 );
 const hasAnyDeletedAction = computed(() =>
-  hasAnyPermission(permissionCodes.value, ["blogs.read", "blogs.restore"]),
+  hasAnyPermission(permissionCodes.value, ["blog_posts.read", "blog_posts.restore"]),
 );
 
 const statusLabel = (value?: string | null) => {
@@ -130,43 +130,43 @@ const tableRows = computed(() =>
 const queueSelectedGenerate = async (ids: string[]) => {
   const uniqueIds = [...new Set(ids.map((id) => String(id || "").trim()).filter(Boolean))];
   if (uniqueIds.length === 0) {
-    showErrorSnack("Generate images", "Select at least one blog.");
+    showErrorSnack("Generate images", "Select at least one post.");
     return;
   }
   try {
-    const response = await generateBlogImages(uniqueIds);
-    const result = response.data?.blogsImagesGenerate;
+    const response = await generateBlogPostImages(uniqueIds);
+    const result = response.data?.blogPostsImagesGenerate;
     const queued = result?.queuedCount ?? 0;
     const skipped = result?.skippedCount ?? 0;
     if (queued < 1) {
       showErrorSnack(
         "Generate images",
-        "No selected blog has a blog image ready to generate.",
+        "No selected post has a post image ready to generate.",
       );
       return;
     }
     successMessage.value =
       skipped > 0
-        ? `Queued ${queued} blog${queued === 1 ? "" : "s"}. Skipped ${skipped}.`
-        : `Queued ${queued} blog${queued === 1 ? "" : "s"}.`;
+        ? `Queued ${queued} post${queued === 1 ? "" : "s"}. Skipped ${skipped}.`
+        : `Queued ${queued} post${queued === 1 ? "" : "s"}.`;
     successSnackbar.value = true;
     selectedBlogIds.value = [];
   } catch (error: any) {
-    showErrorSnack("Generate images", error?.message || "Blog images could not be generated.");
+    showErrorSnack("Generate images", error?.message || "Post images could not be generated.");
   }
 };
 
 const handleDuplicate = async (id: string) => {
   actionLoading.value = true;
   try {
-    const response = await duplicateBlogById(id);
-    const duplicate = response.data?.blogsDuplicate;
-    if (!duplicate?.id) throw new Error("The blog could not be duplicated.");
+    const response = await duplicateBlogPostById(id);
+    const duplicate = response.data?.blogPostsDuplicate;
+    if (!duplicate?.id) throw new Error("The post could not be duplicated.");
     successMessage.value = `Draft copy “${duplicate.title}” created.`;
     successSnackbar.value = true;
     await loadBlogs();
   } catch (error: any) {
-    showErrorSnack("Failed to duplicate blog", error?.message);
+    showErrorSnack("Failed to duplicate post", error?.message);
   } finally {
     actionLoading.value = false;
   }
@@ -178,7 +178,7 @@ const loadBlogs = async () => {
   isLoading.value = true;
   errorMessage.value = "";
   try {
-    const response = await getBlogsPaginated(
+    const response = await getBlogPostsPaginated(
       page.value,
       limit.value,
       String(tableSearch.value || "").trim(),
@@ -189,12 +189,12 @@ const loadBlogs = async () => {
       filterCategoryId.value || undefined,
     );
     if (request !== latestLoad) return;
-    const payload = response.data?.blogsFindAllPaginated;
-    rows.value = (payload?.data ?? []) as BlogRow[];
+    const payload = response.data?.blogPostsFindAllPaginated;
+    rows.value = (payload?.data ?? []) as BlogPostRow[];
     total.value = payload?.total ?? 0;
   } catch (error: any) {
     if (request !== latestLoad) return;
-    errorMessage.value = error?.message || "Failed to load blogs.";
+    errorMessage.value = error?.message || "Failed to load posts.";
   } finally {
     if (request === latestLoad) isLoading.value = false;
   }
@@ -291,7 +291,7 @@ const onTableOptionsUpdate = async (options: {
 const captureBlogListState = () => {
   if (!import.meta.client) return;
   sessionStorage.setItem(
-    BLOG_LIST_STATE_KEY,
+    BLOG_POST_LIST_STATE_KEY,
     JSON.stringify({
       page: page.value,
       limit: limit.value,
@@ -310,10 +310,10 @@ const captureBlogListState = () => {
 
 const restoreBlogListState = () => {
   if (!import.meta.client) return;
-  if (sessionStorage.getItem(BLOG_LIST_PENDING_KEY) !== "1") return;
-  sessionStorage.removeItem(BLOG_LIST_PENDING_KEY);
+  if (sessionStorage.getItem(BLOG_POST_LIST_PENDING_KEY) !== "1") return;
+  sessionStorage.removeItem(BLOG_POST_LIST_PENDING_KEY);
   try {
-    const saved = JSON.parse(sessionStorage.getItem(BLOG_LIST_STATE_KEY) || "{}") as {
+    const saved = JSON.parse(sessionStorage.getItem(BLOG_POST_LIST_STATE_KEY) || "{}") as {
       page?: number;
       limit?: number;
       total?: number;
@@ -359,8 +359,8 @@ const switchView = async (mode: "table" | "grid") => {
   if (mode === props.mode) return;
   if (mode === "grid") normalizeGridSort();
   captureBlogListState();
-  sessionStorage.setItem(BLOG_LIST_PENDING_KEY, "1");
-  await router.push(mode === "grid" ? "/blogs-grid" : "/blogs");
+  sessionStorage.setItem(BLOG_POST_LIST_PENDING_KEY, "1");
+  await router.push(mode === "grid" ? "/blog-posts-grid" : "/blog-posts");
 };
 
 const changeGridSort = async (value: string) => {
@@ -387,20 +387,20 @@ const goView = (id: string) => {
   if (!id) return;
   captureBlogListState();
   router.push({
-    path: `/blogs/${id}`,
+    path: `/blog-posts/${id}`,
     query: isDeletedBlogList.value ? { trashed: "1" } : undefined,
   });
 };
 
 const goCreate = () => {
   captureBlogListState();
-  router.push("/blogs/create");
+  router.push("/blog-posts/create");
 };
 
 const handleEdit = (id: string) => {
   if (!id) return;
   captureBlogListState();
-  router.push(`/blogs/${id}/edit`);
+  router.push(`/blog-posts/${id}/edit`);
 };
 
 const handleDelete = (id: string) => {
@@ -412,13 +412,13 @@ const handleRestore = async (id: string) => {
   if (!id) return;
   actionLoading.value = true;
   try {
-    const res = await restoreBlogById(id);
-    if (!res.data?.blogsRestore?.id) throw new Error("Failed to restore blog.");
-    successMessage.value = "Blog has been restored.";
+    const res = await restoreBlogPostById(id);
+    if (!res.data?.blogPostsRestore?.id) throw new Error("Failed to restore post.");
+    successMessage.value = "Post has been restored.";
     successSnackbar.value = true;
     await loadBlogs();
   } catch (error: any) {
-    showErrorSnack("Failed to restore blog", error?.message);
+    showErrorSnack("Failed to restore post", error?.message);
   } finally {
     actionLoading.value = false;
   }
@@ -428,13 +428,13 @@ const confirmDelete = async () => {
   if (!selectedBlog.value?.id) return;
   actionLoading.value = true;
   try {
-    await deleteBlogById(String(selectedBlog.value.id));
+    await deleteBlogPostById(String(selectedBlog.value.id));
     deleteDialog.value = false;
-    successMessage.value = "Blog has been deleted.";
+    successMessage.value = "Post has been deleted.";
     successSnackbar.value = true;
     await loadBlogs();
   } catch (error: any) {
-    showErrorSnack("Failed to delete blog", error?.message);
+    showErrorSnack("Failed to delete post", error?.message);
   } finally {
     actionLoading.value = false;
   }
@@ -444,9 +444,9 @@ onMounted(async () => {
   const cmsAllowed = await requireCmsAccess();
   if (!cmsAllowed) return;
   if (import.meta.client) {
-    const notice = sessionStorage.getItem(BLOG_LIST_NOTICE_KEY);
+    const notice = sessionStorage.getItem(BLOG_POST_LIST_NOTICE_KEY);
     if (notice) {
-      sessionStorage.removeItem(BLOG_LIST_NOTICE_KEY);
+      sessionStorage.removeItem(BLOG_POST_LIST_NOTICE_KEY);
       successMessage.value = notice;
       successSnackbar.value = true;
     }
@@ -465,9 +465,9 @@ onBeforeUnmount(() => {
     <v-col cols="12">
       <v-card elevation="10">
         <div class="pa-6 border-b">
-          <h3 class="text-h4 font-weight-bold mb-1">Blogs</h3>
+          <h3 class="text-h4 font-weight-bold mb-1">Posts</h3>
           <p class="text-subtitle-1 text-medium-emphasis mb-0">
-            Manage public blogs for the active tenant.
+            Manage posts for the active tenant.
           </p>
         </div>
         <v-card-text class="py-6 px-6">
@@ -522,7 +522,7 @@ onBeforeUnmount(() => {
                   v-if="mode === 'grid' && !isDeletedBlogList && canUpdate && rows.length"
                   :model-value="allSelected"
                   :indeterminate="someSelected"
-                  aria-label="Select all blogs on this page"
+                  aria-label="Select all posts on this page"
                   class="blog-grid-select-all mr-2"
                   density="compact"
                   @update:model-value="toggleSelectPage"
@@ -542,7 +542,7 @@ onBeforeUnmount(() => {
                 <v-select v-if="mode === 'grid'" :model-value="gridSort" :items="sortOptions" label="Sort by" density="compact" variant="outlined" hide-details class="blog-grid-sort" @update:model-value="changeGridSort" />
                 <v-menu v-model="filterOpen" :close-on-content-click="false" location="bottom end" offset="8">
                   <template #activator="{ props: menuProps, isActive }">
-                    <v-btn v-bind="menuProps" icon variant="outlined" density="comfortable" aria-label="Filter blogs" class="blog-filter-btn" :class="{ 'blog-filter-btn--active': isActive || activeFilterCount > 0 }">
+                    <v-btn v-bind="menuProps" icon variant="outlined" density="comfortable" aria-label="Filter posts" class="blog-filter-btn" :class="{ 'blog-filter-btn--active': isActive || activeFilterCount > 0 }">
                       <v-badge v-if="activeFilterCount" :content="String(activeFilterCount)" color="warning" floating>
                         <v-icon size="20">mdi-filter-outline</v-icon>
                       </v-badge>
@@ -584,17 +584,17 @@ onBeforeUnmount(() => {
                   variant="tonal"
                   density="compact"
                   height="40"
-                  aria-label="Create Record"
+                  aria-label="Create Post"
                   @click="goCreate"
                 >
-                  Create Record
+                  Create Post
                 </v-btn>
               </v-toolbar>
             </template>
 
             <template #item.title="{ item }">
               <span
-                v-if="hasPermission(permissionCodes, 'blogs.read')"
+                v-if="hasPermission(permissionCodes, 'blog_posts.read')"
                 class="list-record-link"
                 @click="goView(String(item.id || ''))"
               >
@@ -634,7 +634,7 @@ onBeforeUnmount(() => {
                   <v-list density="compact" min-width="168" class="action-menu-compact">
                     <template v-if="isDeletedBlogList">
                       <v-list-item
-                        v-if="hasPermission(permissionCodes, 'blogs.read')"
+                        v-if="hasPermission(permissionCodes, 'blog_posts.read')"
                         density="compact"
                         min-height="30"
                         @click="goView(String(item.id || ''))"
@@ -654,7 +654,7 @@ onBeforeUnmount(() => {
                     </template>
                     <template v-else>
                       <v-list-item
-                        v-if="hasPermission(permissionCodes, 'blogs.read')"
+                        v-if="hasPermission(permissionCodes, 'blog_posts.read')"
                         density="compact"
                         min-height="30"
                         @click="goView(String(item.id || ''))"
@@ -705,7 +705,7 @@ onBeforeUnmount(() => {
             </template>
 
             <template #no-data>
-              <div class="text-medium-emphasis py-4">No blogs to display.</div>
+              <div class="text-medium-emphasis py-4">No posts to display.</div>
             </template>
             <template v-if="mode === 'grid'" #headers />
             <template v-if="mode === 'grid'" #body>
@@ -733,12 +733,12 @@ onBeforeUnmount(() => {
                       </div>
                       <v-card-text class="d-flex flex-column flex-grow-1 pa-4">
                         <div class="blog-grid-heading">
-                          <button v-if="hasPermission(permissionCodes, 'blogs.read')" type="button" class="blog-grid-title text-left" @click="goView(row.id)">{{ row.title }}</button>
+                          <button v-if="hasPermission(permissionCodes, 'blog_posts.read')" type="button" class="blog-grid-title text-left" @click="goView(row.id)">{{ row.title }}</button>
                           <div v-else class="blog-grid-title">{{ row.title }}</div>
                           <v-menu v-if="(isDeletedBlogList && hasAnyDeletedAction) || (!isDeletedBlogList && hasAnyActiveAction)" location="bottom end">
                             <template #activator="{ props: menuProps }"><v-btn icon size="small" variant="text" color="error" v-bind="menuProps" :aria-label="`Actions for ${row.title}`"><v-icon size="18">mdi-dots-vertical</v-icon></v-btn></template>
                             <v-list density="compact" min-width="168" class="action-menu-compact">
-                              <v-list-item v-if="hasPermission(permissionCodes, 'blogs.read')" density="compact" min-height="30" @click="goView(row.id)"><template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template><v-list-item-title>View</v-list-item-title></v-list-item>
+                              <v-list-item v-if="hasPermission(permissionCodes, 'blog_posts.read')" density="compact" min-height="30" @click="goView(row.id)"><template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template><v-list-item-title>View</v-list-item-title></v-list-item>
                               <v-list-item v-if="!isDeletedBlogList && canUpdate" density="compact" min-height="30" @click="handleEdit(row.id)"><template #prepend><v-icon size="16" color="warning">mdi-pencil</v-icon></template><v-list-item-title>Update</v-list-item-title></v-list-item>
                               <v-list-item v-if="!isDeletedBlogList && canUpdate" density="compact" min-height="30" @click="queueSelectedGenerate([row.id])"><template #prepend><v-icon size="16" color="info">mdi-image-multiple-outline</v-icon></template><v-list-item-title>Generate images</v-list-item-title></v-list-item>
                               <v-list-item v-if="!isDeletedBlogList && canCreate" density="compact" min-height="30" @click="handleDuplicate(row.id)"><template #prepend><v-icon size="16" color="primary">mdi-content-duplicate</v-icon></template><v-list-item-title>Duplicate</v-list-item-title></v-list-item>
@@ -759,7 +759,7 @@ onBeforeUnmount(() => {
                     </v-card>
                   </v-col>
                 </v-row>
-                <div v-else-if="!isLoading" class="text-medium-emphasis py-8 text-center">No blogs to display.</div>
+                <div v-else-if="!isLoading" class="text-medium-emphasis py-8 text-center">No posts to display.</div>
     
                 </td>
               </tr>
@@ -769,7 +769,7 @@ onBeforeUnmount(() => {
 
           <v-dialog v-model="deleteDialog" max-width="460">
             <v-card>
-              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Delete Blog</v-card-title>
+              <v-card-title class="text-h6 pa-5 border-b bg-primary text-white">Delete Post</v-card-title>
               <v-card-text class="pa-5">
                 <p class="mb-0">Are you sure you want to delete this item?</p>
                 <DeleteRecordSummary

@@ -270,9 +270,9 @@ onBeforeUnmount(() => {
     <v-col cols="12">
       <v-card elevation="10">
         <div class="pa-6 border-b">
-          <h3 class="text-h4 font-weight-bold mb-1">Blog tags</h3>
+          <h3 class="text-h4 font-weight-bold mb-1">Tags</h3>
           <p class="text-subtitle-1 text-medium-emphasis mb-0">
-            Tags for blogs in the active tenant.
+            Tags for posts in the active tenant.
           </p>
         </div>
         <v-card-text class="py-6 px-6">
@@ -480,7 +480,7 @@ onBeforeUnmount(() => {
           :item="{ label: 'Name', value: selected?.name || '—' }"
         />
         <p class="text-caption text-error font-weight-bold mt-2 mb-0">
-          * This tag will be permanently deleted and removed from its blogs.
+          * This tag will be permanently deleted and removed from its posts.
         </p>
       </v-card-text>
       <v-card-actions class="pa-5 border-t">

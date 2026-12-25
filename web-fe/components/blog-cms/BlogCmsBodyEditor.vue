@@ -221,7 +221,7 @@ const removeLink = () => {
       />
     </perfect-scrollbar>
     <div class="blog-body-editor__body">
-      <div v-if="isEmpty" class="blog-body-editor__placeholder">Write the blog content</div>
+      <div v-if="isEmpty" class="blog-body-editor__placeholder">Write the content</div>
       <EditorContent :editor="editor" class="blog-body-editor__content" />
     </div>
   </div>

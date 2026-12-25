@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from "vue";
-import BlogBodyEditor from "@/components/blogs/BlogBodyEditor.vue";
-import BlogImageField from "@/components/blogs/BlogImageField.vue";
+import BlogCmsBodyEditor from "@/components/blog-cms/BlogCmsBodyEditor.vue";
+import BlogCmsImageField from "@/components/blog-cms/BlogCmsImageField.vue";
 import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader.vue";
 import {
-  saveBlogWithImage,
-  getBlogById,
-  generateBlogSeo,
-  type BlogStatus,
-} from "@/services/graphql/blogs.service";
+  saveBlogPostWithImage,
+  getBlogPostById,
+  generateBlogPostSeo,
+  type BlogPostStatus,
+} from "@/services/graphql/blog-posts.service";
 import { getBlogCategoriesPaginated } from "@/services/graphql/blog-categories.service";
 import { getBlogTagsPaginated } from "@/services/graphql/blog-tags.service";
-import { BLOG_LIST_PENDING_KEY, BLOG_LIST_NOTICE_KEY, getBlogListReturnPath } from "@/utils/blog-list-state";
+import { BLOG_POST_LIST_PENDING_KEY, BLOG_POST_LIST_NOTICE_KEY, getBlogPostListReturnPath } from "@/utils/blog-post-list-state";
 import {
   getCurrentUserPermissionCodes,
   hasPermission,
@@ -27,14 +27,14 @@ const props = defineProps<{
 
 const router = useRouter();
 const isCreate = computed(() => props.mode === "create");
-const pageTitle = computed(() => (isCreate.value ? "Create Blog" : "Update Blog"));
+const pageTitle = computed(() => (isCreate.value ? "Create Post" : "Update Post"));
 const pageSubtitle = computed(() =>
   isCreate.value
-    ? "Add a blog article for the active tenant."
-    : "Update this blog article, publishing state, and SEO fields.",
+    ? "Add a post for the active tenant."
+    : "Update this post, publishing state, and SEO fields.",
 );
 const breadcrumbs = computed(() => [
-  { title: "Blogs", to: "/blogs", disabled: false },
+  { title: "Posts", to: "/blog-posts", disabled: false },
   { title: isCreate.value ? "Create" : "Update", disabled: true },
 ]);
 
@@ -61,14 +61,14 @@ const formRef = ref<{
   resetValidation: () => void;
 } | null>(null);
 
-type BlogFormState = {
+type BlogPostFormState = {
   title: string;
   slug: string;
   excerpt: string;
   content: string;
-  categoryId: string | null;
-  tagIds: string[];
-  status: BlogStatus;
+  blogCategoryId: string | null;
+  blogTagIds: string[];
+  status: BlogPostStatus;
   featured: boolean;
   publishedAt: string;
   seoTitle: string;
@@ -76,13 +76,13 @@ type BlogFormState = {
   imageUrl: string;
 };
 
-const emptyForm = (): BlogFormState => ({
+const emptyForm = (): BlogPostFormState => ({
   title: "",
   slug: "",
   excerpt: "",
   content: "",
-  categoryId: null,
-  tagIds: [],
+  blogCategoryId: null,
+  blogTagIds: [],
   status: "draft",
   featured: false,
   publishedAt: "",
@@ -91,13 +91,13 @@ const emptyForm = (): BlogFormState => ({
   imageUrl: "",
 });
 
-const cloneForm = (source: BlogFormState): BlogFormState => ({
+const cloneForm = (source: BlogPostFormState): BlogPostFormState => ({
   ...source,
-  tagIds: [...source.tagIds],
+  blogTagIds: [...source.blogTagIds],
 });
 
-const form = ref<BlogFormState>(emptyForm());
-const baseline = ref<BlogFormState>(cloneForm(form.value));
+const form = ref<BlogPostFormState>(emptyForm());
+const baseline = ref<BlogPostFormState>(cloneForm(form.value));
 const blogImageFile = ref<File | null>(null);
 const removeImagePending = ref(false);
 const categoryItems = ref<Array<{ title: string; value: string }>>([]);
@@ -111,8 +111,8 @@ const generateSeo = async () => {
   }
   isGeneratingSeo.value = true;
   try {
-    const response = await generateBlogSeo(form.value.title, form.value.content);
-    const suggestion = response.data?.blogsGenerateSeo;
+    const response = await generateBlogPostSeo(form.value.title, form.value.content);
+    const suggestion = response.data?.blogPostsGenerateSeo;
     if (!suggestion) throw new Error('SEO metadata could not be generated.');
     form.value.seoTitle = suggestion.seoTitle;
     form.value.seoDescription = suggestion.seoDescription;
@@ -179,16 +179,16 @@ const resetForm = async () => {
 
 const returnToList = async (notice?: string) => {
   if (import.meta.client) {
-    sessionStorage.setItem(BLOG_LIST_PENDING_KEY, "1");
-    if (notice) sessionStorage.setItem(BLOG_LIST_NOTICE_KEY, notice);
+    sessionStorage.setItem(BLOG_POST_LIST_PENDING_KEY, "1");
+    if (notice) sessionStorage.setItem(BLOG_POST_LIST_NOTICE_KEY, notice);
   }
-  await router.push(getBlogListReturnPath());
+  await router.push(getBlogPostListReturnPath());
 };
 
 const goView = async () => {
   const id = String(props.recordId || "").trim();
   if (!id || isCreate.value || !canView.value) return;
-  await router.push(`/blogs/${id}`);
+  await router.push(`/blog-posts/${id}`);
 };
 
 const onTitleInput = (value: string) => {
@@ -212,7 +212,7 @@ const loadOptions = async () => {
     (row) => ({ title: row.name, value: row.id }),
   );
   if (isCreate.value) {
-    form.value.categoryId = categoryRows.find((row) => row.isDefault)?.id ?? null;
+    form.value.blogCategoryId = categoryRows.find((row) => row.isDefault)?.id ?? null;
   }
   tagItems.value = (tags.data?.blogTagsFindAllPaginated?.data ?? []).map((row) => ({
     title: row.name,
@@ -222,16 +222,16 @@ const loadOptions = async () => {
 
 const loadRecord = async () => {
   if (!props.recordId) return;
-  const response = await getBlogById(props.recordId);
-  const detail = response.data?.blogsFindOne;
-  if (!detail) throw new Error("Blog not found.");
+  const response = await getBlogPostById(props.recordId);
+  const detail = response.data?.blogPostsFindOne;
+  if (!detail) throw new Error("Post not found.");
   form.value = {
     title: detail.title || "",
     slug: detail.slug || "",
     excerpt: detail.excerpt || "",
     content: detail.content || "",
-    categoryId: detail.categoryId || null,
-    tagIds: (detail.tags || []).map((tag) => tag.id),
+    blogCategoryId: detail.blogCategoryId || null,
+    blogTagIds: (detail.tags || []).map((tag) => tag.id),
     status: detail.status || "draft",
     featured: detail.featured === true,
     publishedAt: toLocalInput(detail.publishedAt),
@@ -247,8 +247,8 @@ const payloadFromForm = (includePublicationFields = true) => ({
   slug: form.value.slug.trim(),
   excerpt: form.value.excerpt.trim() || null,
   content: form.value.content,
-  categoryId: form.value.categoryId || null,
-  tagIds: form.value.tagIds,
+  blogCategoryId: form.value.blogCategoryId || null,
+  blogTagIds: form.value.blogTagIds,
   ...(includePublicationFields
     ? {
         status: form.value.status,
@@ -271,7 +271,7 @@ const submit = async () => {
   }
   if (!blogBodyPlainText(form.value.content)) return;
   if (form.value.status === "scheduled" && !form.value.publishedAt) {
-    formError.value = "Scheduled blog needs a publish date.";
+    formError.value = "Scheduled post needs a publish date.";
     return;
   }
   isSaving.value = true;
@@ -280,26 +280,26 @@ const submit = async () => {
   try {
     if (isCreate.value) {
       if (blogImageFile.value) await assertBlogJpegFile(blogImageFile.value);
-      const created = await saveBlogWithImage(null, payloadFromForm(), blogImageFile.value, false);
-      const id = created.data?.blogsCreateWithImage?.id;
-      if (!id) throw new Error("Failed to create blog.");
-      await returnToList("Blog has been created.");
+      const created = await saveBlogPostWithImage(null, payloadFromForm(), blogImageFile.value, false);
+      const id = created.data?.blogPostsCreateWithImage?.id;
+      if (!id) throw new Error("Failed to create post.");
+      await returnToList("Post has been created.");
       return;
     }
     if (!props.recordId) return;
     if (blogImageFile.value) await assertBlogJpegFile(blogImageFile.value);
-    await saveBlogWithImage(props.recordId, payloadFromForm(canPublish.value), blogImageFile.value, removeImagePending.value && !blogImageFile.value);
+    await saveBlogPostWithImage(props.recordId, payloadFromForm(canPublish.value), blogImageFile.value, removeImagePending.value && !blogImageFile.value);
     try {
       await loadRecord();
       rememberBaseline();
     } catch (reloadError: any) {
-      formError.value = reloadError?.message || "Failed to load blog form.";
+      formError.value = reloadError?.message || "Failed to load post form.";
     }
-    successMessage.value = "Blog has been updated.";
+    successMessage.value = "Post has been updated.";
     successSnackbar.value = true;
   } catch (error: any) {
     const message =
-      error?.message || (isCreate.value ? "Failed to create blog." : "Failed to save changes.");
+      error?.message || (isCreate.value ? "Failed to create post." : "Failed to save changes.");
     if (isCreate.value) {
       formError.value = message;
       return;
@@ -324,10 +324,10 @@ onMounted(async () => {
     const cmsAllowed = await requireCmsAccess();
     if (!cmsAllowed) return;
     const codes = await getCurrentUserPermissionCodes();
-    const needed = isCreate.value ? "blogs.create" : "blogs.update";
+    const needed = isCreate.value ? "blog_posts.create" : "blog_posts.update";
     allowed.value = hasPermission(codes, needed);
-    canView.value = hasPermission(codes, "blogs.read");
-    canPublish.value = hasPermission(codes, "blogs.publish");
+    canView.value = hasPermission(codes, "blog_posts.read");
+    canPublish.value = hasPermission(codes, "blog_posts.publish");
     canCallAi.value = hasPermission(codes, "ai.call");
     if (!allowed.value) {
       formError.value = "You do not have permission for this action.";
@@ -338,7 +338,7 @@ onMounted(async () => {
     formReady.value = !formError.value;
     if (formReady.value) rememberBaseline();
   } catch (error: any) {
-    formError.value = error?.message || "Failed to load blog form.";
+    formError.value = error?.message || "Failed to load post form.";
   } finally {
     isLoading.value = false;
   }
@@ -415,7 +415,7 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12">
             <div class="text-body-2 mb-2">Content</div>
-            <BlogBodyEditor
+            <BlogCmsBodyEditor
               v-model="form.content"
               :error="contentError"
               @blur="contentTouched = true"
@@ -429,7 +429,7 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12" md="6">
             <v-select
-              v-model="form.categoryId"
+              v-model="form.blogCategoryId"
               label="Category"
               :items="categoryItems"
               item-title="title"
@@ -445,7 +445,7 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12" md="6">
             <v-select
-              v-model="form.tagIds"
+              v-model="form.blogTagIds"
               label="Tags"
               :items="tagItems"
               item-title="title"
@@ -508,13 +508,13 @@ onMounted(async () => {
           <v-col cols="12">
             <EntityFormSectionHeader
               title="Images"
-              hint="The blog image is the 3840×2160 master image. Other sizes are generated later."
+              hint="The post image is the 3840×2160 master image. Other sizes are generated later."
             />
-            <BlogImageField
+            <BlogCmsImageField
               v-model="blogImageFile"
-              label="Blog image"
+              label="Post image"
               :image-url="removeImagePending ? '' : form.imageUrl"
-              remove-label="Remove blog image"
+              remove-label="Remove post image"
               :disabled="isSaving"
               @remove="removeBlogImage"
             />

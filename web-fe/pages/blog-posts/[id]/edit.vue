@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BlogForm from "@/components/blogs/BlogForm.vue";
+import BlogPostForm from "@/components/blog-posts/BlogPostForm.vue";
 
 definePageMeta({ middleware: ["auth"] });
 
@@ -8,5 +8,5 @@ const recordId = computed(() => String(route.params.id || ""));
 </script>
 
 <template>
-  <BlogForm mode="edit" :record-id="recordId" />
+  <BlogPostForm mode="edit" :record-id="recordId" />
 </template>

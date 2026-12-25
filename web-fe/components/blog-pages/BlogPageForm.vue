@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import BlogBodyEditor from '@/components/blogs/BlogBodyEditor.vue';
-import BlogImageField from '@/components/blogs/BlogImageField.vue';
+import BlogCmsBodyEditor from '@/components/blog-cms/BlogCmsBodyEditor.vue';
+import BlogCmsImageField from '@/components/blog-cms/BlogCmsImageField.vue';
 import EntityFormSectionHeader from '@/components/common/EntityFormSectionHeader.vue';
-import { generatePageSeo, getPageById, getPagesCmsAccess, getPagesPaginated, savePageWithImage, type CmsPageInput, type CmsPageRow, type CmsPageStatus } from '@/services/graphql/pages.service';
+import { generateBlogPageSeo, getBlogPageById, getBlogPagesCmsAccess, getBlogPagesPaginated, saveBlogPageWithImage, type BlogPageInput, type BlogPageRow, type BlogPageStatus } from '@/services/graphql/blog-pages.service';
 import { getCurrentUserPermissionCodes, hasPermission } from '@/services/graphql/user-permissions.service';
 import { blogBodyPlainText } from '@/utils/blog-body';
 import { slugifyBlogValue } from '@/composables/useCmsAccess';
@@ -29,8 +29,8 @@ const parentItems = ref<Array<{ title: string; value: string | null }>>([{ title
 const imageFile = ref<File | null>(null);
 const removeImagePending = ref(false);
 const slugTouched = ref(false);
-const record = ref<CmsPageRow | null>(null);
-const form = ref({ title: '', slug: '', parentId: null as string | null, content: '', status: 'draft' as CmsPageStatus, publishedAt: '', seoTitle: '', seoDescription: '', imageUrl: '' });
+const record = ref<BlogPageRow | null>(null);
+const form = ref({ title: '', slug: '', parentId: null as string | null, content: '', status: 'draft' as BlogPageStatus, publishedAt: '', seoTitle: '', seoDescription: '', imageUrl: '' });
 
 const generateSeo = async () => {
   formError.value = '';
@@ -40,8 +40,8 @@ const generateSeo = async () => {
   }
   isGeneratingSeo.value = true;
   try {
-    const response = await generatePageSeo(form.value.title, form.value.content);
-    const suggestion = response.data?.pagesGenerateSeo;
+    const response = await generateBlogPageSeo(form.value.title, form.value.content);
+    const suggestion = response.data?.blogPagesGenerateSeo;
     if (!suggestion) throw new Error('SEO metadata could not be generated.');
     form.value.seoTitle = suggestion.seoTitle;
     form.value.seoDescription = suggestion.seoDescription;
@@ -76,7 +76,7 @@ const contentError = computed(() => {
 });
 
 const breadcrumbs = computed(() => [
-  { title: 'Pages', to: '/pages', disabled: false },
+  { title: 'Pages', to: '/blog-pages', disabled: false },
   { title: isCreate.value ? 'Create' : 'Update', disabled: true },
 ]);
 const statusItems = computed(() => {
@@ -98,11 +98,11 @@ const toLocalInput = (value?: string | null) => {
 };
 
 const loadParents = async () => {
-  const response = await getPagesPaginated({ page: 1, limit: 250, sortBy: 'title', descending: false });
+  const response = await getBlogPagesPaginated({ page: 1, limit: 250, sortBy: 'title', descending: false });
   const currentPath = record.value?.path || '';
   parentItems.value = [
     { title: 'No parent', value: null },
-    ...(response.data?.pagesFindAllPaginated.data || [])
+    ...(response.data?.blogPagesFindAllPaginated.data || [])
       .filter((item) => item.id !== record.value?.id && (!currentPath || !item.path.startsWith(`${currentPath}/`)))
       .map((item) => ({ title: `${item.path} — ${item.title}`, value: item.id })),
   ];
@@ -110,8 +110,8 @@ const loadParents = async () => {
 
 const loadRecord = async () => {
   if (!props.recordId) return;
-  const response = await getPageById(props.recordId);
-  const detail = response.data?.pagesFindOne;
+  const response = await getBlogPageById(props.recordId);
+  const detail = response.data?.blogPagesFindOne;
   if (!detail) throw new Error('Page not found.');
   record.value = detail;
   form.value = {
@@ -133,7 +133,7 @@ const onTitleInput = () => {
   if (!slugTouched.value) form.value.slug = slugifyBlogValue(form.value.title, 180);
 };
 
-const payload = (): CmsPageInput => ({
+const payload = (): BlogPageInput => ({
   title: form.value.title.trim(),
   slug: form.value.slug.trim(),
   parentId: form.value.parentId,
@@ -161,13 +161,13 @@ const submit = async () => {
   }
   isSaving.value = true;
   try {
-    const response = await savePageWithImage(isCreate.value ? null : props.recordId || null, payload(), imageFile.value, removeImagePending.value && !imageFile.value);
-    const id = response.data?.pagesCreateWithImage?.id || response.data?.pagesUpdateWithImage?.id;
+    const response = await saveBlogPageWithImage(isCreate.value ? null : props.recordId || null, payload(), imageFile.value, removeImagePending.value && !imageFile.value);
+    const id = response.data?.blogPagesCreateWithImage?.id || response.data?.blogPagesUpdateWithImage?.id;
     if (!id) throw new Error(isCreate.value ? 'Failed to create page.' : 'Failed to update page.');
     imageFile.value = null;
     removeImagePending.value = false;
     if (isCreate.value) {
-      await router.push('/pages');
+      await router.push('/blog-pages');
       return;
     }
     await loadRecord();
@@ -182,27 +182,27 @@ const submit = async () => {
 };
 
 const cancel = async () => {
-  if (isCreate.value) { await router.push('/pages'); return; }
+  if (isCreate.value) { await router.push('/blog-pages'); return; }
   await loadRecord();
   await loadParents();
   imageFile.value = null;
   removeImagePending.value = false;
 };
 
-const goView = () => { if (props.recordId) void router.push(`/pages/${props.recordId}`); };
+const goView = () => { if (props.recordId) void router.push(`/blog-pages/${props.recordId}`); };
 
 onMounted(async () => {
   isLoading.value = true;
   try {
-    const access = await getPagesCmsAccess();
-    if (!access.data?.pagesFindCmsAccess) { await router.replace('/dashboards/dashboard'); return; }
+    const access = await getBlogPagesCmsAccess();
+    if (!access.data?.blogPagesFindCmsAccess) { await router.replace('/dashboards/dashboard'); return; }
     const codes = await getCurrentUserPermissionCodes();
-    canRead.value = hasPermission(codes, 'pages.read');
-    canPublish.value = hasPermission(codes, 'pages.publish');
+    canRead.value = hasPermission(codes, 'blog_pages.read');
+    canPublish.value = hasPermission(codes, 'blog_pages.publish');
     canCallAi.value = hasPermission(codes, 'ai.call');
     allowed.value = isCreate.value
-      ? hasPermission(codes, 'pages.create')
-      : hasPermission(codes, 'pages.update') && canRead.value;
+      ? hasPermission(codes, 'blog_pages.create')
+      : hasPermission(codes, 'blog_pages.update') && canRead.value;
     if (!allowed.value) { formError.value = 'You do not have permission for this action.'; return; }
     if (!isCreate.value) await loadRecord();
     else form.value.content = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] });
@@ -240,7 +240,7 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12">
             <div class="text-subtitle-1 font-weight-medium mb-2">Content</div>
-            <BlogBodyEditor v-model="form.content" :error="contentError" @blur="contentTouched = true" />
+            <BlogCmsBodyEditor v-model="form.content" :error="contentError" @blur="contentTouched = true" />
             <v-text-field v-model="form.content" class="d-none" :rules="contentRules" />
           </v-col>
           <v-col cols="12" md="6">
@@ -251,7 +251,7 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12" class="mt-4">
             <EntityFormSectionHeader title="Featured image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." />
-            <BlogImageField v-model="imageFile" label="Page image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." :image-url="removeImagePending ? '' : form.imageUrl" remove-label="Remove page image" :disabled="isSaving" @remove="removeImagePending = true" />
+            <BlogCmsImageField v-model="imageFile" label="Page image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." :image-url="removeImagePending ? '' : form.imageUrl" remove-label="Remove page image" :disabled="isSaving" @remove="removeImagePending = true" />
           </v-col>
           <v-col cols="12" class="mt-4">
             <EntityFormSectionHeader title="SEO" hint="Optional title and description for search and sharing." />
@@ -267,7 +267,7 @@ onMounted(async () => {
       </v-form>
     </v-card-text>
     <v-card-actions v-if="!isLoading && allowed" class="pa-5 border-t">
-      <v-btn variant="tonal" color="secondary" class="rounded-pill px-4" :disabled="isSaving || isGeneratingSeo" to="/pages">Back</v-btn>
+      <v-btn variant="tonal" color="secondary" class="rounded-pill px-4" :disabled="isSaving || isGeneratingSeo" to="/blog-pages">Back</v-btn>
       <v-spacer />
       <v-btn type="submit" form="cms-page-form" variant="tonal" color="success" class="rounded-pill px-4" :loading="isSaving" :disabled="isGeneratingSeo">Save</v-btn>
       <v-btn v-if="!isCreate && canRead" variant="tonal" color="info" class="rounded-pill px-4" prepend-icon="mdi-eye" :disabled="isSaving || isGeneratingSeo" @click="goView">View</v-btn>

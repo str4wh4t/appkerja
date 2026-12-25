@@ -323,9 +323,9 @@ onBeforeUnmount(() => {
     <v-col cols="12">
       <v-card elevation="10">
         <div class="pa-6 border-b">
-          <h3 class="text-h4 font-weight-bold mb-1">Blog categories</h3>
+          <h3 class="text-h4 font-weight-bold mb-1">Categories</h3>
           <p class="text-subtitle-1 text-medium-emphasis mb-0">
-            Categories for blogs in the active tenant.
+            Categories for posts in the active tenant.
           </p>
         </div>
         <v-card-text class="py-6 px-6">
@@ -551,7 +551,7 @@ onBeforeUnmount(() => {
           :item="{ label: 'Name', value: selected?.name || '—' }"
         />
         <p class="text-caption text-error font-weight-bold mt-2 mb-0">
-          * This category will be permanently deleted. Its blogs will move to Articles. Child categories will move to its parent, or to Articles if it has no parent.
+          * This category will be permanently deleted. Its posts will move to Articles. Child categories will move to its parent, or to Articles if it has no parent.
         </p>
       </v-card-text>
       <v-card-actions class="pa-5 border-t">

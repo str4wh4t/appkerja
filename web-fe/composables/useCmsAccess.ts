@@ -1,9 +1,9 @@
-import { getBlogsCmsAccess } from "@/services/graphql/blogs.service";
+import { getBlogPostsCmsAccess } from "@/services/graphql/blog-posts.service";
 
 export const requireCmsAccess = async (): Promise<boolean> => {
   try {
-    const response = await getBlogsCmsAccess();
-    if (response.data?.blogsFindCmsAccess) return true;
+    const response = await getBlogPostsCmsAccess();
+    if (response.data?.blogPostsFindCmsAccess) return true;
   } catch {
     // Fall through to the dashboard when CMS is not available.
   }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import BlogList from "@/components/blogs/BlogList.vue";
+import BlogPostForm from "@/components/blog-posts/BlogPostForm.vue";
 
 definePageMeta({ middleware: ["auth"] });
 </script>
 
 <template>
-  <BlogList mode="table" />
+  <BlogPostForm mode="create" />
 </template>

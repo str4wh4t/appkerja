@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import PageForm from '@/components/pages/PageForm.vue';
+import BlogPageForm from '@/components/blog-pages/BlogPageForm.vue';
 
 definePageMeta({ middleware: ['auth'] });
 const route = useRoute();
 const recordId = computed(() => String(route.params.id || ''));
 </script>
 
-<template><PageForm mode="edit" :record-id="recordId" /></template>
+<template><BlogPageForm mode="edit" :record-id="recordId" /></template>

@@ -15,7 +15,7 @@ const jpegMime = (file: File) => {
   return mime === "image/jpeg" || mime === "image/jpg" || mime === "";
 };
 
-export const assertBlogJpegFile = async (file: File, imageLabel = "Blog image"): Promise<void> => {
+export const assertBlogJpegFile = async (file: File, imageLabel = "Post image"): Promise<void> => {
   if (!jpegMime(file) || !jpegName(file)) {
     throw new Error(`${imageLabel} must be a JPEG or JPG file.`);
   }
