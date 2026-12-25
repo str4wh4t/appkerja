@@ -1,0 +1,16 @@
+---
+import BlogLayout from "../../layouts/BlogLayout.astro";
+import AppKerjaBlogFeed from "../../components/posts/AppKerjaBlogFeed.vue";
+
+const endpoint = import.meta.env.PUBLIC_GRAPHQL_ENDPOINT || "http://localhost:3000/graphql";
+const tenantCode = import.meta.env.PUBLIC_BLOG_TENANT_CODE || "default";
+---
+
+<BlogLayout
+  title="Blogs"
+  description="Published articles from AppKerja."
+  heroTitle="Blogs"
+  pageType="CollectionPage"
+>
+  <AppKerjaBlogFeed endpoint={endpoint} tenantCode={tenantCode} client:load />
+</BlogLayout>

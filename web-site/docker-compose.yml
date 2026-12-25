@@ -1,0 +1,33 @@
+services:
+  app-dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: appkerja-site-dev
+    ports:
+      - "8090:4321"
+    volumes:
+      - .:/app
+    environment:
+      SITE_URL: ${SITE_URL:-http://localhost:8090}
+      PUBLIC_GRAPHQL_ENDPOINT: ${PUBLIC_GRAPHQL_ENDPOINT:-http://localhost:3000/graphql}
+      PUBLIC_BLOG_TENANT_CODE: ${PUBLIC_BLOG_TENANT_CODE:-default}
+    networks:
+      - app-bridge
+
+  app:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    container_name: appkerja-site-prod
+    restart: unless-stopped
+    ports:
+      - "8091:80"
+    networks:
+      - app-bridge
+
+networks:
+  app-bridge:
+    external: true

@@ -1,0 +1,557 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
+
+type PublicBlog = {
+  id: string;
+  title: string;
+  slug: string;
+  featured: boolean;
+  excerpt?: string | null;
+  authorName?: string | null;
+  publishedAt?: string | null;
+  thumbnailUrl?: string | null;
+  imageUrl?: string | null;
+  categoryName?: string | null;
+  tags?: string[];
+  content?: string | null;
+};
+
+const props = defineProps<{ endpoint: string; tenantCode: string }>();
+const rows = ref<PublicBlog[]>([]);
+const relatedBlogs = ref<PublicBlog[]>([]);
+const detail = ref<PublicBlog | null>(null);
+const requestedSlug = ref("");
+const categories = ref<{ name: string; count: number }[]>([]);
+const total = ref(0);
+const page = ref(1);
+const category = ref("");
+const loading = ref(true);
+const error = ref(false);
+const query = ref("");
+const pageSize = 10;
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
+const detailHtml = computed(() => renderBlogContent(detail.value?.content));
+const detailHeadings = computed(() => getBlogHeadings(detail.value?.content));
+const adjacentBlogs = computed(() => {
+  const index = relatedBlogs.value.findIndex((blog) => blog.slug === detail.value?.slug);
+  return {
+    newer: index > 0 ? relatedBlogs.value[index - 1] : null,
+    older: index >= 0 ? relatedBlogs.value[index + 1] ?? null : null,
+  };
+});
+const authorInitials = computed(() => (detail.value?.authorName || "AppKerja").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join(""));
+const metadataSelectors = [
+  'meta[name="description"]',
+  'meta[property="og:title"]',
+  'meta[property="og:description"]',
+  'meta[property="og:url"]',
+  'meta[name="twitter:title"]',
+  'meta[name="twitter:description"]',
+  'link[rel="canonical"]',
+];
+let initialMetadata = new Map<string, string | null>();
+let initialTitle = "";
+
+function saveInitialMetadata() {
+  initialTitle = document.title;
+  initialMetadata.clear();
+  for (const selector of metadataSelectors) {
+    const element = document.head.querySelector(selector);
+    initialMetadata.set(selector, element?.getAttribute(selector.startsWith("link") ? "href" : "content") ?? null);
+  }
+}
+
+function updatePageMetadata(blog: PublicBlog | null) {
+  if (!blog) {
+    document.title = initialTitle;
+    for (const [selector, value] of initialMetadata) {
+      const element = document.head.querySelector(selector);
+      if (element && value !== null) element.setAttribute(selector.startsWith("link") ? "href" : "content", value);
+    }
+    return;
+  }
+  const suffix = document.title.split(" · ").slice(1).join(" · ") || "Grimorio";
+  const title = `${blog.title} · ${suffix}`;
+  const description = blog.excerpt || blog.title;
+  document.title = title;
+  for (const [selector, value] of [
+    ['meta[name="description"]', description],
+    ['meta[property="og:title"]', title],
+    ['meta[property="og:description"]', description],
+    ['meta[property="og:url"]', window.location.href],
+    ['meta[name="twitter:title"]', title],
+    ['meta[name="twitter:description"]', description],
+    ['link[rel="canonical"]', window.location.href],
+  ]) {
+    const element = document.head.querySelector(selector);
+    if (element) element.setAttribute(selector.startsWith("link") ? "href" : "content", value);
+  }
+}
+
+type BlogNode = { type?: string; text?: string; content?: BlogNode[]; marks?: { type?: string; attrs?: { href?: string } }[]; attrs?: { level?: number } };
+
+function escapeHtml(value: string) {
+  const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return value.replace(/[&<>"']/g, (char) => entities[char] ?? char);
+}
+
+function renderInline(node: BlogNode): string {
+  if (node.type === "hardBreak") return "<br>";
+  if (node.type !== "text") return (node.content ?? []).map(renderInline).join("");
+  let text = escapeHtml(node.text ?? "");
+  for (const mark of node.marks ?? []) {
+    if (mark.type === "bold") text = `<strong>${text}</strong>`;
+    else if (mark.type === "italic") text = `<em>${text}</em>`;
+    else if (mark.type === "strike") text = `<s>${text}</s>`;
+    else if (mark.type === "link") {
+      const href = mark.attrs?.href ?? "";
+      if (/^(https?:\/\/|mailto:)/i.test(href)) text = `<a href="${escapeHtml(href)}" rel="nofollow noopener noreferrer">${text}</a>`;
+    }
+  }
+  return text;
+}
+
+function renderBlock(node: BlogNode): string {
+  const children = (node.content ?? []).map((child) => child.type === "text" || child.type === "hardBreak" ? renderInline(child) : renderBlock(child)).join("");
+  if (node.type === "doc") return children;
+  if (node.type === "paragraph") return `<p>${children}</p>`;
+  if (node.type === "heading") {
+    const id = `blog-heading-${headingCounter++}`;
+    const level = node.attrs?.level === 3 ? 3 : 2;
+    return `<h${level} id="${id}">${children}</h${level}>`;
+  }
+  if (node.type === "bulletList") return `<ul>${children}</ul>`;
+  if (node.type === "orderedList") return `<ol>${children}</ol>`;
+  if (node.type === "listItem") return `<li>${children}</li>`;
+  if (node.type === "blockquote") return `<blockquote>${children}</blockquote>`;
+  if (node.type === "horizontalRule") return "<hr>";
+  return "";
+}
+
+let headingCounter = 0;
+
+function renderBlogContent(content?: string | null) {
+  if (!content) return "";
+  try {
+    const document = JSON.parse(content) as BlogNode;
+    headingCounter = 0;
+    return document.type === "doc" ? renderBlock(document) : "";
+  } catch {
+    return "";
+  }
+}
+
+function nodeText(node: BlogNode): string {
+  return node.type === "text" ? node.text ?? "" : (node.content ?? []).map(nodeText).join("");
+}
+
+function getBlogHeadings(content?: string | null) {
+  if (!content) return [] as { id: string; text: string; level: number }[];
+  try {
+    const document = JSON.parse(content) as BlogNode;
+    const headings: { id: string; text: string; level: number }[] = [];
+    const visit = (node: BlogNode) => {
+      if (node.type === "heading") {
+        headings.push({ id: `blog-heading-${headings.length}`, text: nodeText(node).trim(), level: node.attrs?.level === 3 ? 3 : 2 });
+      }
+      (node.content ?? []).forEach(visit);
+    };
+    visit(document);
+    return headings;
+  } catch {
+    return [];
+  }
+}
+
+async function loadPage(nextPage = 1) {
+  requestedSlug.value = "";
+  detail.value = null;
+  loading.value = true;
+  error.value = false;
+  try {
+    const response = await fetch(props.endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        query: `query PublicBlogs($tenantCode: String!, $page: Int!, $limit: Int!, $search: String, $categoryName: String) {
+          blogsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit, search: $search, categoryName: $categoryName) {
+            data { id title slug featured excerpt publishedAt thumbnailUrl imageUrl categoryName tags }
+            categories { name count }
+            total page totalPages
+          }
+        }`,
+        variables: { tenantCode: props.tenantCode, page: nextPage, limit: pageSize, search: query.value.trim() || null, categoryName: category.value || null },
+      }),
+    });
+    if (!response.ok) throw new Error("Blog request failed");
+    const result = await response.json();
+    if (result.errors?.length) throw new Error("Blog request failed");
+    rows.value = result.data.blogsFindPublicPublishedPaginated.data;
+    relatedBlogs.value = rows.value;
+    categories.value = result.data.blogsFindPublicPublishedPaginated.categories;
+    total.value = result.data.blogsFindPublicPublishedPaginated.total;
+    page.value = nextPage;
+  } catch {
+    error.value = true;
+    rows.value = [];
+    total.value = 0;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadDetail(slug: string) {
+  document.body.classList.add("blog-detail-active");
+  requestedSlug.value = slug;
+  loading.value = true;
+  error.value = false;
+  detail.value = null;
+  try {
+    const response = await fetch(props.endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        query: `query PublicBlogDetail($tenantCode: String!, $slug: String!) {
+          blogsFindPublicPublishedBySlug(tenantCode: $tenantCode, slug: $slug) {
+            id title slug featured excerpt content authorName publishedAt thumbnailUrl imageUrl categoryName tags
+          }
+        }`,
+        variables: { tenantCode: props.tenantCode, slug },
+      }),
+    });
+    if (!response.ok) throw new Error("Blog request failed");
+    const result = await response.json();
+    if (result.errors?.length) throw new Error("Blog request failed");
+    detail.value = result.data.blogsFindPublicPublishedBySlug;
+    if (!relatedBlogs.value.some((blog) => blog.slug === slug)) {
+      try {
+        const relatedResponse = await fetch(props.endpoint, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            query: `query PublicBlogNeighbors($tenantCode: String!, $page: Int!, $limit: Int!) {
+              blogsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit) {
+                data { id title slug publishedAt }
+              }
+            }`,
+            variables: { tenantCode: props.tenantCode, page: 1, limit: 50 },
+          }),
+        });
+        if (relatedResponse.ok) {
+          const relatedResult = await relatedResponse.json();
+          relatedBlogs.value = relatedResult.data?.blogsFindPublicPublishedPaginated?.data ?? [];
+        }
+      } catch {
+        relatedBlogs.value = [];
+      }
+    }
+    updatePageMetadata(detail.value);
+  } catch {
+    error.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function selectCategory(value: string) {
+  category.value = value;
+  void loadPage(1);
+}
+
+function openSearch() {
+  window.dispatchEvent(new Event("site:search"));
+}
+
+function selectSearchResult(event: Event) {
+  const { slug } = (event as CustomEvent<{ title: string; slug: string }>).detail;
+  window.history.pushState({}, "", `/blogs/${encodeURIComponent(slug)}/`);
+  void loadDetail(slug);
+}
+
+function currentSlug() {
+  const path = window.location.pathname.replace(/^\/blogs\/?/, "").replace(/\/$/, "");
+  return path ? decodeURIComponent(path) : "";
+}
+
+function syncRoute() {
+  const slug = currentSlug();
+  if (slug) void loadDetail(slug);
+  else {
+    document.body.classList.remove("blog-detail-active");
+    requestedSlug.value = "";
+    updatePageMetadata(null);
+    void loadPage(1);
+  }
+}
+
+function openDetail(blog: PublicBlog) {
+  window.history.pushState({}, "", `/blogs/${encodeURIComponent(blog.slug)}/`);
+  void loadDetail(blog.slug);
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return "";
+  return new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" }).format(new Date(value));
+}
+
+onMounted(() => {
+  saveInitialMetadata();
+  const slug = currentSlug();
+  if (slug) void loadDetail(slug);
+  else void loadPage();
+  window.addEventListener("site:blog-search-select", selectSearchResult);
+  window.addEventListener("popstate", syncRoute);
+});
+onUnmounted(() => {
+  window.removeEventListener("site:blog-search-select", selectSearchResult);
+  window.removeEventListener("popstate", syncRoute);
+  document.body.classList.remove("blog-detail-active");
+});
+</script>
+
+<template>
+  <section class="app-blog-feed" aria-live="polite">
+    <template v-if="!requestedSlug">
+      <div class="feed-title">
+        <h2>Latest blogs</h2>
+        <span class="feed-count">{{ total }} {{ total === 1 ? "blog" : "blogs" }}</span>
+      </div>
+
+      <div class="feed-tabs" aria-label="Blog categories">
+        <button :class="{ selected: !category }" :aria-pressed="!category" @click='selectCategory("")'>
+          All blogs <span>{{ categories.reduce((sum, item) => sum + item.count, 0) }}</span>
+        </button>
+        <button v-for="item in categories" :key="item.name" :class="{ selected: category === item.name }" :aria-pressed="category === item.name" @click="selectCategory(item.name)">
+          {{ item.name }} <span>{{ item.count }}</span>
+        </button>
+      </div>
+
+      <button class="archive-search" type="button" @click="openSearch">
+        <span class="icon-[lucide--search]" aria-hidden="true"></span>
+        <span class="search-label">Search blogs, categories, or tags…</span>
+        <kbd>⌘ K</kbd>
+      </button>
+    </template>
+
+    <p v-if="loading" class="state card">Loading blogs…</p>
+    <div v-else-if="error" class="state card" role="alert">
+      <h3>{{ requestedSlug ? "Blog is temporarily unavailable." : "Blogs are temporarily unavailable." }}</h3>
+      <p>Please try again shortly.</p>
+      <button class="btn secondary" @click="requestedSlug ? loadDetail(requestedSlug) : loadPage(page)">Retry</button>
+    </div>
+    <div v-else-if="requestedSlug && !detail" class="state card">
+      <h3>Blog not found</h3>
+      <p>This blog may no longer be published.</p>
+      <a class="btn secondary" href="/blogs/">Back to blogs</a>
+    </div>
+    <div v-else-if="detail" class="detail-layout">
+      <article class="blog-detail card">
+        <a href="/blogs/" class="detail-back"><span class="icon-[lucide--arrow-left]"></span> Back to blogs</a>
+        <header class="detail-header">
+          <nav class="detail-breadcrumb" aria-label="Breadcrumb">
+            <a href="/">Home</a>
+            <span class="icon-[lucide--chevron-right]" aria-hidden="true"></span>
+            <a href="/blogs/">Blog</a>
+            <template v-if="detail.categoryName">
+              <span class="icon-[lucide--chevron-right]" aria-hidden="true"></span>
+              <span aria-current="page">{{ detail.categoryName }}</span>
+            </template>
+          </nav>
+          <span v-if="detail.featured" class="pin detail-featured"><span class="icon-[lucide--star]"></span>Featured</span>
+          <h1>{{ detail.title }}</h1>
+          <div class="detail-meta">
+            <span class="author-avatar" aria-hidden="true">{{ authorInitials }}</span>
+            <div class="detail-author">
+              <span>{{ detail.authorName || "AppKerja" }}</span>
+              <time v-if="detail.publishedAt" :datetime="detail.publishedAt">{{ formatDate(detail.publishedAt) }}</time>
+            </div>
+          </div>
+          <img v-if="detail.imageUrl || detail.thumbnailUrl" class="detail-image" :src="detail.imageUrl || detail.thumbnailUrl || ''" :alt="detail.title" />
+          <div v-else class="detail-image detail-image-placeholder" aria-hidden="true">
+            <span class="icon-[lucide--image]"></span>
+          </div>
+        </header>
+        <details v-if="detailHeadings.length" class="mobile-toc">
+          <summary>In this article</summary>
+          <ol>
+            <li v-for="heading in detailHeadings" :key="heading.id" :class="{ nested: heading.level === 3 }"><a :href="`#${heading.id}`">{{ heading.text }}</a></li>
+          </ol>
+        </details>
+        <div class="prose blog-detail-body" v-html="detailHtml"></div>
+        <div class="article-tools">
+          <div v-if="detail.tags?.length" class="article-tags">
+            <span v-for="tag in detail.tags" :key="tag" class="chip"># {{ tag }}</span>
+          </div>
+        </div>
+        <div class="author-note">
+          <span class="author-avatar large" aria-hidden="true">{{ authorInitials }}</span>
+          <div>
+            <strong>{{ detail.authorName || "AppKerja" }}</strong>
+            <p>Author</p>
+          </div>
+        </div>
+        <nav v-if="adjacentBlogs.newer || adjacentBlogs.older" class="adjacent-blogs" aria-label="More blogs">
+          <a v-if="adjacentBlogs.newer" :href="`/blogs/${encodeURIComponent(adjacentBlogs.newer.slug)}/`">
+            <span>Newer blog →</span>
+            <strong>{{ adjacentBlogs.newer.title }}</strong>
+          </a>
+          <div v-else></div>
+          <a v-if="adjacentBlogs.older" :href="`/blogs/${encodeURIComponent(adjacentBlogs.older.slug)}/`">
+            <span>Older blog →</span>
+            <strong>{{ adjacentBlogs.older.title }}</strong>
+          </a>
+        </nav>
+      </article>
+      <aside class="detail-sidebar">
+        <nav v-if="detailHeadings.length" class="card panel detail-toc" aria-label="In this article">
+          <h2 class="panel-title"><span class="icon-[lucide--list]" aria-hidden="true"></span>In this article</h2>
+          <ol>
+            <li v-for="(heading, index) in detailHeadings" :key="heading.id" :class="{ nested: heading.level === 3 }">
+              <a :href="`#${heading.id}`"><span>{{ String(index + 1).padStart(2, "0") }}</span>{{ heading.text }}</a>
+            </li>
+          </ol>
+        </nav>
+        <section class="card panel detail-aside-card">
+          <h2 class="panel-title">About this blog</h2>
+          <p v-if="detail.categoryName"><strong>Category</strong><span>{{ detail.categoryName }}</span></p>
+          <p v-if="detail.publishedAt"><strong>Published</strong><time :datetime="detail.publishedAt">{{ formatDate(detail.publishedAt) }}</time></p>
+          <div v-if="detail.tags?.length" class="detail-aside-tags"><strong>Tags</strong><span v-for="tag in detail.tags" :key="tag"># {{ tag }}</span></div>
+        </section>
+      </aside>
+    </div>
+    <div v-else-if="!rows.length" class="state card">
+      <h3>{{ query ? "No matching blogs" : "No published blogs yet" }}</h3>
+      <p>{{ query ? "Try another keyword." : "Published AppKerja blogs will appear here." }}</p>
+    </div>
+    <div v-else class="post-list">
+      <a v-for="blog in rows" :key="blog.id" class="post-card card" :href="`/blogs/${encodeURIComponent(blog.slug)}/`" @click.prevent="openDetail(blog)">
+        <div v-if="blog.thumbnailUrl || blog.imageUrl" class="cover-link">
+          <img class="cover-img" :src="blog.thumbnailUrl || blog.imageUrl || ''" :alt="blog.title" width="600" height="315" loading="lazy" />
+        </div>
+        <div v-else class="cover-link cover-placeholder" aria-hidden="true">
+          <span class="icon-[lucide--image]"></span>
+        </div>
+        <div class="post-info">
+          <div class="post-kicker">
+            <span v-if="blog.featured" class="pin"><span class="icon-[lucide--star]"></span>Featured</span>
+            <span v-if="blog.categoryName">{{ blog.categoryName }}</span>
+            <span v-if="blog.categoryName && blog.publishedAt" class="meta-divider">/</span>
+            <time v-if="blog.publishedAt" :datetime="blog.publishedAt">{{ formatDate(blog.publishedAt) }}</time>
+          </div>
+          <h3>{{ blog.title }}</h3>
+          <p class="post-description">{{ blog.excerpt || "" }}</p>
+          <div class="post-tags">
+            <span v-for="tag in (blog.tags ?? []).slice(0, 3)" :key="tag"># {{ tag }}</span>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <nav v-if="!loading && !error && totalPages > 1" class="pagination" aria-label="Blog pagination">
+      <button :disabled="page <= 1" aria-label="Previous page" @click="loadPage(page - 1)"><span class="icon-[lucide--chevron-left]"></span></button>
+      <span>Page {{ page }} of {{ totalPages }}</span>
+      <button :disabled="page >= totalPages" aria-label="Next page" @click="loadPage(page + 1)"><span class="icon-[lucide--chevron-right]"></span></button>
+    </nav>
+  </section>
+</template>
+
+<style scoped>
+.app-blog-feed { display: flex; flex-direction: column; gap: 0; }
+.state { padding: 22px; }
+.state h3 { margin: 5px 0; font-size: 22px; }
+.state p { margin: 0 0 14px; color: var(--muted); }
+.feed-title { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 10px; }
+.feed-title h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.3; }
+.feed-count { color: var(--muted); font-size: 14px; }
+.feed-tabs { display: flex; gap: 22px; align-items: center; margin-bottom: 18px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.feed-tabs button { display: flex; align-items: center; gap: 6px; padding: 8px 0; margin-bottom: -1px; color: var(--muted); font-size: 15px; background: transparent; border: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+.feed-tabs button.selected { color: var(--text); font-weight: 500; border-bottom-color: var(--accent); }
+.feed-tabs button > span { color: var(--muted); font-size: 13px; }
+.archive-search { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--muted); text-align: left; font: inherit; cursor: text; }
+.archive-search:hover { border-color: var(--line-strong); }
+.search-label { flex: 1; }
+.archive-search kbd { padding: 2px 7px; border: 1px solid var(--line); border-radius: 4px; font: inherit; font-size: 12px; }
+.post-list { display: flex; flex-direction: column; gap: 14px; }
+.post-card { display: grid; grid-template-columns: minmax(220px, 30%) minmax(0, 1fr); overflow: hidden; min-height: 180px; }
+.post-card { color: inherit; text-decoration: none; }
+.cover-link { display: block; height: 186px; overflow: hidden; margin: 12px 0 12px 12px; border-radius: 6px; background: var(--surface-soft); }
+.cover-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cover-placeholder { display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); box-sizing: border-box; color: var(--muted); }
+.cover-placeholder span { font-size: 38px; }
+.post-info { padding: 18px 20px; }
+.post-kicker { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.pin { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 600; }
+.post-info h3 { margin: 8px 0; font-size: 20px; line-height: 1.35; }
+.post-description { margin: 0 0 12px; color: var(--muted); }
+.post-tags { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 13px; }
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 28px; align-items: start; max-width: 1120px; margin: 0 auto; }
+.blog-detail { min-width: 0; padding: 36px 44px; }
+.detail-back { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; }
+.detail-header { padding-top: 22px; }
+.detail-breadcrumb { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; }
+.detail-breadcrumb a { color: inherit; text-decoration: none; }
+.detail-breadcrumb a:hover { color: var(--accent); }
+.detail-breadcrumb > span[aria-current="page"] { color: var(--muted); }
+.detail-breadcrumb > .icon-\[lucide--chevron-right\] { font-size: 13px; }
+.detail-featured { margin-top: 14px; }
+.detail-header h1 { margin: 14px 0; font-size: 32px; line-height: 1.25; font-weight: 600; }
+.detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 22px 0 30px; color: var(--muted); font-size: 14px; }
+.detail-author { display: flex; flex-direction: column; gap: 2px; }
+.author-avatar { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: var(--text); color: var(--card); font-size: 12px; font-weight: 600; }
+.author-avatar.large { width: 52px; height: 52px; font-size: 18px; }
+.detail-image { display: block; width: 100%; height: clamp(220px, 56.25vw, 396px); margin: 26px 0 0; border-radius: 8px; object-fit: cover; }
+.detail-image-placeholder { display: flex; align-items: center; justify-content: center; height: clamp(220px, 56.25vw, 396px); border: 1px solid var(--line); box-sizing: border-box; background: var(--surface-soft); color: var(--muted); }
+.detail-image-placeholder span { font-size: 48px; }
+.blog-detail-body { margin-top: 32px; color: var(--text); line-height: 1.8; }
+.blog-detail-body :deep(h2), .blog-detail-body :deep(h3) { margin: 1.5em 0 .5em; line-height: 1.3; }
+.blog-detail-body :deep(p), .blog-detail-body :deep(ul), .blog-detail-body :deep(ol), .blog-detail-body :deep(blockquote) { margin: 0 0 1.1em; }
+.blog-detail-body :deep(li) { margin: 0.15em 0; }
+.blog-detail-body :deep(li > p) { margin: 0; }
+.blog-detail-body :deep(blockquote) { padding-left: 16px; border-left: 3px solid var(--accent); color: var(--muted); }
+.blog-detail-body :deep(a) { color: var(--accent); text-decoration: underline; }
+.article-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 40px; padding: 18px 0; border-top: 1px solid var(--line); }
+.article-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.author-note { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.author-note strong { font-size: 15px; font-weight: 600; }
+.author-note p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.adjacent-blogs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 20px; }
+.adjacent-blogs a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); text-decoration: none; }
+.adjacent-blogs a:last-child { text-align: right; }
+.adjacent-blogs a:hover { border-color: var(--accent); color: var(--accent); }
+.adjacent-blogs span { color: var(--muted); font-size: 13px; }
+.adjacent-blogs strong { font-size: 15px; font-weight: 500; }
+.detail-sidebar { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 16px; align-self: start; }
+.detail-toc { position: static; }
+.detail-toc ol { list-style: none; padding: 0; margin: 0; }
+.detail-toc li { line-height: 1.45; }
+.detail-toc a { display: flex; gap: 8px; padding: 5px 0 5px 10px; border-left: 2px solid transparent; color: var(--muted); font-size: 14px; }
+.detail-toc a:hover { color: var(--text); }
+.detail-toc a span { display: none; }
+.detail-toc .nested a { padding-left: 22px; }
+.detail-aside-card p { display: flex; flex-direction: column; gap: 3px; margin: 0 0 12px; font-size: 14px; }
+.detail-aside-card p strong, .detail-aside-tags strong { font-size: 12px; color: var(--muted); font-weight: 500; }
+.detail-aside-tags { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+.mobile-toc { display: none; }
+:global(body.blog-detail-active .blog-grid) { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 1120px; }
+:global(body.blog-detail-active .blog-grid > .left-sidebar), :global(body.blog-detail-active .blog-grid > .right-sidebar) { display: none; }
+@media (max-width: 900px) {
+  .detail-layout { grid-template-columns: minmax(0, 1fr); max-width: 800px; }
+  .detail-sidebar { display: none; }
+  .mobile-toc { display: block; border: 1px solid var(--line); padding: 12px 16px; border-radius: 6px; margin: 24px 0; font-size: 15px; }
+  .mobile-toc summary { cursor: pointer; font-weight: 500; }
+  .mobile-toc ol { padding-left: 18px; margin: 10px 0 0; color: var(--muted); }
+  .mobile-toc li { margin: 6px 0; }
+  .mobile-toc li.nested { margin-left: 12px; }
+  .mobile-toc a:hover { color: var(--accent); }
+}
+@media (max-width: 760px) {
+  .blog-detail { padding: 22px 18px; }
+  .detail-header h1 { font-size: 26px; }
+  .adjacent-blogs { grid-template-columns: 1fr; }
+  .adjacent-blogs a:last-child { text-align: left; }
+}
+.pagination { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.pagination button { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }
+.pagination button:disabled { opacity: .45; }
+@media (max-width: 760px) { .post-card { grid-template-columns: 1fr; min-height: 0; } .cover-link { height: 140px; margin: 12px 12px 0; } .cover-img { height: 100%; } .post-info { padding: 14px; } }
+</style>
