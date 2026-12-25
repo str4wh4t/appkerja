@@ -33,4 +33,14 @@ export class BlogsAccessService {
     }
     return id;
   }
+
+  async findActiveTenantIdByCode(code: string): Promise<string | null> {
+    const normalizedCode = String(code || '').trim();
+    if (!normalizedCode) return null;
+    const tenant = await this.tenantRepository.findOne({
+      where: { code: normalizedCode, deletedAt: IsNull() },
+      select: { id: true },
+    });
+    return tenant?.id ?? null;
+  }
 }

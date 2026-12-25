@@ -21,6 +21,7 @@ import { BlogTagsService } from './blog-tags.service.js';
 import { OpenRouterSeoService } from '../seo/openrouter-seo.service.js';
 import {
   BlogsQuery,
+  PublicBlogSummaryQuery,
   BlogImagesQuery,
   BlogsMutation,
   BlogCategoriesQuery,
@@ -53,6 +54,7 @@ import {
     BlogTagsService,
     OpenRouterSeoService,
     BlogsQuery,
+    PublicBlogSummaryQuery,
     BlogImagesQuery,
     BlogsMutation,
     BlogCategoriesQuery,

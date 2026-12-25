@@ -836,6 +836,37 @@ type Permission {
   updatedAt: DateTime!
 }
 
+type PublicBlogCategoryCount {
+  count: Int!
+  name: String!
+}
+
+type PublicBlogPaginationResponse {
+  categories: [PublicBlogCategoryCount!]!
+  data: [PublicBlogSummary!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type PublicBlogSummary {
+  authorName: String
+  categoryName: String
+  content: String
+  excerpt: String
+  featured: Boolean!
+  id: String!
+  imageUrl: String
+  publishedAt: DateTime
+  slug: String!
+  tags: [String!]!
+  thumbnailUrl: String
+  title: String!
+}
+
 type Query {
   """Mengambil tenant aktif dari claim JWT saat ini."""
   authActiveTenant: Tenant
@@ -854,6 +885,8 @@ type Query {
   blogsFindAllPaginated(paginationInput: BlogPaginationInput): BlogPaginationResponse!
   blogsFindCmsAccess: Boolean!
   blogsFindOne(id: ID!, isDeleted: Boolean = false): Blog
+  blogsFindPublicPublishedBySlug(slug: String!, tenantCode: String!): PublicBlogSummary
+  blogsFindPublicPublishedPaginated(categoryName: String, limit: Int! = 10, page: Int! = 1, search: String, tenantCode: String!): PublicBlogPaginationResponse!
 
   """
   Statistik, jadwal repeat/cron, current jobs waiting/active, dan riwayat job completed/failed untuk satu queue.

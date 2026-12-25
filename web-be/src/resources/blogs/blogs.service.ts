@@ -294,6 +294,114 @@ export class BlogsService {
     };
   }
 
+  async findPublicPublishedPaginated(
+    tenantCode: string,
+    page = 1,
+    limit = 10,
+    search?: string,
+    categoryName?: string,
+  ) {
+    const tenantId = await this.blogsAccess.findActiveTenantIdByCode(tenantCode);
+    const safePage = Math.max(1, Math.trunc(page));
+    const safeLimit = Math.min(50, Math.max(1, Math.trunc(limit)));
+    if (!tenantId) {
+      return {
+        data: [], total: 0, page: safePage, limit: safeLimit,
+        totalPages: 0, hasNextPage: false, hasPreviousPage: false, categories: [],
+      };
+    }
+
+    const now = new Date();
+    const publishedQb = this.blogRepository.createQueryBuilder('blog')
+      .where('blog.tenantId = :tenantId', { tenantId })
+      .andWhere('blog.deletedAt IS NULL')
+      .andWhere('blog.status = :status', { status: 'published' })
+      .andWhere('(blog.publishedAt IS NULL OR blog.publishedAt <= :now)', { now });
+    const categoryRows = await publishedQb.clone()
+      .select('blog.categoryId', 'categoryId')
+      .addSelect('COUNT(blog.id)', 'count')
+      .groupBy('blog.categoryId')
+      .getRawMany<{ categoryId: string; count: string }>();
+    const categoryIds = categoryRows.map((row) => row.categoryId).filter(Boolean);
+    const categoriesById = categoryIds.length
+      ? await this.categoryRepository.find({ where: { id: In(categoryIds), tenantId } })
+      : [];
+    const categoryCounts = categoriesById
+      .map((category) => ({
+        name: category.name,
+        count: Number(categoryRows.find((row) => row.categoryId === category.id)?.count ?? 0),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const qb = publishedQb.clone();
+    if (categoryName) {
+      const category = categoriesById.find((row) => row.name === categoryName.trim());
+      if (!category) {
+        return {
+          data: [], total: 0, page: safePage, limit: safeLimit,
+          totalPages: 0, hasNextPage: false, hasPreviousPage: false,
+          categories: categoryCounts,
+        };
+      }
+      qb.andWhere('blog.categoryId = :categoryId', { categoryId: category.id });
+    }
+    const normalizedSearch = String(search || '').trim();
+    if (normalizedSearch) {
+      qb.andWhere(
+        `(
+          blog.title ILIKE :search OR blog.slug ILIKE :search OR blog.excerpt ILIKE :search
+          OR EXISTS (
+            SELECT 1 FROM public.blog_categories category
+            WHERE category.id = blog."categoryId" AND category.name ILIKE :search
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.blog_post_tags post_tag
+            INNER JOIN public.blog_tags tag ON tag.id = post_tag."tagId"
+            WHERE post_tag."blogId" = blog.id AND tag.name ILIKE :search
+          )
+        )`,
+        { search: `%${normalizedSearch}%` },
+      );
+    }
+    const total = await qb.getCount();
+    const data = await qb
+      .orderBy('blog.publishedAt', 'DESC', 'NULLS LAST')
+      .addOrderBy('blog.createdAt', 'DESC')
+      .skip((safePage - 1) * safeLimit)
+      .take(safeLimit)
+      .getMany();
+    await this.hydrate(data, tenantId);
+    const totalPages = Math.ceil(total / safeLimit);
+    return {
+      data,
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages,
+      hasNextPage: safePage < totalPages,
+      hasPreviousPage: safePage > 1,
+      categories: categoryCounts,
+    };
+  }
+
+  async findPublicPublishedBySlug(tenantCode: string, slug: string) {
+    const tenantId = await this.blogsAccess.findActiveTenantIdByCode(tenantCode);
+    if (!tenantId) return null;
+    const normalizedSlug = String(slug || '').trim();
+    if (!normalizedSlug) return null;
+    const now = new Date();
+    const row = await this.blogRepository
+      .createQueryBuilder('blog')
+      .where('blog.tenantId = :tenantId', { tenantId })
+      .andWhere('blog.slug = :slug', { slug: normalizedSlug })
+      .andWhere('blog.deletedAt IS NULL')
+      .andWhere('blog.status = :status', { status: 'published' })
+      .andWhere('(blog.publishedAt IS NULL OR blog.publishedAt <= :now)', { now })
+      .getOne();
+    if (!row) return null;
+    const [hydrated] = await this.hydrate([row], tenantId);
+    return hydrated;
+  }
+
   async create(input: BlogCreateInput, user: User, newId?: string): Promise<Blog> {
     const activeTenantId = await this.blogsAccess.assertActiveTenant(
       user.activeTenantId,

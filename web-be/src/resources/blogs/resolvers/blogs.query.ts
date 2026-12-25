@@ -1,4 +1,15 @@
-import { Resolver, Query, Args, ID, ResolveField, Parent } from '@nestjs/graphql';
+import {
+  Resolver,
+  Query,
+  Args,
+  ID,
+  ResolveField,
+  Parent,
+  ArgsType,
+  Field,
+  Int,
+} from '@nestjs/graphql';
+import { IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { UseGuards } from '@nestjs/common';
 import { BlogsService } from '../blogs.service.js';
 import { BlogsAccessService } from '../blogs-access.service.js';
@@ -9,6 +20,52 @@ import { CurrentUser, Permissions } from '../../auth/decorators/index.js';
 import { BlogPaginationInput, BlogPaginationResponse } from '../dto/index.js';
 import { User } from '../../users/entities/user.entity.js';
 import { UploadService } from '../../../storage/upload.service.js';
+import { Public } from '../../auth/decorators/public.decorator.js';
+import { PublicBlogPaginationResponse, PublicBlogSummary } from '../dto/public-blog-pagination-response.type.js';
+
+@ArgsType()
+class PublicBlogsPaginationArgs {
+  @Field()
+  @IsString()
+  @Length(1, 100)
+  tenantCode: string;
+
+  @Field(() => Int, { defaultValue: 1 })
+  @IsInt()
+  @Min(1)
+  page = 1;
+
+  @Field(() => Int, { defaultValue: 10 })
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit = 10;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  search?: string;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  categoryName?: string;
+}
+
+@ArgsType()
+class PublicBlogBySlugArgs {
+  @Field()
+  @IsString()
+  @Length(1, 100)
+  tenantCode: string;
+
+  @Field()
+  @IsString()
+  @Length(1, 180)
+  slug: string;
+}
 
 @Resolver(() => Blog)
 export class BlogsQuery {
@@ -65,6 +122,61 @@ export class BlogsQuery {
     );
   }
 
+  @Query(() => PublicBlogPaginationResponse, { name: 'blogsFindPublicPublishedPaginated' })
+  @Public()
+  async findPublicPublishedPaginated(
+    @Args() args: PublicBlogsPaginationArgs,
+  ): Promise<PublicBlogPaginationResponse> {
+    const result = await this.blogsService.findPublicPublishedPaginated(
+      args.tenantCode,
+      args.page,
+      args.limit,
+      args.search,
+      args.categoryName,
+    );
+    return {
+      ...result,
+      data: result.data.map((blog) => ({
+        id: blog.id,
+        title: blog.title,
+        slug: blog.slug,
+        featured: blog.featured,
+        excerpt: blog.excerpt,
+        publishedAt: blog.publishedAt,
+        thumbnailUrl: blog.thumbnailUrl ?? null,
+        imageUrl: blog.imageUrl ?? null,
+        categoryName: blog.category?.name ?? null,
+        tags: (blog.tags ?? []).map((tag) => tag.name),
+      })),
+    };
+  }
+
+  @Query(() => PublicBlogSummary, { name: 'blogsFindPublicPublishedBySlug', nullable: true })
+  @Public()
+  async findPublicPublishedBySlug(
+    @Args() args: PublicBlogBySlugArgs,
+  ): Promise<PublicBlogSummary | null> {
+    const blog = await this.blogsService.findPublicPublishedBySlug(
+      args.tenantCode,
+      args.slug,
+    );
+    if (!blog) return null;
+    return {
+      id: blog.id,
+      title: blog.title,
+      slug: blog.slug,
+      featured: blog.featured,
+      excerpt: blog.excerpt,
+      content: blog.content,
+      authorName: blog.authorName?.includes('@') ? 'AppKerja' : blog.authorName ?? 'AppKerja',
+      publishedAt: blog.publishedAt,
+      thumbnailUrl: blog.thumbnailUrl ?? null,
+      imageUrl: blog.imageUrl ?? null,
+      categoryName: blog.category?.name ?? null,
+      tags: (blog.tags ?? []).map((tag) => tag.name),
+    };
+  }
+
   @ResolveField(() => String, { nullable: true })
   async imageUrl(@Parent() row: Blog): Promise<string | null> {
     return this.uploadService.resolveStoredUploadUrl(row.imageUrl);
@@ -103,6 +215,21 @@ export class BlogsQuery {
   @ResolveField(() => [BlogImage])
   images(@Parent() row: Blog): BlogImage[] {
     return row.images ?? [];
+  }
+}
+
+@Resolver(() => PublicBlogSummary)
+export class PublicBlogSummaryQuery {
+  constructor(private readonly uploadService: UploadService) {}
+
+  @ResolveField(() => String, { nullable: true })
+  async imageUrl(@Parent() row: PublicBlogSummary): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.imageUrl);
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  async thumbnailUrl(@Parent() row: PublicBlogSummary): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.thumbnailUrl);
   }
 }
 

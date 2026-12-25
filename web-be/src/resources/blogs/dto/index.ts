@@ -2,6 +2,7 @@ export * from './blog-create.input.js';
 export * from './blog-update.input.js';
 export * from './blog-pagination.input.js';
 export * from './blog-pagination-response.type.js';
+export * from './public-blog-pagination-response.type.js';
 export * from './blog-category-create.input.js';
 export * from './blog-category-update.input.js';
 export * from './blog-category-pagination.input.js';
