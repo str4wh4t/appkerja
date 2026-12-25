@@ -11,7 +11,7 @@ import sharp, { type Metadata as SharpMetadata } from 'sharp';
 import {
   BLOG_IMAGE_HEIGHT,
   BLOG_IMAGE_WIDTH,
-} from '../resources/blogs/blogs.constants.js';
+} from '../resources/blog-posts/blog-posts.constants.js';
 
 /**
  * MIME -> ekstensi file (semua format yang didukung upload).
@@ -414,13 +414,13 @@ export class UploadService {
    * Gambar master CMS blog atau page: JPEG atau JPG tepat 3840x2160, disimpan di bucket publik.
    * Ukuran turunan, termasuk thumbnail, tidak dibuat saat gambar disimpan.
    */
-  async saveBlogImageFromUpload(
+  async saveBlogPostImageFromUpload(
     upload: FileUpload,
-    blogId: string,
+    blogPostId: string,
     kind: 'blog-image' | 'seo' | 'page-image',
-    namespace = 'blogs',
+    namespace = 'blog-posts',
   ): Promise<{ url: string; thumbnailUrl: string | null; sizeBytes: number }> {
-    const imageLabel = namespace === 'pages' ? 'Page image' : 'Blog image';
+    const imageLabel = namespace === 'blog-pages' ? 'Page image' : 'Blog post image';
     const mime = upload.mimetype.toLowerCase().trim();
     const filename = String(upload.filename || '')
       .trim()
@@ -465,29 +465,29 @@ export class UploadService {
         ),
       );
     }
-    const key = `${namespace}/${blogId}/${kind}-${randomUUID()}.jpg`;
+    const key = `${namespace}/${blogPostId}/${kind}-${randomUUID()}.jpg`;
     const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
     return { url, thumbnailUrl: null, sizeBytes: buffer.length };
   }
 
   /** Simpan satu JPEG turunan blog di bucket publik. */
   async saveBlogDerivedImage(
-    blogId: string,
+    blogPostId: string,
     kind: string,
     buffer: Buffer,
   ): Promise<{ url: string; sizeBytes: number }> {
-    const key = `blogs/${blogId}/${kind}-${randomUUID()}.jpg`;
+    const key = `blog-posts/${blogPostId}/${kind}-${randomUUID()}.jpg`;
     const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
     return { url, sizeBytes: buffer.length };
   }
 
   /** Simpan satu JPEG turunan halaman di bucket publik. */
   async savePageDerivedImage(
-    pageId: string,
+    blogPageId: string,
     kind: string,
     buffer: Buffer,
   ): Promise<{ url: string; sizeBytes: number }> {
-    const key = `pages/${pageId}/${kind}-${randomUUID()}.jpg`;
+    const key = `blog-pages/${blogPageId}/${kind}-${randomUUID()}.jpg`;
     const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
     return { url, sizeBytes: buffer.length };
   }
@@ -497,14 +497,14 @@ export class UploadService {
     const uploadDisk = this.configService.get<string>('UPLOAD_DISK') ?? 'local';
     if (uploadDisk === 'local') {
       if (!storedValue.startsWith('/uploads/')) {
-        throw new BadRequestException('Blog image file was not found.');
+        throw new BadRequestException('BlogPost image file was not found.');
       }
       const rel = storedValue.slice('/uploads/'.length);
       const filePath = path.join(process.cwd(), 'uploads', rel);
       try {
         return await fs.promises.readFile(filePath);
       } catch {
-        throw new BadRequestException('Blog image file was not found.');
+        throw new BadRequestException('BlogPost image file was not found.');
       }
     }
     return this.s3StorageService.readByStoredValue(storedValue);

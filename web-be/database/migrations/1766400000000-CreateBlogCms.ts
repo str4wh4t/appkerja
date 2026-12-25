@@ -1,8 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * CMS blogs for the default tenant: categories, tags, posts, post-tag links,
- * and blog image rows.
+ * CMS schema: categories, tags, posts, pages, and their image/tag relations.
  */
 export class CreateBlogCms1766400000000 implements MigrationInterface {
   name = 'CreateBlogCms1766400000000';
@@ -52,10 +51,10 @@ export class CreateBlogCms1766400000000 implements MigrationInterface {
     `);
 
     await queryRunner.query(`
-      CREATE TABLE "public"."blogs" (
+      CREATE TABLE "public"."blog_posts" (
         "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         "tenantId" uuid NOT NULL,
-        "categoryId" uuid NOT NULL,
+        "blogCategoryId" uuid NOT NULL,
         "authorUserId" uuid NOT NULL,
         "title" varchar(200) NOT NULL,
         "slug" varchar(180) NOT NULL,
@@ -74,34 +73,34 @@ export class CreateBlogCms1766400000000 implements MigrationInterface {
         "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "deletedAt" TIMESTAMPTZ,
-        CONSTRAINT "blogs_tenantId_fkey"
+        CONSTRAINT "blog_posts_tenantId_fkey"
           FOREIGN KEY ("tenantId") REFERENCES "public"."tenants"("id") ON DELETE CASCADE,
-        CONSTRAINT "blogs_categoryId_fkey"
-          FOREIGN KEY ("categoryId") REFERENCES "public"."blog_categories"("id") ON DELETE RESTRICT,
-        CONSTRAINT "blogs_authorUserId_fkey"
+        CONSTRAINT "blog_posts_blogCategoryId_fkey"
+          FOREIGN KEY ("blogCategoryId") REFERENCES "public"."blog_categories"("id") ON DELETE RESTRICT,
+        CONSTRAINT "blog_posts_authorUserId_fkey"
           FOREIGN KEY ("authorUserId") REFERENCES "public"."users"("id") ON DELETE RESTRICT,
-        CONSTRAINT "blogs_tenant_slug_key" UNIQUE ("tenantId", "slug"),
-        CONSTRAINT "blogs_status_chk" CHECK ("status" IN ('draft', 'scheduled', 'published', 'archived')),
-        CONSTRAINT "blogs_imageGenerateStatus_chk" CHECK ("imageGenerateStatus" IN ('idle', 'queued', 'running', 'completed', 'failed'))
+        CONSTRAINT "blog_posts_tenant_slug_key" UNIQUE ("tenantId", "slug"),
+        CONSTRAINT "blog_posts_status_chk" CHECK ("status" IN ('draft', 'scheduled', 'published', 'archived')),
+        CONSTRAINT "blog_posts_imageGenerateStatus_chk" CHECK ("imageGenerateStatus" IN ('idle', 'queued', 'running', 'completed', 'failed'))
       )
     `);
     await queryRunner.query(`
-      CREATE INDEX "blogs_tenantId_idx" ON "public"."blogs" ("tenantId")
+      CREATE INDEX "blog_posts_tenantId_idx" ON "public"."blog_posts" ("tenantId")
     `);
     await queryRunner.query(`
-      CREATE INDEX "blogs_categoryId_idx" ON "public"."blogs" ("categoryId")
+      CREATE INDEX "blog_posts_blogCategoryId_idx" ON "public"."blog_posts" ("blogCategoryId")
     `);
     await queryRunner.query(`
-      CREATE INDEX "blogs_authorUserId_idx" ON "public"."blogs" ("authorUserId")
+      CREATE INDEX "blog_posts_authorUserId_idx" ON "public"."blog_posts" ("authorUserId")
     `);
     await queryRunner.query(`
-      CREATE INDEX "blogs_status_publishedAt_idx" ON "public"."blogs" ("status", "publishedAt")
+      CREATE INDEX "blog_posts_status_publishedAt_idx" ON "public"."blog_posts" ("status", "publishedAt")
     `);
 
     await queryRunner.query(`
-      CREATE TABLE "public"."blog_images" (
+      CREATE TABLE "public"."blog_post_images" (
         "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        "blogId" uuid NOT NULL,
+        "blogPostId" uuid NOT NULL,
         "kind" varchar(40) NOT NULL,
         "url" varchar(500) NOT NULL,
         "width" integer,
@@ -109,35 +108,92 @@ export class CreateBlogCms1766400000000 implements MigrationInterface {
         "sizeBytes" integer,
         "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
-        CONSTRAINT "blog_images_blogId_fkey"
-          FOREIGN KEY ("blogId") REFERENCES "public"."blogs"("id") ON DELETE CASCADE,
-        CONSTRAINT "blog_images_blog_kind_key" UNIQUE ("blogId", "kind")
+        CONSTRAINT "blog_post_images_blogPostId_fkey"
+          FOREIGN KEY ("blogPostId") REFERENCES "public"."blog_posts"("id") ON DELETE CASCADE,
+        CONSTRAINT "blog_post_images_blogPost_kind_key" UNIQUE ("blogPostId", "kind")
       )
     `);
     await queryRunner.query(`
-      CREATE INDEX "blog_images_blogId_idx" ON "public"."blog_images" ("blogId")
+      CREATE INDEX "blog_post_images_blogPostId_idx" ON "public"."blog_post_images" ("blogPostId")
     `);
 
     await queryRunner.query(`
       CREATE TABLE "public"."blog_post_tags" (
-        "blogId" uuid NOT NULL,
-        "tagId" uuid NOT NULL,
-        CONSTRAINT "blog_post_tags_pkey" PRIMARY KEY ("blogId", "tagId"),
-        CONSTRAINT "blog_post_tags_blogId_fkey"
-          FOREIGN KEY ("blogId") REFERENCES "public"."blogs"("id") ON DELETE CASCADE,
-        CONSTRAINT "blog_post_tags_tagId_fkey"
-          FOREIGN KEY ("tagId") REFERENCES "public"."blog_tags"("id") ON DELETE CASCADE
+        "blogPostId" uuid NOT NULL,
+        "blogTagId" uuid NOT NULL,
+        CONSTRAINT "blog_post_tags_pkey" PRIMARY KEY ("blogPostId", "blogTagId"),
+        CONSTRAINT "blog_post_tags_blogPostId_fkey"
+          FOREIGN KEY ("blogPostId") REFERENCES "public"."blog_posts"("id") ON DELETE CASCADE,
+        CONSTRAINT "blog_post_tags_blogTagId_fkey"
+          FOREIGN KEY ("blogTagId") REFERENCES "public"."blog_tags"("id") ON DELETE CASCADE
       )
     `);
     await queryRunner.query(`
-      CREATE INDEX "blog_post_tags_tagId_idx" ON "public"."blog_post_tags" ("tagId")
+      CREATE INDEX "blog_post_tags_blogTagId_idx" ON "public"."blog_post_tags" ("blogTagId")
     `);
+
+    await queryRunner.query(`
+      CREATE TABLE "public"."blog_pages" (
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+        "tenantId" uuid NOT NULL,
+        "parentId" uuid NULL,
+        "authorUserId" uuid NOT NULL,
+        "title" varchar(200) NOT NULL,
+        "slug" varchar(180) NOT NULL,
+        "content" jsonb NOT NULL,
+        "imageUrl" varchar(500) NULL,
+        "imageGenerateStatus" varchar(20) NOT NULL DEFAULT 'idle',
+        "imageGenerateError" varchar(500) NULL,
+        "imageGeneratedAt" timestamptz NULL,
+        "imageGenerateJobId" varchar(80) NULL,
+        "status" varchar(20) NOT NULL DEFAULT 'draft',
+        "publishedAt" timestamptz NULL,
+        "seoTitle" varchar(200) NULL,
+        "seoDescription" varchar(300) NULL,
+        "createdAt" timestamptz NOT NULL DEFAULT now(),
+        "updatedAt" timestamptz NOT NULL DEFAULT now(),
+        "deletedAt" timestamptz NULL,
+        CONSTRAINT "blog_pages_pkey" PRIMARY KEY ("id"),
+        CONSTRAINT "blog_pages_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "public"."tenants"("id") ON DELETE CASCADE,
+        CONSTRAINT "blog_pages_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "public"."blog_pages"("id") ON DELETE RESTRICT,
+        CONSTRAINT "blog_pages_authorUserId_fkey" FOREIGN KEY ("authorUserId") REFERENCES "public"."users"("id") ON DELETE RESTRICT,
+        CONSTRAINT "blog_pages_status_check" CHECK ("status" IN ('draft', 'scheduled', 'published', 'archived')),
+        CONSTRAINT "blog_pages_imageGenerateStatus_chk" CHECK ("imageGenerateStatus" IN ('idle', 'queued', 'running', 'completed', 'failed'))
+      )
+    `);
+    await queryRunner.query(`CREATE INDEX "blog_pages_tenantId_idx" ON "public"."blog_pages" ("tenantId")`);
+    await queryRunner.query(`CREATE INDEX "blog_pages_parentId_idx" ON "public"."blog_pages" ("parentId")`);
+    await queryRunner.query(`CREATE INDEX "blog_pages_authorUserId_idx" ON "public"."blog_pages" ("authorUserId")`);
+    await queryRunner.query(`CREATE INDEX "blog_pages_deletedAt_idx" ON "public"."blog_pages" ("deletedAt")`);
+    await queryRunner.query(`
+      CREATE UNIQUE INDEX "blog_pages_tenant_parent_slug_key"
+      ON "public"."blog_pages" ("tenantId", COALESCE("parentId", '00000000-0000-0000-0000-000000000000'::uuid), "slug")
+    `);
+    await queryRunner.query(`
+      CREATE TABLE "public"."blog_page_images" (
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+        "blogPageId" uuid NOT NULL,
+        "kind" varchar(40) NOT NULL,
+        "url" varchar(500) NOT NULL,
+        "width" int NULL,
+        "height" int NULL,
+        "sizeBytes" int NULL,
+        "createdAt" timestamptz NOT NULL DEFAULT now(),
+        "updatedAt" timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT "blog_page_images_pkey" PRIMARY KEY ("id"),
+        CONSTRAINT "blog_page_images_blogPageId_fkey" FOREIGN KEY ("blogPageId") REFERENCES "public"."blog_pages"("id") ON DELETE CASCADE,
+        CONSTRAINT "blog_page_images_blogPageId_kind_key" UNIQUE ("blogPageId", "kind")
+      )
+    `);
+    await queryRunner.query(`CREATE INDEX "blog_page_images_blogPageId_idx" ON "public"."blog_page_images" ("blogPageId")`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_page_images"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_pages"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_post_tags"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_images"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "public"."blogs"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_post_images"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_posts"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_tags"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_categories"`);
   }

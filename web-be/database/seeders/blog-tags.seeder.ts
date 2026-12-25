@@ -1,5 +1,5 @@
 import dataSource from '../data-source.js';
-import { BlogTag } from '../../src/resources/blogs/entities/blog-tag.entity.js';
+import { BlogTag } from '../../src/resources/blog-posts/entities/blog-tag.entity.js';
 import { Tenant } from '../../src/resources/tenants/entities/tenant.entity.js';
 
 const TAGS = [

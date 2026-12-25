@@ -137,7 +137,7 @@ export class S3StorageService {
   async readByStoredValue(storedValue: string): Promise<Buffer> {
     const parsed = this.extractBucketAndKey(storedValue);
     if (!parsed) {
-      throw new BadRequestException('Blog image file was not found.');
+      throw new BadRequestException('BlogPost image file was not found.');
     }
     const result = await this.internalClient.send(
       new GetObjectCommand({
@@ -146,7 +146,7 @@ export class S3StorageService {
       }),
     );
     if (!result.Body) {
-      throw new BadRequestException('Blog image file was not found.');
+      throw new BadRequestException('BlogPost image file was not found.');
     }
     const bytes = await result.Body.transformToByteArray();
     return Buffer.from(bytes);

@@ -27,10 +27,10 @@ Selalu set **`name`** eksplisit pada decorator:
 
 | Pola | Contoh |
 |------|--------|
-| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated`, `blogsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated`, `pagesFindAllPaginated` |
+| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated`, `blogPostsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated`, `blogPagesFindAllPaginated` |
 | Satu entitas | `achievementsFindOne`, `achievementDocumentsFindOne` (resource = `achievementDocuments`) |
 | Filter / relasi | `approvalLogsFindByAchievementId`, `approvalStepHasRolesFindAll`, `userRoleScopesFindByUserRole` |
-| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogsFindCmsAccess`, `pagesFindCmsAccess` |
+| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogPostsFindCmsAccess`, `blogPagesFindCmsAccess` |
 | Hierarki | `unitsFindDescendants`, `unitsFindAncestors` |
 
 ## Mutation — contoh yang dipakai
@@ -38,8 +38,8 @@ Selalu set **`name`** eksplisit pada decorator:
 | Pola | Contoh |
 |------|--------|
 | CRUD | `achievementsCreate`, `achievementsUpdate`, `achievementsDelete`, `achievementsRestore` |
-| Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore`, `blogsPublish`, `blogsUnpublish`, `blogsSetFeatured`, `blogsGenerateSeo`, `pagesPublish`, `pagesUnpublish`, `pagesGenerateSeo` |
-| Relasi / utility | `usersAssignRoles`, `usersMoveTenant`, `rolesAssignPermissions`, `rolesAssignPermissionsForAllTenants`, `rolesExportPermissions`, `rolesImportPermissions`, `rolesExportRolePermissions`, `rolesImportRolePermissions`, `approvalStepHasRolesAssign`, `blogsBlogImageUpdate`, `blogsBlogImageDelete`, `blogsSeoImageUpdate`, `blogsSeoImageDelete`, `blogsImagesGenerate` |
+| Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore`, `blogPostsPublish`, `blogPostsUnpublish`, `blogPostsSetFeatured`, `blogPostsGenerateSeo`, `blogPagesPublish`, `blogPagesUnpublish`, `blogPagesGenerateSeo` |
+| Relasi / utility | `usersAssignRoles`, `usersMoveTenant`, `rolesAssignPermissions`, `rolesAssignPermissionsForAllTenants`, `rolesExportPermissions`, `rolesImportPermissions`, `rolesExportRolePermissions`, `rolesImportRolePermissions`, `approvalStepHasRolesAssign`, `blogPostsBlogImageUpdate`, `blogPostsBlogImageDelete`, `blogPostsSeoImageUpdate`, `blogPostsSeoImageDelete`, `blogPostsImagesGenerate` |
 | Notifikasi | `approvalNotificationsMarkAsRead`, `approvalNotificationsMarkAllAsRead` |
 
 ## Pengecualian (disengaja)

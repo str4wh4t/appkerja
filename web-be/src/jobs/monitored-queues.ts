@@ -7,8 +7,8 @@
  */
 export const MONITORED_JOB_QUEUE_NAMES = [
   'auth-session-retention',
-  'blog-image-generate',
-  'page-image-generate',
+  'blog-post-image-generate',
+  'blog-page-image-generate',
   'email-delivery',
 ] as const;
 
