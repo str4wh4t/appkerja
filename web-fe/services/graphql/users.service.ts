@@ -88,6 +88,12 @@ type UserDetailResponse = {
     firstName?: string | null;
     lastName?: string | null;
     phone?: string | null;
+      authorProfileUrl?: string | null;
+    authorInstagramHandle?: string | null;
+    authorXHandle?: string | null;
+    authorFacebookHandle?: string | null;
+    authorYouTubeHandle?: string | null;
+    authorTikTokHandle?: string | null;
     isEmailVerified?: boolean;
     activationEmailSentAt?: string | null;
     lastLoginAt?: string | null;
@@ -133,6 +139,12 @@ type UpdateUserVariables = {
     firstName?: string;
     lastName?: string | null;
     phone?: string;
+      authorProfileUrl?: string | null;
+    authorInstagramHandle?: string | null;
+    authorXHandle?: string | null;
+    authorFacebookHandle?: string | null;
+    authorYouTubeHandle?: string | null;
+    authorTikTokHandle?: string | null;
     statusId?: number;
   };
 };
@@ -166,6 +178,12 @@ type CreateUserVariables = {
     firstName: string;
     lastName?: string;
     phone: string;
+      authorProfileUrl?: string | null;
+    authorInstagramHandle?: string | null;
+    authorXHandle?: string | null;
+    authorFacebookHandle?: string | null;
+    authorYouTubeHandle?: string | null;
+    authorTikTokHandle?: string | null;
     statusId?: number;
     roleIds?: number[];
   };
@@ -209,6 +227,12 @@ const USER_DETAIL_QUERY = gql`
       firstName
       lastName
       phone
+      authorProfileUrl
+      authorInstagramHandle
+      authorXHandle
+      authorFacebookHandle
+      authorYouTubeHandle
+      authorTikTokHandle
       isEmailVerified
       activationEmailSentAt
       lastLoginAt
@@ -243,6 +267,12 @@ type UsersOwnUpdateProfileResponse = {
     firstName?: string | null;
     lastName?: string | null;
     phone?: string | null;
+      authorProfileUrl?: string | null;
+    authorInstagramHandle?: string | null;
+    authorXHandle?: string | null;
+    authorFacebookHandle?: string | null;
+    authorYouTubeHandle?: string | null;
+    authorTikTokHandle?: string | null;
     avatarUrl?: string | null;
     fullname?: string | null;
   } | null;
@@ -253,6 +283,12 @@ export type UsersOwnUpdateProfileInput = {
   firstName: string;
   lastName?: string | null;
   phone: string;
+  authorProfileUrl?: string | null;
+  authorInstagramHandle?: string | null;
+  authorXHandle?: string | null;
+  authorFacebookHandle?: string | null;
+  authorYouTubeHandle?: string | null;
+  authorTikTokHandle?: string | null;
 };
 
 type UsersOwnUpdateProfileVariables = {
@@ -266,6 +302,12 @@ const USERS_OWN_UPDATE_PROFILE_MUTATION = gql`
       firstName
       lastName
       phone
+      authorProfileUrl
+      authorInstagramHandle
+      authorXHandle
+      authorFacebookHandle
+      authorYouTubeHandle
+      authorTikTokHandle
       avatarUrl
       fullname
     }

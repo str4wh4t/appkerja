@@ -53,6 +53,10 @@ export class BlogPage {
   imageUrl: string | null;
 
   @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  imageAlt: string | null;
+
+  @Field(() => String, { nullable: true })
   thumbnailUrl?: string | null;
 
   @Field(() => String, { nullable: true })
@@ -69,6 +73,9 @@ export class BlogPage {
 
   @Field(() => String, { nullable: true })
   storyUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  landscape43Url?: string | null;
 
   @Field(() => [BlogPageImage])
   images: BlogPageImage[];

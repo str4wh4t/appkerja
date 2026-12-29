@@ -7,6 +7,7 @@ import {
   MinLength,
   MaxLength,
   Matches,
+  IsUrl,
 } from 'class-validator';
 
 @InputType()
@@ -46,6 +47,24 @@ export class UserCreateInput {
     message: 'Nomor telepon tidak valid.',
   })
   phone: string;
+
+  @Field(() => String, { nullable: true }) @IsOptional() @IsString() @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false }) @MaxLength(2048)
+  authorProfileUrl?: string | null;
+
+  @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(31) @Matches(/^@?[A-Za-z0-9._]{1,30}$/)
+  authorInstagramHandle?: string | null;
+
+  @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(16) @Matches(/^@?[A-Za-z0-9_]{1,15}$/)
+  authorXHandle?: string | null;
+
+  @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(51) @Matches(/^@?[A-Za-z0-9.]{1,50}$/)
+  authorFacebookHandle?: string | null;
+
+  @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(31) @Matches(/^@?[A-Za-z0-9._-]{3,30}$/)
+  authorYouTubeHandle?: string | null;
+
+  @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(25) @Matches(/^@?[A-Za-z0-9._]{2,24}$/)
+  authorTikTokHandle?: string | null;
 
   @Field({ nullable: true, defaultValue: 1 })
   @IsOptional()

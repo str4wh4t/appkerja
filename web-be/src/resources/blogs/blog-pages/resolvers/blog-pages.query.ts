@@ -79,6 +79,11 @@ export class BlogPagesQuery {
     return this.uploadService.resolveStoredUploadUrl(page.storyUrl);
   }
 
+  @ResolveField(() => String, { nullable: true })
+  async landscape43Url(@Parent() page: BlogPage): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(page.landscape43Url);
+  }
+
   @ResolveField(() => [BlogPageImage])
   images(@Parent() page: BlogPage): BlogPageImage[] {
     return page.images ?? [];

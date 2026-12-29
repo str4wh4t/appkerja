@@ -29,6 +29,7 @@ export class BlogPageImagesService {
       page.squareUrl = this.urlOf(list, 'square');
       page.portraitUrl = this.urlOf(list, 'portrait');
       page.storyUrl = this.urlOf(list, 'story');
+      page.landscape43Url = this.urlOf(list, 'landscape43');
     }
     return rows;
   }

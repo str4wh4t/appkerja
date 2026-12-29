@@ -17,6 +17,11 @@ interface UserData {
   statusCode: string;
   phone: string;
   isEmailVerified: boolean;
+  authorInstagramHandle?: string | null;
+  authorXHandle?: string | null;
+  authorFacebookHandle?: string | null;
+  authorYouTubeHandle?: string | null;
+  authorTikTokHandle?: string | null;
 }
 
 const superAdminData: UserData = {
@@ -40,6 +45,11 @@ const adminJhonDoeData: UserData = {
   statusCode: 'active',
   phone: '081234567891',
   isEmailVerified: false,
+  authorInstagramHandle: '@jhon.doe',
+  authorXHandle: '@jhon_doe',
+  authorFacebookHandle: 'jhon.doe',
+  authorYouTubeHandle: '@jhon-doe',
+  authorTikTokHandle: '@jhon.doe',
 };
 
 export async function seedUsers(): Promise<void> {
@@ -86,6 +96,15 @@ export async function seedUsers(): Promise<void> {
         existingUser.statusId = status.id;
         existingUser.isEmailVerified = userData.isEmailVerified;
         existingUser.phone = userData.phone;
+        for (const key of [
+          'authorInstagramHandle',
+          'authorXHandle',
+          'authorFacebookHandle',
+          'authorYouTubeHandle',
+          'authorTikTokHandle',
+        ] as const) {
+          if (userData[key] !== undefined) existingUser[key] = userData[key] ?? null;
+        }
         existingUser.completedAt = new Date();
         await userRepository.save(existingUser);
         console.log(`✓ Updated user: ${userData.username} (${userData.email})`);
@@ -99,6 +118,11 @@ export async function seedUsers(): Promise<void> {
           statusId: status.id,
           isEmailVerified: userData.isEmailVerified,
           phone: userData.phone,
+          authorInstagramHandle: userData.authorInstagramHandle ?? null,
+          authorXHandle: userData.authorXHandle ?? null,
+          authorFacebookHandle: userData.authorFacebookHandle ?? null,
+          authorYouTubeHandle: userData.authorYouTubeHandle ?? null,
+          authorTikTokHandle: userData.authorTikTokHandle ?? null,
           completedAt: new Date(),
         });
         await userRepository.save(newUser);

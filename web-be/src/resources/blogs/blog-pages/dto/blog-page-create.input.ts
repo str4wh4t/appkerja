@@ -28,6 +28,12 @@ export class BlogPageCreateInput {
   @MaxLength(BLOG_PAGE_CONTENT_MAX)
   content: string;
 
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  imageAlt?: string | null;
+
   @Field({ nullable: true, defaultValue: 'draft' })
   @IsOptional()
   @IsIn([...BLOG_PAGE_STATUSES])

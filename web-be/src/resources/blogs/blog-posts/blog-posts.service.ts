@@ -14,6 +14,7 @@ import { BlogTag } from '../blog-tags/entities/blog-tag.entity.js';
 import { BlogPostTag } from './entities/blog-post-tag.entity.js';
 import { BlogPostImage } from './entities/blog-post-image.entity.js';
 import { User } from '../../users/entities/user.entity.js';
+import { socialHandleUrl } from '../../../common/social-profile.js';
 import { BlogAccessService } from '../shared/blog-access.service.js';
 import { BlogCategoriesService } from '../blog-categories/blog-categories.service.js';
 import { BlogTagsService } from '../blog-tags/blog-tags.service.js';
@@ -192,6 +193,13 @@ export class BlogPostsService {
         .trim();
       row.authorName =
         fullName || author?.username || author?.email || null;
+      row.authorDisplayName = fullName || author?.username || null;
+      row.authorProfileUrl = author?.authorProfileUrl ?? null;
+      row.authorInstagramUrl = socialHandleUrl('instagram', author?.authorInstagramHandle);
+      row.authorXUrl = socialHandleUrl('x', author?.authorXHandle);
+      row.authorFacebookUrl = socialHandleUrl('facebook', author?.authorFacebookHandle);
+      row.authorYouTubeUrl = socialHandleUrl('youtube', author?.authorYouTubeHandle);
+      row.authorTikTokUrl = socialHandleUrl('tiktok', author?.authorTikTokHandle);
     }
     return rows;
   }
@@ -453,6 +461,7 @@ export class BlogPostsService {
       slug,
       excerpt,
       content,
+      imageAlt: this.normalizeImageAlt(input.imageAlt),
       status: schedule.status,
       featured: input.featured === true,
       publishedAt: schedule.publishedAt,
@@ -548,7 +557,7 @@ export class BlogPostsService {
         if (file || removeImage) {
           await blogPosts.update(blogPostId, { imageUrl: uploadedUrl, ...resetBlogPostImageGenerateState });
           await manager.getRepository(BlogPostImage).delete({ blogPostId, kind: In(BLOG_DERIVED_IMAGE_KINDS) });
-          Object.assign(result, { imageUrl: uploadedUrl, ...resetBlogPostImageGenerateState, images: [], thumbnailUrl: null, seoImageUrl: null, youtubeUrl: null, squareUrl: null, portraitUrl: null, storyUrl: null });
+          Object.assign(result, { imageUrl: uploadedUrl, ...resetBlogPostImageGenerateState, images: [], thumbnailUrl: null, seoImageUrl: null, youtubeUrl: null, squareUrl: null, portraitUrl: null, storyUrl: null, landscape43Url: null });
         }
         savedBlog = result;
       });
@@ -585,6 +594,9 @@ export class BlogPostsService {
     }
     if (input.content !== undefined) {
       patch.content = normalizeBlogContent(input.content);
+    }
+    if (input.imageAlt !== undefined) {
+      patch.imageAlt = this.normalizeImageAlt(input.imageAlt);
     }
     if (input.excerpt !== undefined) {
       patch.excerpt = String(input.excerpt || '').trim() || null;
@@ -636,6 +648,12 @@ export class BlogPostsService {
       );
     }
     return this.findOne(id, activeTenantId);
+  }
+
+  private normalizeImageAlt(value: string | null | undefined): string | null {
+    const normalized = String(value ?? '').trim();
+    if (normalized.length > 500) throw new BadRequestException('Image alt text must be at most 500 characters.');
+    return normalized || null;
   }
 
   async publish(id: string, user: User): Promise<BlogPost | null> {

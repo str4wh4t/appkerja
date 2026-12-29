@@ -13,6 +13,7 @@ import { ObjectType, Field, ID } from '@nestjs/graphql';
 import { User } from '../../users/entities/user.entity.js';
 import type { UserTenant } from './user-tenant.entity.js';
 import { SHARED_DB_SCHEMA } from '../../../common/tenancy/schema-name.js';
+import { TenantFaviconRendition } from '../dto/tenant-favicon-rendition.type.js';
 
 @ObjectType()
 @Entity({ name: 'tenants', schema: SHARED_DB_SCHEMA })
@@ -37,6 +38,42 @@ export class Tenant {
   @Field(() => String, { nullable: true })
   @Column({ type: 'varchar', length: 255, nullable: true })
   description: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  siteName: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  siteDescription: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 2048, nullable: true })
+  logoUrl: string | null;
+
+  @Field(() => [TenantFaviconRendition])
+  @Column({ type: 'jsonb', nullable: false, default: () => "'[]'::jsonb" })
+  faviconRenditions: TenantFaviconRendition[];
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 31, nullable: true })
+  siteInstagramHandle: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  siteXHandle: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 51, nullable: true })
+  siteFacebookHandle: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 31, nullable: true })
+  siteYouTubeHandle: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 25, nullable: true })
+  siteTikTokHandle: string | null;
 
   @OneToMany('UserTenant', 'tenant')
   memberships?: Relation<UserTenant[]>;

@@ -30,7 +30,7 @@ const imageFile = ref<File | null>(null);
 const removeImagePending = ref(false);
 const slugTouched = ref(false);
 const record = ref<BlogPageRow | null>(null);
-const form = ref({ title: '', slug: '', parentId: null as string | null, content: '', status: 'draft' as BlogPageStatus, publishedAt: '', seoTitle: '', seoDescription: '', imageUrl: '' });
+const form = ref({ title: '', slug: '', parentId: null as string | null, content: '', status: 'draft' as BlogPageStatus, publishedAt: '', seoTitle: '', seoDescription: '', imageUrl: '', imageAlt: '' });
 
 const generateSeo = async () => {
   formError.value = '';
@@ -124,6 +124,7 @@ const loadRecord = async () => {
     seoTitle: detail.seoTitle || '',
     seoDescription: detail.seoDescription || '',
     imageUrl: detail.imageUrl || '',
+    imageAlt: detail.imageAlt || '',
   };
   slugTouched.value = true;
   baseline.value = JSON.stringify(form.value);
@@ -146,6 +147,7 @@ const payload = (): BlogPageInput => ({
     : {}),
   seoTitle: form.value.seoTitle.trim() || null,
   seoDescription: form.value.seoDescription.trim() || null,
+  imageAlt: form.value.imageAlt.trim() || null,
 });
 
 const submit = async () => {
@@ -252,6 +254,7 @@ onMounted(async () => {
           <v-col cols="12" class="mt-4">
             <EntityFormSectionHeader title="Featured image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." />
             <BlogImageField v-model="imageFile" label="Page image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." :image-url="removeImagePending ? '' : form.imageUrl" remove-label="Remove page image" :disabled="isSaving" @remove="removeImagePending = true" />
+            <v-text-field v-model="form.imageAlt" class="mt-3" label="Image alt text" variant="outlined" density="compact" maxlength="500" hint="Describe what the image shows. Leave blank for decorative images." persistent-hint />
           </v-col>
           <v-col cols="12" class="mt-4">
             <EntityFormSectionHeader title="SEO" hint="Optional title and description for search and sharing." />

@@ -61,6 +61,31 @@ export class User {
   avatarUrl: string | null;
 
   @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 2048, nullable: true })
+  authorProfileUrl: string | null;
+
+  /** Normalized platform usernames; the public API derives canonical URLs. */
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 31, nullable: true })
+  authorInstagramHandle: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  authorXHandle: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 51, nullable: true })
+  authorFacebookHandle: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 31, nullable: true })
+  authorYouTubeHandle: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 25, nullable: true })
+  authorTikTokHandle: string | null;
+
+  @Field(() => String, { nullable: true })
   get fullname(): string | null {
     return computeUserFullname(this.firstName, this.lastName);
   }

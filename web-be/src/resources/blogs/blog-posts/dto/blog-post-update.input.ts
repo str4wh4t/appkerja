@@ -50,6 +50,12 @@ export class BlogPostUpdateInput {
   @MaxLength(BLOG_CONTENT_MAX)
   content?: string;
 
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  imageAlt?: string | null;
+
   @Field(() => ID, { nullable: true })
   @IsOptional()
   @IsUUID()

@@ -78,6 +78,12 @@ type UserMeResponse = {
     firstName?: string | null;
     lastName?: string | null;
     phone?: string | null;
+      authorProfileUrl?: string | null;
+    authorInstagramHandle?: string | null;
+    authorXHandle?: string | null;
+    authorFacebookHandle?: string | null;
+    authorYouTubeHandle?: string | null;
+    authorTikTokHandle?: string | null;
     avatarUrl?: string | null;
     googleId?: string | null;
     needsGoogleProfileCompletion?: boolean | null;
@@ -264,6 +270,12 @@ const USER_ME_QUERY = gql`
       firstName
       lastName
       phone
+      authorProfileUrl
+      authorInstagramHandle
+      authorXHandle
+      authorFacebookHandle
+      authorYouTubeHandle
+      authorTikTokHandle
       avatarUrl
       googleId
       needsGoogleProfileCompletion

@@ -1,5 +1,6 @@
 import { gql } from "@apollo/client/core";
 import { gqlMutation, gqlQuery } from "./client";
+import { gqlMultipartMutate } from "./multipart-mutate";
 
 export type TenantRow = {
   id: string;
@@ -7,6 +8,15 @@ export type TenantRow = {
   name: string;
   address?: string | null;
   description?: string | null;
+  siteName?: string | null;
+  siteDescription?: string | null;
+  logoUrl?: string | null;
+  faviconRenditions: Array<{ size: number; url: string }>;
+  siteInstagramHandle?: string | null;
+  siteXHandle?: string | null;
+  siteFacebookHandle?: string | null;
+  siteYouTubeHandle?: string | null;
+  siteTikTokHandle?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -28,6 +38,8 @@ const TENANTS_FIND_ALL = gql`
       name
       address
       description
+      siteName siteDescription logoUrl faviconRenditions { size url }
+      siteInstagramHandle siteXHandle siteFacebookHandle siteYouTubeHandle siteTikTokHandle
       createdAt
       updatedAt
       deletedAt
@@ -52,6 +64,8 @@ const TENANT_ONE_QUERY = gql`
       name
       address
       description
+      siteName siteDescription logoUrl faviconRenditions { size url }
+      siteInstagramHandle siteXHandle siteFacebookHandle siteYouTubeHandle siteTikTokHandle
       createdAt
       updatedAt
       deletedAt
@@ -72,6 +86,13 @@ type TenantCreateVariables = {
     name: string;
     address?: string | null;
     description?: string | null;
+    siteName?: string | null;
+    siteDescription?: string | null;
+    siteInstagramHandle?: string | null;
+    siteXHandle?: string | null;
+    siteFacebookHandle?: string | null;
+    siteYouTubeHandle?: string | null;
+    siteTikTokHandle?: string | null;
   };
 };
 
@@ -92,10 +113,16 @@ type TenantUpdateResponse = {
 type TenantUpdateVariables = {
   id: string;
   tenantUpdateInput: {
-    code?: string;
     name?: string;
     address?: string | null;
     description?: string | null;
+    siteName?: string | null;
+    siteDescription?: string | null;
+    siteInstagramHandle?: string | null;
+    siteXHandle?: string | null;
+    siteFacebookHandle?: string | null;
+    siteYouTubeHandle?: string | null;
+    siteTikTokHandle?: string | null;
   };
 };
 
@@ -161,6 +188,26 @@ export const getTenantsFindAll = async (isDeleted = false) => {
   });
 };
 
+export type PublicTenantBranding = {
+  tenantCode: string;
+  siteName: string;
+  siteDescription?: string | null;
+  logoUrl?: string | null;
+  faviconRenditions: Array<{ size: number; url: string }>;
+  socialLinks: string[];
+};
+
+const TENANT_PUBLIC_BRANDING = gql`
+  query TenantsFindPublicBranding($tenantCode: String!) {
+    tenantsFindPublicBranding(tenantCode: $tenantCode) {
+      tenantCode siteName siteDescription logoUrl faviconRenditions { size url } socialLinks
+    }
+  }
+`;
+
+export const getTenantPublicBranding = (tenantCode: string) =>
+  gqlQuery<{ tenantsFindPublicBranding: PublicTenantBranding | null }>(TENANT_PUBLIC_BRANDING, { tenantCode });
+
 export const getTenantById = async (id: string, isDeleted = false) => {
   return gqlQuery<TenantOneResponse, TenantOneVariables>(TENANT_ONE_QUERY, {
     id,
@@ -183,6 +230,45 @@ export const updateTenantById = async (
     tenantUpdateInput: input,
   });
 };
+
+const TENANT_BRAND_LOGO_UPLOAD = gql`
+  mutation TenantsBrandLogoUpload($id: ID!, $file: Upload!) {
+    tenantsBrandLogoUpload(id: $id, file: $file) {
+      id
+      logoUrl
+      faviconRenditions { size url }
+    }
+  }
+`;
+
+export const uploadTenantBrandLogo = (endpoint: string, accessToken: string | null, id: string, file: File) =>
+  gqlMultipartMutate<{ tenantsBrandLogoUpload: { id: string; logoUrl: string | null; faviconRenditions: Array<{ size: number; url: string }> } | null }>({
+    endpoint,
+    accessToken,
+    query: TENANT_BRAND_LOGO_UPLOAD,
+    variables: { id, file: null },
+    file,
+    fileMapPath: "variables.file",
+  });
+
+const TENANT_BRAND_LOGO_DELETE = gql`
+  mutation TenantsBrandLogoDelete($id: ID!) {
+    tenantsBrandLogoDelete(id: $id) {
+      id
+      logoUrl
+      faviconRenditions { size url }
+    }
+  }
+`;
+
+export const deleteTenantBrandLogo = (id: string) =>
+  gqlMutation<{
+    tenantsBrandLogoDelete: {
+      id: string;
+      logoUrl: string | null;
+      faviconRenditions: Array<{ size: number; url: string }>;
+    } | null;
+  }>(TENANT_BRAND_LOGO_DELETE, { id });
 
 export const deleteTenantById = async (id: string) => {
   return gqlMutation<TenantDeleteResponse, TenantDeleteVariables>(TENANT_DELETE_MUTATION, {
