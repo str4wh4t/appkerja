@@ -895,13 +895,26 @@ type PublicBlogPostSummary {
   youtubeUrl: String
 }
 
+enum PublicSocialPlatform {
+  Facebook
+  Instagram
+  TikTok
+  X
+  YouTube
+}
+
 type PublicTenantBranding {
   faviconRenditions: [TenantFaviconRendition!]!
   logoUrl: String
   siteDescription: String
   siteName: String!
-  socialLinks: [String!]!
+  socialProfiles: [PublicTenantSocialProfile!]!
   tenantCode: String!
+}
+
+type PublicTenantSocialProfile {
+  platform: PublicSocialPlatform!
+  url: String!
 }
 
 type Query {
