@@ -33,6 +33,8 @@ export type BlogPostRow = {
   excerpt?: string | null;
   content: string;
   imageUrl?: string | null;
+  imageAlt?: string | null;
+  landscape43Url?: string | null;
   thumbnailUrl?: string | null;
   youtubeUrl?: string | null;
   squareUrl?: string | null;
@@ -65,11 +67,13 @@ const BLOG_FIELDS = `
   excerpt
   content
   imageUrl
+  imageAlt
   thumbnailUrl
   youtubeUrl
   squareUrl
   portraitUrl
   storyUrl
+  landscape43Url
   imageGenerateStatus
   imageGenerateError
   imageGeneratedAt
@@ -255,6 +259,7 @@ export type BlogPostWriteInput = {
   publishedAt?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
+  imageAlt?: string | null;
 };
 
 const endpointAndToken = () => {

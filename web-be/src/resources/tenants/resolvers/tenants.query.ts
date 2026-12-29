@@ -1,13 +1,34 @@
-import { Resolver, Query, Args, ID } from '@nestjs/graphql';
+import { Resolver, Query, Args, ID, ArgsType, Field, ResolveField, Parent } from '@nestjs/graphql';
+import { IsString, Length } from 'class-validator';
 import { UseGuards } from '@nestjs/common';
 import { Tenant } from '../entities/tenant.entity.js';
 import { TenantsService } from '../tenants.service.js';
 import { PermissionsGuard } from '../../auth/guards/index.js';
 import { Permissions } from '../../auth/decorators/index.js';
+import { Public } from '../../auth/decorators/public.decorator.js';
+import { PublicTenantBranding } from '../dto/public-tenant-branding.type.js';
+import { TenantFaviconRendition } from '../dto/tenant-favicon-rendition.type.js';
+import { UploadService } from '../../../storage/upload.service.js';
+
+@ArgsType()
+class PublicTenantBrandingArgs {
+  @Field()
+  @IsString()
+  @Length(1, 100)
+  tenantCode: string;
+}
 
 @Resolver(() => Tenant)
 export class TenantsQuery {
-  constructor(private readonly tenantsService: TenantsService) {}
+  constructor(private readonly tenantsService: TenantsService, private readonly uploadService: UploadService) {}
+
+  @Query(() => PublicTenantBranding, { name: 'tenantsFindPublicBranding', nullable: true })
+  @Public()
+  findPublicBranding(
+    @Args() args: PublicTenantBrandingArgs,
+  ): Promise<PublicTenantBranding | null> {
+    return this.tenantsService.findPublicBranding(args.tenantCode);
+  }
 
   @Query(() => [Tenant], { name: 'tenantsFindAll' })
   @UseGuards(PermissionsGuard)
@@ -36,5 +57,30 @@ export class TenantsQuery {
       return this.tenantsService.findByCode(code, includeDeleted);
     }
     return null;
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  logoUrl(@Parent() row: Tenant | PublicTenantBranding): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.logoUrl);
+  }
+}
+
+@Resolver(() => TenantFaviconRendition)
+export class TenantFaviconRenditionResolver {
+  constructor(private readonly uploadService: UploadService) {}
+
+  @ResolveField(() => String)
+  async url(@Parent() row: TenantFaviconRendition): Promise<string> {
+    return (await this.uploadService.resolveStoredUploadUrl(row.url)) ?? row.url;
+  }
+}
+
+@Resolver(() => PublicTenantBranding)
+export class PublicTenantBrandingResolver {
+  constructor(private readonly uploadService: UploadService) {}
+
+  @ResolveField(() => String, { nullable: true })
+  logoUrl(@Parent() row: PublicTenantBranding): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.logoUrl);
   }
 }

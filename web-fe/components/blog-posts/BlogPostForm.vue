@@ -74,6 +74,7 @@ type BlogPostFormState = {
   seoTitle: string;
   seoDescription: string;
   imageUrl: string;
+  imageAlt: string;
 };
 
 const emptyForm = (): BlogPostFormState => ({
@@ -89,6 +90,7 @@ const emptyForm = (): BlogPostFormState => ({
   seoTitle: "",
   seoDescription: "",
   imageUrl: "",
+  imageAlt: "",
 });
 
 const cloneForm = (source: BlogPostFormState): BlogPostFormState => ({
@@ -238,6 +240,7 @@ const loadRecord = async () => {
     seoTitle: detail.seoTitle || "",
     seoDescription: detail.seoDescription || "",
     imageUrl: detail.imageUrl || "",
+    imageAlt: detail.imageAlt || "",
   };
   slugTouched.value = true;
 };
@@ -260,6 +263,7 @@ const payloadFromForm = (includePublicationFields = true) => ({
   featured: form.value.featured,
   seoTitle: form.value.seoTitle.trim() || null,
   seoDescription: form.value.seoDescription.trim() || null,
+  imageAlt: form.value.imageAlt.trim() || null,
 });
 
 const submit = async () => {
@@ -518,6 +522,7 @@ onMounted(async () => {
               :disabled="isSaving"
               @remove="removeBlogImage"
             />
+            <v-text-field v-model="form.imageAlt" class="mt-3" label="Image alt text" variant="outlined" density="compact" maxlength="500" hint="Describe what the image shows. Leave blank for decorative images." persistent-hint />
           </v-col>
           <v-col cols="12" class="mt-4">
             <EntityFormSectionHeader

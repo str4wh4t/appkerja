@@ -71,6 +71,7 @@ export class BlogPostImageGenerateService {
       blog.squareUrl,
       blog.portraitUrl,
       blog.storyUrl,
+      blog.landscape43Url,
     ].filter((url): url is string => Boolean(url));
   }
 

@@ -63,6 +63,10 @@ export class BlogPost {
   imageUrl?: string | null;
 
   @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  imageAlt: string | null;
+
+  @Field(() => String, { nullable: true })
   thumbnailUrl?: string | null;
 
   @Field(() => String)
@@ -99,6 +103,9 @@ export class BlogPost {
 
   @Field(() => String, { nullable: true })
   storyUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  landscape43Url?: string | null;
 
   @Field(() => [BlogPostImage])
   images: BlogPostImage[];
@@ -137,4 +144,14 @@ export class BlogPost {
 
   @Field(() => String, { nullable: true })
   authorName?: string | null;
+
+  authorDisplayName?: string | null;
+  authorProfileUrl?: string | null;
+  authorInstagramUrl?: string | null;
+  authorXUrl?: string | null;
+  authorFacebookUrl?: string | null;
+  authorYouTubeUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  authorTikTokUrl?: string | null;
 }

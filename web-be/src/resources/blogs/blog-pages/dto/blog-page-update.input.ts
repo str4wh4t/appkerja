@@ -30,6 +30,12 @@ export class BlogPageUpdateInput {
   @MaxLength(BLOG_PAGE_CONTENT_MAX)
   content?: string;
 
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  imageAlt?: string | null;
+
   @Field({ nullable: true })
   @IsOptional()
   @IsIn([...BLOG_PAGE_STATUSES])

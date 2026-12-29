@@ -145,30 +145,30 @@ const onDelete = () => {
     >
       <div class="blog-image-tile">
         <img :src="previewUrl" :alt="label" class="blog-image-tile__preview" />
-        <div class="blog-image-tile__actions">
-          <v-btn
-            icon
-            size="small"
-            color="info"
-            variant="elevated"
-            :disabled="disabled"
-            aria-label="Upload image"
-            @click.stop="openPicker"
-          >
-            <v-icon icon="mdi-upload" size="18" />
-          </v-btn>
-          <v-btn
-            icon
-            size="small"
-            color="error"
-            variant="elevated"
-            :disabled="disabled"
-            :aria-label="modelValue ? 'Clear selection' : removeLabel"
-            @click.stop="onDelete"
-          >
-            <v-icon icon="mdi-delete-outline" size="18" />
-          </v-btn>
-        </div>
+      </div>
+      <div class="blog-image-zone__actions">
+        <v-btn
+          icon
+          size="small"
+          color="info"
+          variant="elevated"
+          :disabled="disabled"
+          aria-label="Upload image"
+          @click.stop="openPicker"
+        >
+          <v-icon icon="mdi-upload" size="18" />
+        </v-btn>
+        <v-btn
+          icon
+          size="small"
+          color="error"
+          variant="elevated"
+          :disabled="disabled"
+          :aria-label="modelValue ? 'Clear selection' : removeLabel"
+          @click.stop="onDelete"
+        >
+          <v-icon icon="mdi-delete-outline" size="18" />
+        </v-btn>
       </div>
     </div>
     <div class="blog-image-field__hint">{{ hint || `JPEG or JPG, exactly 3840×2160. The ${label.toLowerCase()} is optional.` }}</div>
@@ -202,6 +202,7 @@ const onDelete = () => {
 }
 
 .blog-image-zone--filled {
+  position: relative;
   padding: 1.25rem;
 }
 
@@ -223,16 +224,16 @@ const onDelete = () => {
   object-fit: cover;
 }
 
-.blog-image-tile__actions {
+.blog-image-zone__actions {
   position: absolute;
   z-index: 1;
   display: flex;
-  inset-block-start: 8px;
-  inset-inline-end: 8px;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
   gap: 4px;
 }
 
-.blog-image-tile__actions :deep(.v-btn) {
+.blog-image-zone__actions :deep(.v-btn) {
   inline-size: 32px;
   block-size: 32px;
   border: 2px solid #fff !important;

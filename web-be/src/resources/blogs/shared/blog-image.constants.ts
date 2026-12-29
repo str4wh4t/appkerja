@@ -12,6 +12,8 @@ export const BLOG_PORTRAIT_WIDTH = 1080;
 export const BLOG_PORTRAIT_HEIGHT = 1350;
 export const BLOG_STORY_WIDTH = 1080;
 export const BLOG_STORY_HEIGHT = 1920;
+export const BLOG_LANDSCAPE_43_WIDTH = 1200;
+export const BLOG_LANDSCAPE_43_HEIGHT = 900;
 
 export const BLOG_IMAGE_KINDS = [
   'thumbnail',
@@ -20,6 +22,7 @@ export const BLOG_IMAGE_KINDS = [
   'square',
   'portrait',
   'story',
+  'landscape43',
 ] as const;
 
 export type BlogImageKind = (typeof BLOG_IMAGE_KINDS)[number];
@@ -31,6 +34,7 @@ export const BLOG_DERIVED_IMAGE_KINDS: BlogImageKind[] = [
   'square',
   'portrait',
   'story',
+  'landscape43',
 ];
 
 export const BLOG_IMAGE_KIND_SIZE: Record<
@@ -43,4 +47,5 @@ export const BLOG_IMAGE_KIND_SIZE: Record<
   square: { width: BLOG_SQUARE_WIDTH, height: BLOG_SQUARE_HEIGHT },
   portrait: { width: BLOG_PORTRAIT_WIDTH, height: BLOG_PORTRAIT_HEIGHT },
   story: { width: BLOG_STORY_WIDTH, height: BLOG_STORY_HEIGHT },
+  landscape43: { width: BLOG_LANDSCAPE_43_WIDTH, height: BLOG_LANDSCAPE_43_HEIGHT },
 };

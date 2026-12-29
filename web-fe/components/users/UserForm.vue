@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from "vue";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import { faInstagram, faXTwitter, faFacebook, faYoutube, faTiktok } from "@fortawesome/free-brands-svg-icons";
+import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader.vue";
 import {
   assignUserRolesById,
   createUser,
@@ -62,6 +65,12 @@ type UserFormState = {
   firstName: string;
   lastName: string;
   phone: string;
+  authorProfileUrl: string;
+  authorInstagramHandle: string;
+  authorXHandle: string;
+  authorFacebookHandle: string;
+  authorYouTubeHandle: string;
+  authorTikTokHandle: string;
   statusId: number;
   roleIds: number[];
 };
@@ -72,6 +81,12 @@ const cloneForm = (source: UserFormState): UserFormState => ({
   firstName: source.firstName,
   lastName: source.lastName,
   phone: source.phone,
+  authorProfileUrl: source.authorProfileUrl,
+  authorInstagramHandle: source.authorInstagramHandle,
+  authorXHandle: source.authorXHandle,
+  authorFacebookHandle: source.authorFacebookHandle,
+  authorYouTubeHandle: source.authorYouTubeHandle,
+  authorTikTokHandle: source.authorTikTokHandle,
   statusId: source.statusId,
   roleIds: [...source.roleIds],
 });
@@ -82,6 +97,12 @@ const form = ref<UserFormState>({
   firstName: "",
   lastName: "",
   phone: "",
+  authorProfileUrl: "",
+  authorInstagramHandle: "",
+  authorXHandle: "",
+  authorFacebookHandle: "",
+  authorYouTubeHandle: "",
+  authorTikTokHandle: "",
   statusId: 1,
   roleIds: [],
 });
@@ -116,6 +137,18 @@ const phoneRules = [
   (v: string) =>
     /^\+?[0-9][0-9\s-]{7,19}$/.test(String(v || "").trim()) || "Invalid phone number",
 ];
+const authorUrlRules = (label: string) => [(value: string) => {
+  const url = String(value || '').trim();
+  if (!url) return true;
+  try { return ['http:', 'https:'].includes(new URL(url).protocol) || `${label} must use HTTP or HTTPS`; }
+  catch { return `${label} must be a valid URL`; }
+}];
+const authorHandleRules = (label: string, maxLength: number, pattern: RegExp) => [(value: string) => {
+  const handle = String(value || '').trim();
+  if (!handle) return true;
+  if (handle.length > maxLength) return `${label} must be at most ${maxLength} characters`;
+  return pattern.test(handle) || `${label} handle is not valid`;
+}];
 const usernameRules = [
   (v: string) => !!String(v || "").trim() || "Username is required",
   (v: string) =>
@@ -203,6 +236,12 @@ const loadRecord = async () => {
     firstName: detail.firstName || "",
     lastName: detail.lastName || "",
     phone: detail.phone || "",
+    authorProfileUrl: detail.authorProfileUrl || "",
+    authorInstagramHandle: detail.authorInstagramHandle || "",
+    authorXHandle: detail.authorXHandle || "",
+    authorFacebookHandle: detail.authorFacebookHandle || "",
+    authorYouTubeHandle: detail.authorYouTubeHandle || "",
+    authorTikTokHandle: detail.authorTikTokHandle || "",
     statusId: detail.statusId || detail.status?.id || statusOptions.value[0]?.value || 1,
     roleIds: assigned
       .filter((role) => canAssignAdmin.value || String(role.code || "").toLowerCase() !== "admin")
@@ -231,6 +270,12 @@ const submit = async () => {
         firstName: form.value.firstName.trim(),
         lastName: form.value.lastName.trim() || undefined,
         phone: form.value.phone.trim(),
+        authorProfileUrl: form.value.authorProfileUrl.trim() || null,
+        authorInstagramHandle: form.value.authorInstagramHandle.trim() || null,
+        authorXHandle: form.value.authorXHandle.trim() || null,
+        authorFacebookHandle: form.value.authorFacebookHandle.trim() || null,
+        authorYouTubeHandle: form.value.authorYouTubeHandle.trim() || null,
+        authorTikTokHandle: form.value.authorTikTokHandle.trim() || null,
         statusId: Number(form.value.statusId) || undefined,
         roleIds: roleIds.length ? roleIds : undefined,
       });
@@ -243,6 +288,12 @@ const submit = async () => {
       firstName: form.value.firstName.trim(),
       lastName: form.value.lastName.trim() || undefined,
       phone: form.value.phone.trim(),
+      authorProfileUrl: form.value.authorProfileUrl.trim() || null,
+      authorInstagramHandle: form.value.authorInstagramHandle.trim() || null,
+      authorXHandle: form.value.authorXHandle.trim() || null,
+      authorFacebookHandle: form.value.authorFacebookHandle.trim() || null,
+      authorYouTubeHandle: form.value.authorYouTubeHandle.trim() || null,
+      authorTikTokHandle: form.value.authorTikTokHandle.trim() || null,
       statusId: Number(form.value.statusId) || undefined,
     });
     await assignUserRolesById(props.recordId, roleIds);
@@ -455,6 +506,33 @@ onMounted(async () => {
               {{ preservedAdminRoleName }} stays assigned. Only a superadmin can change that role.
             </p>
           </v-col>
+          <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Public author profile" hint="These fields are stored on the user and can be used by the public website for author information." /></v-col>
+          <v-col cols="12" md="6"><v-text-field v-model="form.authorProfileUrl" label="Author profile URL" variant="outlined" density="compact" maxlength="2048" :rules="authorUrlRules('Profile URL')" /></v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.authorInstagramHandle" label="Instagram username" hint="Example: @creativejournal" persistent-hint variant="outlined" density="compact" maxlength="31" placeholder="@creativejournal" :rules="authorHandleRules('Instagram', 31, /^@?[A-Za-z0-9._]{1,30}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faInstagram" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.authorXHandle" label="X username" hint="Example: @jhon_doe" persistent-hint variant="outlined" density="compact" maxlength="16" placeholder="@jhon_doe" :rules="authorHandleRules('X', 16, /^@?[A-Za-z0-9_]{1,15}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faXTwitter" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.authorFacebookHandle" label="Facebook username" hint="Example: creator.page" persistent-hint variant="outlined" density="compact" maxlength="51" placeholder="creator.page" :rules="authorHandleRules('Facebook', 51, /^@?[A-Za-z0-9.]{1,50}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faFacebook" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.authorYouTubeHandle" label="YouTube channel username" hint="Example: @learnwithmaya" persistent-hint variant="outlined" density="compact" maxlength="31" placeholder="@learnwithmaya" :rules="authorHandleRules('YouTube', 31, /^@?[A-Za-z0-9._-]{3,30}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faYoutube" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.authorTikTokHandle" label="TikTok username" hint="Example: @brightideas" persistent-hint variant="outlined" density="compact" maxlength="25" placeholder="@brightideas" :rules="authorHandleRules('TikTok', 25, /^@?[A-Za-z0-9._]{2,24}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faTiktok" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
         </v-row>
       </v-form>
     </v-card-text>
@@ -541,5 +619,20 @@ onMounted(async () => {
 
 .user-form-crumbs :deep(.v-breadcrumbs-divider) {
   padding: 0 6px;
+}
+
+.social-prefix-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.25rem;
+  padding-inline-end: 0.75rem;
+  margin-inline-end: 0.25rem;
+  border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.social-prefix-icon :deep(svg) {
+  width: 1rem;
+  height: 1rem;
 }
 </style>

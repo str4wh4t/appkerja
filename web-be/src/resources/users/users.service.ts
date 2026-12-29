@@ -7,6 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, In, Not, SelectQueryBuilder } from 'typeorm';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
+import { normalizeSocialHandle, type SocialPlatform } from '../../common/social-profile.js';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'node:crypto';
@@ -552,6 +553,7 @@ export class UsersService {
     }
 
     const user = this.userRepository.create(userData);
+    this.normalizeAuthorProfile(user);
     const savedUser = await this.userRepository.save(user);
 
     const existingMembership = await this.userTenantRepository.findOne({
@@ -618,6 +620,7 @@ export class UsersService {
     // Extract roleIds before processing
     const roleIds = userData.roleIds;
     delete userData.roleIds; // Remove roleIds from userData before updating
+    this.normalizeAuthorProfile(userData as User);
 
     if (userData.statusId !== undefined) {
       const nextStatus = await this.userStatusRepository.findOne({
@@ -720,6 +723,12 @@ export class UsersService {
       firstName: string;
       lastName?: string | null;
       phone?: string | null;
+      authorProfileUrl?: string | null;
+      authorInstagramHandle?: string | null;
+      authorXHandle?: string | null;
+      authorFacebookHandle?: string | null;
+      authorYouTubeHandle?: string | null;
+      authorTikTokHandle?: string | null;
     },
   ): Promise<User | null> {
     const phoneTrimmed = (input.phone ?? '').toString().trim();
@@ -740,6 +749,9 @@ export class UsersService {
       phone: phoneTrimmed,
       firstName: firstTrimmed,
     };
+    for (const key of ['authorProfileUrl', 'authorInstagramHandle', 'authorXHandle', 'authorFacebookHandle', 'authorYouTubeHandle', 'authorTikTokHandle'] as const) {
+      if (input[key] !== undefined) (payload as any)[key] = input[key];
+    }
     if (input.lastName !== undefined) {
       if (input.lastName === null) {
         payload.lastName = null;
@@ -753,6 +765,24 @@ export class UsersService {
       skipTenantMembershipForLookup: true,
       allowSelf: true,
     });
+  }
+
+  private normalizeAuthorProfile(user: User): void {
+    for (const key of ['authorProfileUrl'] as const) {
+      if (user[key] !== undefined) (user as any)[key] = String(user[key] ?? '').trim() || null;
+    }
+    const socialFields: Array<{ field: keyof User; platform: SocialPlatform }> = [
+      { field: 'authorInstagramHandle', platform: 'instagram' },
+      { field: 'authorXHandle', platform: 'x' },
+      { field: 'authorFacebookHandle', platform: 'facebook' },
+      { field: 'authorYouTubeHandle', platform: 'youtube' },
+      { field: 'authorTikTokHandle', platform: 'tiktok' },
+    ];
+    for (const { field, platform } of socialFields) {
+      if (user[field] !== undefined) {
+        (user as any)[field] = normalizeSocialHandle(user[field], platform);
+      }
+    }
   }
 
   /**

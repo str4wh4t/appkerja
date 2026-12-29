@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import { faInstagram, faXTwitter, faFacebook, faYoutube, faTiktok } from "@fortawesome/free-brands-svg-icons";
+import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader.vue";
 import { getUserMe, changePassword } from "@/services/graphql/auth.service";
 import {
   updateOwnProfile,
@@ -13,6 +16,12 @@ const runtimeConfig = useRuntimeConfig();
 const firstName = ref("");
 const lastName = ref("");
 const phone = ref("");
+const authorProfileUrl = ref("");
+const authorInstagramHandle = ref("");
+const authorXHandle = ref("");
+const authorFacebookHandle = ref("");
+const authorYouTubeHandle = ref("");
+const authorTikTokHandle = ref("");
 const username = ref("");
 const email = ref("");
 const avatarUrl = ref<string | null>(null);
@@ -86,6 +95,12 @@ const applyMe = (me: {
   firstName?: string | null;
   lastName?: string | null;
   phone?: string | null;
+  authorProfileUrl?: string | null;
+  authorInstagramHandle?: string | null;
+  authorXHandle?: string | null;
+  authorFacebookHandle?: string | null;
+  authorYouTubeHandle?: string | null;
+  authorTikTokHandle?: string | null;
   username?: string | null;
   email?: string | null;
   avatarUrl?: string | null;
@@ -94,6 +109,12 @@ const applyMe = (me: {
   firstName.value = me.firstName ?? "";
   lastName.value = me.lastName ?? "";
   phone.value = me.phone ?? "";
+  authorProfileUrl.value = me.authorProfileUrl ?? "";
+  authorInstagramHandle.value = me.authorInstagramHandle ?? "";
+  authorXHandle.value = me.authorXHandle ?? "";
+  authorFacebookHandle.value = me.authorFacebookHandle ?? "";
+  authorYouTubeHandle.value = me.authorYouTubeHandle ?? "";
+  authorTikTokHandle.value = me.authorTikTokHandle ?? "";
   username.value = me.username ?? "";
   email.value = me.email ?? "";
   avatarUrl.value = me.avatarUrl?.trim() ? me.avatarUrl.trim() : null;
@@ -142,6 +163,18 @@ const phoneRules = [
     /^\+?[0-9][0-9\s-]{7,19}$/.test(String(v || "").trim()) ||
     "Invalid phone number",
 ];
+const authorUrlRules = (label: string) => [(value: string) => {
+  const url = String(value || '').trim();
+  if (!url) return true;
+  try { return ['http:', 'https:'].includes(new URL(url).protocol) || `${label} must use HTTP or HTTPS`; }
+  catch { return `${label} must be a valid URL`; }
+}];
+const authorHandleRules = (label: string, maxLength: number, pattern: RegExp) => [(value: string) => {
+  const handle = String(value || '').trim();
+  if (!handle) return true;
+  if (handle.length > maxLength) return `${label} must be at most ${maxLength} characters`;
+  return pattern.test(handle) || `${label} handle is not valid`;
+}];
 
 const reloadProfile = async () => {
   reloadLoading.value = true;
@@ -169,6 +202,12 @@ const saveProfile = async () => {
       firstName: firstTrim,
       lastName: lastName.value.trim() || null,
       phone: phoneTrim,
+      authorProfileUrl: authorProfileUrl.value.trim() || null,
+      authorInstagramHandle: authorInstagramHandle.value.trim() || null,
+      authorXHandle: authorXHandle.value.trim() || null,
+      authorFacebookHandle: authorFacebookHandle.value.trim() || null,
+      authorYouTubeHandle: authorYouTubeHandle.value.trim() || null,
+      authorTikTokHandle: authorTikTokHandle.value.trim() || null,
     };
     await updateOwnProfile(payload);
     await load();
@@ -530,6 +569,38 @@ onMounted(() => {
                         />
                       </div>
                     </v-col>
+                    <v-col cols="12" class="mt-3">
+                      <EntityFormSectionHeader
+                        title="Public author profile"
+                        hint="Used by the public website when this account is the author of a post."
+                      />
+                    </v-col>
+                    <v-col cols="12" md="6"><v-text-field v-model="authorProfileUrl" label="Author profile URL" color="primary" variant="outlined" density="compact" maxlength="2048" hide-details="auto" :rules="authorUrlRules('Profile URL')" /></v-col>
+                    <v-col cols="12" md="6">
+                      <v-text-field v-model="authorInstagramHandle" label="Instagram username" hint="Example: @creativejournal" persistent-hint color="primary" variant="outlined" density="compact" maxlength="31" placeholder="@creativejournal" hide-details="auto" :rules="authorHandleRules('Instagram', 31, /^@?[A-Za-z0-9._]{1,30}$/)">
+                        <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faInstagram" aria-hidden="true" /></span></template>
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="12" md="6">
+                      <v-text-field v-model="authorXHandle" label="X username" hint="Example: @jhon_doe" persistent-hint color="primary" variant="outlined" density="compact" maxlength="16" placeholder="@jhon_doe" hide-details="auto" :rules="authorHandleRules('X', 16, /^@?[A-Za-z0-9_]{1,15}$/)">
+                        <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faXTwitter" aria-hidden="true" /></span></template>
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="12" md="6">
+                      <v-text-field v-model="authorFacebookHandle" label="Facebook username" hint="Example: creator.page" persistent-hint color="primary" variant="outlined" density="compact" maxlength="51" placeholder="creator.page" hide-details="auto" :rules="authorHandleRules('Facebook', 51, /^@?[A-Za-z0-9.]{1,50}$/)">
+                        <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faFacebook" aria-hidden="true" /></span></template>
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="12" md="6">
+                      <v-text-field v-model="authorYouTubeHandle" label="YouTube channel username" hint="Example: @learnwithmaya" persistent-hint color="primary" variant="outlined" density="compact" maxlength="31" placeholder="@learnwithmaya" hide-details="auto" :rules="authorHandleRules('YouTube', 31, /^@?[A-Za-z0-9._-]{3,30}$/)">
+                        <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faYoutube" aria-hidden="true" /></span></template>
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="12" md="6">
+                      <v-text-field v-model="authorTikTokHandle" label="TikTok username" hint="Example: @brightideas" persistent-hint color="primary" variant="outlined" density="compact" maxlength="25" placeholder="@brightideas" hide-details="auto" :rules="authorHandleRules('TikTok', 25, /^@?[A-Za-z0-9._]{2,24}$/)">
+                        <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faTiktok" aria-hidden="true" /></span></template>
+                      </v-text-field>
+                    </v-col>
                   </v-row>
                 </v-form>
               </div>
@@ -576,3 +647,20 @@ onMounted(() => {
     </v-snackbar>
   </div>
 </template>
+
+<style scoped>
+.social-prefix-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.25rem;
+  padding-inline-end: 0.75rem;
+  margin-inline-end: 0.25rem;
+  border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.social-prefix-icon :deep(svg) {
+  width: 1rem;
+  height: 1rem;
+}
+</style>

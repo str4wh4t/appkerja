@@ -9,6 +9,7 @@ export const MONITORED_JOB_QUEUE_NAMES = [
   'auth-session-retention',
   'blog-post-image-generate',
   'blog-page-image-generate',
+  'tenant-brand-logo-generate',
   'email-delivery',
 ] as const;
 
