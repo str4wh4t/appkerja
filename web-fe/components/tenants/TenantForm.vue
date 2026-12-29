@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from "vue";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import { faInstagram, faXTwitter, faFacebook, faYoutube, faTiktok } from "@fortawesome/free-brands-svg-icons";
+import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader.vue";
 import {
   createTenant,
+  deleteTenantBrandLogo,
   getTenantById,
   updateTenantById,
+  uploadTenantBrandLogo,
   type TenantRow,
 } from "@/services/graphql/tenants.service";
+import TenantBrandLogoField from "@/components/tenants/TenantBrandLogoField.vue";
 import {
   getCurrentUserPermissionCodes,
   hasPermission,
@@ -22,7 +28,7 @@ const pageTitle = computed(() => (isCreate.value ? "Create Tenant" : "Update Ten
 const pageSubtitle = computed(() =>
   isCreate.value
     ? "Add a tenant. Code is unique in the system."
-    : "Update this tenant's code, name, address, and description.",
+    : "Update this tenant's name, address, description, and public site identity. Tenant code is immutable.",
 );
 const breadcrumbs = computed(() => [
   { title: "Tenants", to: "/tenants", disabled: false },
@@ -53,6 +59,13 @@ type TenantFormState = {
   name: string;
   address: string;
   description: string;
+  siteName: string;
+  siteDescription: string;
+  siteInstagramHandle: string;
+  siteXHandle: string;
+  siteFacebookHandle: string;
+  siteYouTubeHandle: string;
+  siteTikTokHandle: string;
 };
 
 const cloneForm = (source: TenantFormState): TenantFormState => ({ ...source });
@@ -62,7 +75,21 @@ const form = ref<TenantFormState>({
   name: "",
   address: "",
   description: "",
+  siteName: "",
+  siteDescription: "",
+  siteInstagramHandle: "",
+  siteXHandle: "",
+  siteFacebookHandle: "",
+  siteYouTubeHandle: "",
+  siteTikTokHandle: "",
 });
+const runtimeConfig = useRuntimeConfig();
+const brandLogoFile = ref<File | null>(null);
+const brandLogoFileError = ref("");
+const brandLogoUrl = ref<string | null>(null);
+const removeBrandLogoPending = ref(false);
+const faviconRenditions = ref<Array<{ size: number; url: string }>>([]);
+const createdTenantId = ref<string | null>(null);
 const baseline = ref<TenantFormState>(cloneForm(form.value));
 
 const rememberBaseline = () => {
@@ -71,6 +98,9 @@ const rememberBaseline = () => {
 
 const resetForm = async () => {
   form.value = cloneForm(baseline.value);
+  brandLogoFile.value = null;
+  brandLogoFileError.value = "";
+  removeBrandLogoPending.value = false;
   formError.value = "";
   await nextTick();
   formRef.value?.resetValidation();
@@ -93,6 +123,16 @@ const addressRules = [
 const descriptionRules = [
   (v: string) =>
     String(v || "").trim().length <= 255 || "Description must be at most 255 characters",
+];
+const socialHandleRules = (platform: string, maxLength: number, pattern: RegExp) => [
+  (value: string) => {
+    const handle = String(value || '').trim();
+    return !handle || handle.length <= maxLength || `${platform} username must be at most ${maxLength} characters`;
+  },
+  (value: string) => {
+    const handle = String(value || '').trim();
+    return !handle || pattern.test(handle) || `Enter a valid ${platform} username`;
+  },
 ];
 
 const returnToList = async (notice?: string) => {
@@ -120,15 +160,54 @@ const loadRecord = async () => {
     formError.value = "Tenant not found.";
     return;
   }
+  brandLogoUrl.value = detail.logoUrl || null;
+  removeBrandLogoPending.value = false;
+  faviconRenditions.value = detail.faviconRenditions || [];
   form.value = {
     code: detail.code || "",
     name: detail.name || "",
     address: detail.address || "",
     description: detail.description || "",
+    siteName: detail.siteName || "",
+    siteDescription: detail.siteDescription || "",
+    siteInstagramHandle: detail.siteInstagramHandle || "",
+    siteXHandle: detail.siteXHandle || "",
+    siteFacebookHandle: detail.siteFacebookHandle || "",
+    siteYouTubeHandle: detail.siteYouTubeHandle || "",
+    siteTikTokHandle: detail.siteTikTokHandle || "",
   };
 };
 
+const uploadBrandLogo = async (id: string) => {
+  if (!brandLogoFile.value) return;
+  const endpoint = String(runtimeConfig.public.graphqlEndpoint ?? "").trim();
+  if (!endpoint) throw new Error("GraphQL endpoint is not configured.");
+  const token = import.meta.client ? localStorage.getItem("accessToken") : null;
+  const result = await uploadTenantBrandLogo(endpoint, token, id, brandLogoFile.value);
+  const data = result.data?.tenantsBrandLogoUpload;
+  if (!data) throw new Error("The tenant logo upload did not return an updated tenant.");
+  brandLogoUrl.value = data.logoUrl;
+  faviconRenditions.value = data.faviconRenditions;
+  brandLogoFile.value = null;
+  removeBrandLogoPending.value = false;
+};
+
+const deleteBrandLogo = async (id: string) => {
+  if (!removeBrandLogoPending.value) return;
+  const result = await deleteTenantBrandLogo(id);
+  const data = result.data?.tenantsBrandLogoDelete;
+  if (!data) throw new Error("The tenant logo could not be removed.");
+  brandLogoUrl.value = data.logoUrl;
+  faviconRenditions.value = data.faviconRenditions;
+  removeBrandLogoPending.value = false;
+};
+
 const submit = async () => {
+  if (brandLogoFileError.value) {
+    formError.value = brandLogoFileError.value;
+    saveErrorDialog.value = true;
+    return;
+  }
   const formEl = formRef.value;
   if (formEl) {
     const { valid } = await formEl.validate();
@@ -139,22 +218,42 @@ const submit = async () => {
   saveErrorDialog.value = false;
   try {
     if (isCreate.value) {
-      await createTenant({
-        code: form.value.code.trim(),
-        name: form.value.name.trim(),
-        address: form.value.address.trim() || undefined,
-        description: form.value.description.trim() || undefined,
-      });
+      if (!createdTenantId.value) {
+        const created = await createTenant({
+          code: form.value.code.trim(),
+          name: form.value.name.trim(),
+          address: form.value.address.trim() || undefined,
+          description: form.value.description.trim() || undefined,
+          siteName: form.value.siteName.trim() || null,
+          siteDescription: form.value.siteDescription.trim() || null,
+          siteInstagramHandle: form.value.siteInstagramHandle.trim() || null,
+          siteXHandle: form.value.siteXHandle.trim() || null,
+          siteFacebookHandle: form.value.siteFacebookHandle.trim() || null,
+          siteYouTubeHandle: form.value.siteYouTubeHandle.trim() || null,
+          siteTikTokHandle: form.value.siteTikTokHandle.trim() || null,
+        });
+        createdTenantId.value = created.data?.tenantsCreate?.id ?? null;
+        if (!createdTenantId.value) throw new Error("Tenant was created without returning its ID.");
+      }
+      await uploadBrandLogo(createdTenantId.value);
       await returnToList("Tenant has been created.");
       return;
     }
     if (!props.recordId) return;
     await updateTenantById(props.recordId, {
-      code: form.value.code.trim() || undefined,
       name: form.value.name.trim() || undefined,
       address: form.value.address.trim() || undefined,
       description: form.value.description.trim() || undefined,
+      siteName: form.value.siteName.trim() || null,
+      siteDescription: form.value.siteDescription.trim() || null,
+      siteInstagramHandle: form.value.siteInstagramHandle.trim() || null,
+      siteXHandle: form.value.siteXHandle.trim() || null,
+      siteFacebookHandle: form.value.siteFacebookHandle.trim() || null,
+      siteYouTubeHandle: form.value.siteYouTubeHandle.trim() || null,
+      siteTikTokHandle: form.value.siteTikTokHandle.trim() || null,
     });
+    if (brandLogoFile.value) await uploadBrandLogo(props.recordId);
+    else await deleteBrandLogo(props.recordId);
     try {
       await loadRecord();
       rememberBaseline();
@@ -238,7 +337,8 @@ onMounted(async () => {
               hide-details="auto"
               hint="Required, max 100 characters. Letters, numbers, . and - only (unique in the system)"
               persistent-hint
-              :rules="codeRules"
+              :disabled="!isCreate"
+              :rules="isCreate ? codeRules : []"
             />
           </v-col>
           <v-col cols="12" md="6">
@@ -280,6 +380,46 @@ onMounted(async () => {
               :rules="descriptionRules"
               rows="2"
             />
+          </v-col>
+          <v-col cols="12"><EntityFormSectionHeader title="Public site identity" hint="Public fields used by the tenant website. Site name falls back to the tenant name; a blank site description stays unset." /></v-col>
+          <v-col cols="12" md="6"><v-text-field v-model="form.siteName" label="Site name" variant="outlined" density="compact" maxlength="120" hint="Optional, max 120 characters" persistent-hint /></v-col>
+          <v-col cols="12"><v-textarea v-model="form.siteDescription" label="Site description" variant="outlined" density="compact" maxlength="500" rows="2" hint="Optional, max 500 characters" persistent-hint /></v-col>
+          <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Brand assets" hint="Upload the tenant's public logo. Favicon sizes are generated from this image." /></v-col>
+          <v-col cols="12">
+            <TenantBrandLogoField
+              v-model="brandLogoFile"
+              :image-url="removeBrandLogoPending ? '' : brandLogoUrl || ''"
+              :disabled="isSaving"
+              @validation-error="brandLogoFileError = $event"
+              @remove="removeBrandLogoPending = true"
+            />
+            <div v-if="faviconRenditions.length && !removeBrandLogoPending" class="text-caption text-medium-emphasis mt-1">Generated favicon sizes: {{ faviconRenditions.map((item) => item.size).join(', ') }} px</div>
+          </v-col>
+          <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Social media" hint="Enter a username for each tenant social profile. You may include or omit @." /></v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.siteInstagramHandle" label="Instagram username" hint="Example: @creativejournal" persistent-hint variant="outlined" density="compact" maxlength="31" placeholder="@creativejournal" :rules="socialHandleRules('Instagram', 31, /^@?[A-Za-z0-9._]{1,30}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faInstagram" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.siteXHandle" label="X username" hint="Example: @jhon_doe" persistent-hint variant="outlined" density="compact" maxlength="16" placeholder="@jhon_doe" :rules="socialHandleRules('X', 16, /^@?[A-Za-z0-9_]{1,15}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faXTwitter" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.siteFacebookHandle" label="Facebook username" hint="Example: creator.page" persistent-hint variant="outlined" density="compact" maxlength="51" placeholder="creator.page" :rules="socialHandleRules('Facebook', 51, /^@?[A-Za-z0-9.]{1,50}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faFacebook" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.siteYouTubeHandle" label="YouTube channel username" hint="Example: @learnwithmaya" persistent-hint variant="outlined" density="compact" maxlength="31" placeholder="@learnwithmaya" :rules="socialHandleRules('YouTube', 31, /^@?[A-Za-z0-9._-]{3,30}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faYoutube" aria-hidden="true" /></span></template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.siteTikTokHandle" label="TikTok username" hint="Example: @brightideas" persistent-hint variant="outlined" density="compact" maxlength="25" placeholder="@brightideas" :rules="socialHandleRules('TikTok', 25, /^@?[A-Za-z0-9._]{2,24}$/)">
+              <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faTiktok" aria-hidden="true" /></span></template>
+            </v-text-field>
           </v-col>
         </v-row>
       </v-form>
@@ -357,5 +497,20 @@ onMounted(async () => {
 
 .record-form-crumbs :deep(.v-breadcrumbs-divider) {
   padding: 0 6px;
+}
+
+.social-prefix-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.25rem;
+  padding-inline-end: 0.75rem;
+  margin-inline-end: 0.25rem;
+  border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.social-prefix-icon :deep(svg) {
+  width: 1rem;
+  height: 1rem;
 }
 </style>

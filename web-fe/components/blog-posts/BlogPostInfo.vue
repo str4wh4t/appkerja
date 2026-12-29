@@ -73,6 +73,7 @@ const derivedImages = computed(() => {
     { kind: "square", label: "Instagram square", size: "1080×1080", url: row.squareUrl },
     { kind: "portrait", label: "Instagram portrait", size: "1080×1350", url: row.portraitUrl },
     { kind: "story", label: "Story, Reels, TikTok", size: "1080×1920", url: row.storyUrl },
+    { kind: "landscape43", label: "Article landscape (4:3)", size: "1200×900", url: row.landscape43Url },
   ];
 });
 
@@ -216,6 +217,7 @@ const items = computed<InfoListItem[]>(() => [
     value: (record.value?.tags || []).map((tag) => tag.name).join(", ") || "—",
   },
   { label: "Author", value: record.value?.authorName?.trim() || "—" },
+  { label: "Image alt text", value: record.value?.imageAlt?.trim() || "—" },
   { label: "Publish date", value: formatWhen(record.value?.publishedAt) },
   { label: "SEO title", value: record.value?.seoTitle?.trim() || "—" },
   { label: "SEO description", value: record.value?.seoDescription?.trim() || "—" },
@@ -407,7 +409,10 @@ onBeforeUnmount(stopGeneratePoll);
                 </div>
               </div>
             </div>
-            <EntityFormSectionHeader title="Generated Images" />
+            <EntityFormSectionHeader
+              title="Generated Images"
+              hint="Variants generated from the master image for common layouts and social platforms."
+            />
             <div v-if="canUpdate" class="d-flex justify-center mb-4">
               <v-btn
                 color="info"

@@ -20,6 +20,8 @@ export class S3StorageService {
   private readonly publicBucket: string;
   private readonly internalEndpoint: string;
   private readonly publicEndpoint: string;
+  /** Optional stable, anonymously readable URL root for objects in the public bucket. */
+  private readonly publicAssetBaseUrl: string;
   private readonly presignedTtlSeconds: number;
 
   constructor(private readonly configService: ConfigService) {
@@ -29,6 +31,7 @@ export class S3StorageService {
     this.publicEndpoint = publicRaw || this.internalEndpoint;
     this.privateBucket = (this.configService.get<string>('S3_BUCKET') ?? '').trim();
     this.publicBucket = (this.configService.get<string>('S3_PUBLIC_BUCKET') ?? '').trim();
+    this.publicAssetBaseUrl = (this.configService.get<string>('S3_PUBLIC_ASSET_BASE_URL') ?? '').trim().replace(/\/$/, '');
     this.presignedTtlSeconds = this.getPresignedTtlSeconds();
 
     if (uploadDisk === 's3') {
@@ -122,6 +125,12 @@ export class S3StorageService {
     const parsed = this.extractBucketAndKey(storedValue);
     if (!parsed) {
       return storedValue;
+    }
+    // Static site output can outlive presigned URLs. Use this only for the configured
+    // public bucket; private objects must always go through the signed URL path.
+    if (parsed.bucket === this.publicBucket && this.publicAssetBaseUrl) {
+      const encodedKey = parsed.key.split('/').map((part) => encodeURIComponent(part)).join('/');
+      return `${this.publicAssetBaseUrl}/${encodedKey}`;
     }
     return getSignedUrl(
       this.presignClient,

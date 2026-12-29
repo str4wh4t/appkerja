@@ -5,10 +5,17 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue, QueueEvents } from 'bullmq';
 import { Tenant } from './entities/tenant.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { BlogCategory } from '../blogs/blog-categories/entities/blog-category.entity.js';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
+import { normalizeSocialHandle, socialHandleUrl, type SocialPlatform } from '../../common/social-profile.js';
+import type { PublicTenantBranding } from './dto/public-tenant-branding.type.js';
+import { UploadService } from '../../storage/upload.service.js';
+import type { FileUpload } from 'graphql-upload-ts';
+import { TENANT_BRAND_LOGO_QUEUE, type TenantBrandLogoGenerateJobData } from './tenant-brand-logo.constants.js';
 
 const TENANT_USER_RELATIONS = ['memberships', 'memberships.user'] as const;
 
@@ -17,6 +24,9 @@ export class TenantsService {
   constructor(
     @InjectRepository(Tenant)
     private readonly tenantRepository: Repository<Tenant>,
+    private readonly uploadService: UploadService,
+    @InjectQueue(TENANT_BRAND_LOGO_QUEUE)
+    private readonly brandLogoQueue: Queue<TenantBrandLogoGenerateJobData>,
   ) {}
 
   private attachMemberUsers(tenant: Tenant): Tenant {
@@ -70,7 +80,29 @@ export class TenantsService {
     return tenant ? this.attachMemberUsers(tenant) : null;
   }
 
+  async findPublicBranding(code: string): Promise<PublicTenantBranding | null> {
+    const tenant = await this.tenantRepository.findOne({
+      where: { code: String(code || '').trim(), deletedAt: IsNull() },
+    });
+    if (!tenant) return null;
+    return {
+      tenantCode: tenant.code,
+      siteName: tenant.siteName?.trim() || tenant.name,
+      siteDescription: tenant.siteDescription?.trim() || null,
+      logoUrl: tenant.logoUrl,
+      faviconRenditions: tenant.faviconRenditions ?? [],
+      socialLinks: [
+        socialHandleUrl('instagram', tenant.siteInstagramHandle),
+        socialHandleUrl('x', tenant.siteXHandle),
+        socialHandleUrl('facebook', tenant.siteFacebookHandle),
+        socialHandleUrl('youtube', tenant.siteYouTubeHandle),
+        socialHandleUrl('tiktok', tenant.siteTikTokHandle),
+      ].filter((url): url is string => Boolean(url)),
+    };
+  }
+
   async create(data: Partial<Tenant>): Promise<Tenant> {
+    this.normalizeBranding(data);
     return this.tenantRepository.manager.transaction(async (manager) => {
       const tenantRepository = manager.getRepository(Tenant);
       const tenant = await tenantRepository.save(tenantRepository.create(data));
@@ -97,11 +129,89 @@ export class TenantsService {
     if (!tenant) {
       throw new NotFoundException('Tenant not found.');
     }
-    if (tenant.code === (process.env.DEFAULT_TENANT_CODE || 'default')) {
-      throw new BadRequestException('The default tenant cannot be updated.');
+    if (data.code !== undefined && data.code !== tenant.code) {
+      throw new BadRequestException('Tenant code cannot be changed after creation.');
     }
+    if (tenant.code === (process.env.DEFAULT_TENANT_CODE || 'default')) {
+      const coreFields: Array<keyof Tenant> = ['name', 'address', 'description'];
+      const changedCoreField = coreFields.some((key) => data[key] !== undefined && data[key] !== tenant[key]);
+      if (changedCoreField) throw new BadRequestException('The default tenant identity cannot be changed. Its public branding can still be updated.');
+    }
+    this.normalizeBranding(data);
     await this.tenantRepository.update(id, data);
     return this.findOne(id, false);
+  }
+
+  private normalizeBranding(data: Partial<Tenant>): void {
+    for (const key of ['siteName', 'siteDescription', 'logoUrl'] as const) {
+      if (data[key] !== undefined) data[key] = String(data[key] ?? '').trim() || null;
+    }
+    const socialFields: Array<{ field: keyof Tenant; platform: SocialPlatform }> = [
+      { field: 'siteInstagramHandle', platform: 'instagram' },
+      { field: 'siteXHandle', platform: 'x' },
+      { field: 'siteFacebookHandle', platform: 'facebook' },
+      { field: 'siteYouTubeHandle', platform: 'youtube' },
+      { field: 'siteTikTokHandle', platform: 'tiktok' },
+    ];
+    for (const { field, platform } of socialFields) {
+      if (data[field] !== undefined) (data as any)[field] = normalizeSocialHandle(data[field], platform);
+    }
+  }
+
+  async replaceBrandLogo(id: string, file: FileUpload): Promise<Tenant | null> {
+    const tenant = await this.tenantRepository.findOne({ where: { id, deletedAt: IsNull() } });
+    if (!tenant) throw new NotFoundException('Tenant not found.');
+    const tempFilePath = await this.uploadService.stageTenantBrandLogoUpload(file);
+    let queueEvents: QueueEvents | undefined;
+    try {
+      queueEvents = new QueueEvents(this.brandLogoQueue.name, {
+        connection: this.brandLogoQueue.opts.connection,
+      });
+      await queueEvents.waitUntilReady();
+      const job = await this.brandLogoQueue.add(
+        `Generate tenant branding: ${tenant.name}`.slice(0, 120),
+        { tenantId: id, tempFilePath },
+        { attempts: 1, removeOnComplete: 100, removeOnFail: 100 },
+      );
+      await job.waitUntilFinished(queueEvents, 120_000);
+      return this.findOne(id, false);
+    } finally {
+      if (queueEvents) await queueEvents.close();
+      await this.uploadService.removeTemporaryTenantBrandLogo(tempFilePath);
+    }
+  }
+
+  async removeBrandLogo(id: string): Promise<Tenant | null> {
+    const tenant = await this.tenantRepository.findOne({
+      where: { id, deletedAt: IsNull() },
+    });
+    if (!tenant) throw new NotFoundException('Tenant not found.');
+
+    const oldAssets = [tenant.logoUrl, ...(tenant.faviconRenditions ?? []).map(({ url }) => url)]
+      .filter((url): url is string => Boolean(url));
+    await this.tenantRepository.update(id, {
+      logoUrl: null,
+      faviconRenditions: [],
+    });
+    await Promise.allSettled(oldAssets.map((url) => this.uploadService.deleteStoredUploadByUrl(url)));
+    return this.findOne(id, false);
+  }
+
+  async processBrandLogoJob(data: TenantBrandLogoGenerateJobData): Promise<void> {
+    const tenant = await this.tenantRepository.findOne({ where: { id: data.tenantId, deletedAt: IsNull() } });
+    if (!tenant) throw new NotFoundException('Tenant not found.');
+    const assets = await this.uploadService.saveTenantBrandAssetsFromTempFile(data.tempFilePath, tenant.id);
+    try {
+      await this.tenantRepository.update(tenant.id, assets);
+    } catch (error) {
+      await Promise.allSettled([
+        this.uploadService.deleteStoredUploadByUrl(assets.logoUrl),
+        ...assets.faviconRenditions.map(({ url }) => this.uploadService.deleteStoredUploadByUrl(url)),
+      ]);
+      throw error;
+    }
+    const oldAssets = [tenant.logoUrl, ...(tenant.faviconRenditions ?? []).map(({ url }) => url)].filter((url): url is string => Boolean(url));
+    await Promise.allSettled(oldAssets.map((url) => this.uploadService.deleteStoredUploadByUrl(url)));
   }
 
   private assertTenantCanBeDeleted(tenant: Tenant): void {

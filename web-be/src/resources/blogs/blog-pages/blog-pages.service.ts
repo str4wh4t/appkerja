@@ -181,6 +181,7 @@ export class BlogPagesService {
       title,
       slug: this.normalizeSlug(input.slug, title),
       content,
+      imageAlt: this.normalizeImageAlt(input.imageAlt),
       imageUrl: null,
       status: schedule.status,
       publishedAt: schedule.publishedAt,
@@ -217,6 +218,7 @@ export class BlogPagesService {
       if (content.length > BLOG_PAGE_CONTENT_MAX) throw new BadRequestException(`Content must be at most ${BLOG_PAGE_CONTENT_MAX} characters.`);
       patch.content = content;
     }
+    if (input.imageAlt !== undefined) patch.imageAlt = this.normalizeImageAlt(input.imageAlt);
     if (input.seoTitle !== undefined) {
       const value = String(input.seoTitle || '').trim() || null;
       if (value && value.length > BLOG_PAGE_SEO_TITLE_MAX) throw new BadRequestException(`SEO title must be at most ${BLOG_PAGE_SEO_TITLE_MAX} characters.`);
@@ -242,6 +244,12 @@ export class BlogPagesService {
       throw error;
     }
     return this.findOne(id, existing.tenantId);
+  }
+
+  private normalizeImageAlt(value: string | null | undefined): string | null {
+    const normalized = String(value ?? '').trim();
+    if (normalized.length > 500) throw new BadRequestException('Image alt text must be at most 500 characters.');
+    return normalized || null;
   }
 
   async publish(id: string, user: User): Promise<BlogPage | null> {

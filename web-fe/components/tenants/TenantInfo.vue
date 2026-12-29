@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import InfoList, { type InfoListItem } from "@/components/common/InfoList.vue";
+import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader.vue";
 import { getTenantById } from "@/services/graphql/tenants.service";
 import {
   getCurrentUserPermissionCodes,
@@ -20,6 +21,15 @@ type TenantDetail = {
   name?: string;
   address?: string | null;
   description?: string | null;
+  siteName?: string | null;
+  siteDescription?: string | null;
+  logoUrl?: string | null;
+  faviconRenditions?: Array<{ size: number; url: string }>;
+  siteInstagramHandle?: string | null;
+  siteXHandle?: string | null;
+  siteFacebookHandle?: string | null;
+  siteYouTubeHandle?: string | null;
+  siteTikTokHandle?: string | null;
   createdAt?: string;
 };
 
@@ -27,12 +37,34 @@ const isLoading = ref(true);
 const formError = ref("");
 const canUpdate = ref(false);
 const record = ref<TenantDetail | null>(null);
+const previewAsset = ref<{ url: string; label: string; size: number } | null>(null);
+const isPreviewDetailsOpen = ref(false);
+const isAssetPreviewOpen = computed({
+  get: () => previewAsset.value !== null,
+  set: (open: boolean) => {
+    if (!open) closeAssetPreview();
+  },
+});
+
+const openAssetPreview = (url: string | null | undefined, label: string, size: number) => {
+  if (!url) return;
+  previewAsset.value = { url, label, size };
+  isPreviewDetailsOpen.value = false;
+};
+
+const closeAssetPreview = () => {
+  previewAsset.value = null;
+  isPreviewDetailsOpen.value = false;
+};
+
+const faviconPreviewSize = (size: number) =>
+  size <= 48 ? size : Math.min(Math.round(size * 0.45), 96);
 
 const pageSubtitle = computed(() => {
   const code = record.value?.code?.trim();
   const name = record.value?.name?.trim();
   if (code && name) return `${code} — ${name}`;
-  return code || name || "Tenant details";
+  return code || name || "Tenant";
 });
 
 const breadcrumbs = [
@@ -46,12 +78,39 @@ const formatWhen = (value?: string | null) => {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 };
 
-const items = computed<InfoListItem[]>(() => [
+const coreItems = computed<InfoListItem[]>(() => [
   { label: "Code", value: record.value?.code?.trim() || "—" },
   { label: "Name", value: record.value?.name?.trim() || "—" },
   { label: "Address", value: record.value?.address?.trim() || "—" },
   { label: "Description", value: record.value?.description?.trim() || "—" },
   { label: "Created", value: formatWhen(record.value?.createdAt) },
+]);
+
+const sections = computed<Array<{ title: string; hint: string; items: InfoListItem[] }>>(() => [
+  {
+    title: "Public site identity",
+    hint: "Public fields used by the tenant website. Site name falls back to the tenant name; a blank site description stays unset.",
+    items: [
+      { label: "Site name", value: record.value?.siteName?.trim() || "Uses tenant name" },
+      { label: "Site description", value: record.value?.siteDescription?.trim() || "—" },
+    ],
+  },
+  {
+    title: "Brand assets",
+    hint: "Public logo and generated favicon sizes.",
+    items: [],
+  },
+  {
+    title: "Social media",
+    hint: "Tenant social profiles.",
+    items: [
+      { label: "Instagram", value: record.value?.siteInstagramHandle?.trim() || "—" },
+      { label: "X", value: record.value?.siteXHandle?.trim() || "—" },
+      { label: "Facebook", value: record.value?.siteFacebookHandle?.trim() || "—" },
+      { label: "YouTube", value: record.value?.siteYouTubeHandle?.trim() || "—" },
+      { label: "TikTok", value: record.value?.siteTikTokHandle?.trim() || "—" },
+    ],
+  },
 ]);
 
 const returnToList = async () => {
@@ -109,7 +168,73 @@ onMounted(async () => {
         {{ formError }}
       </v-alert>
       <v-skeleton-loader v-if="isLoading" type="article" />
-      <InfoList v-else-if="record" :items="items" />
+      <div v-else-if="record">
+        <InfoList :items="coreItems" />
+        <section v-for="section in sections" :key="section.title" class="tenant-info-section">
+          <EntityFormSectionHeader :title="section.title" :hint="section.hint" />
+          <template v-if="section.title === 'Brand assets'">
+            <div class="tenant-brand-image-card mb-4">
+              <div class="d-flex align-center justify-space-between ga-3 mb-2">
+                <div>
+                  <div class="text-body-2 font-weight-medium">Site logo</div>
+                  <div class="text-caption text-medium-emphasis">512×512</div>
+                </div>
+              </div>
+              <div class="tenant-brand-image-stage tenant-brand-image-stage--master">
+                <img
+                  v-if="record.logoUrl"
+                  :src="record.logoUrl"
+                  alt="Tenant site logo"
+                  role="button"
+                  tabindex="0"
+                  @click="openAssetPreview(record.logoUrl, 'Site logo', 512)"
+                  @keydown.enter.prevent="openAssetPreview(record.logoUrl, 'Site logo', 512)"
+                  @keydown.space.prevent="openAssetPreview(record.logoUrl, 'Site logo', 512)"
+                />
+                <div v-else class="tenant-brand-image-placeholder">
+                  <v-icon icon="mdi-image-outline" size="24" />
+                  <span>No site logo yet</span>
+                </div>
+              </div>
+            </div>
+            <EntityFormSectionHeader
+              title="Generated favicons"
+              hint="Favicons are generated automatically from the site logo when it is saved."
+            />
+            <v-row>
+              <v-col
+                v-for="favicon in record.faviconRenditions || []"
+                :key="favicon.size"
+                cols="6"
+                sm="4"
+                md="3"
+                lg="2"
+              >
+                <div class="tenant-brand-image-card">
+                  <div class="mb-2">
+                    <div class="text-body-2 font-weight-medium">Favicon</div>
+                    <div class="text-caption text-medium-emphasis">{{ favicon.size }}×{{ favicon.size }}</div>
+                  </div>
+                  <div class="tenant-brand-image-stage tenant-brand-image-stage--favicon">
+                    <img
+                      :src="favicon.url"
+                      :alt="`${favicon.size} pixel favicon`"
+                      :style="{ width: `${faviconPreviewSize(favicon.size)}px`, height: `${faviconPreviewSize(favicon.size)}px` }"
+                    />
+                  </div>
+                </div>
+              </v-col>
+              <v-col v-if="!record.faviconRenditions?.length" cols="12">
+                <div class="tenant-brand-image-placeholder tenant-brand-image-placeholder--empty">
+                  <v-icon icon="mdi-image-multiple-outline" size="24" />
+                  <span>No favicon variants generated yet</span>
+                </div>
+              </v-col>
+            </v-row>
+          </template>
+          <InfoList v-else :items="section.items" />
+        </section>
+      </div>
     </v-card-text>
 
     <v-card-actions v-if="!isLoading" class="pa-5 border-t ga-2">
@@ -129,6 +254,44 @@ onMounted(async () => {
       </v-btn>
     </v-card-actions>
   </v-card>
+
+  <v-overlay
+    v-model="isAssetPreviewOpen"
+    class="align-center justify-center"
+    scrim="#000"
+    opacity="0.88"
+    :z-index="3000"
+  >
+    <div class="tenant-brand-preview-toolbar">
+      <v-btn
+        icon
+        :color="isPreviewDetailsOpen ? 'info' : 'secondary'"
+        variant="elevated"
+        :aria-label="isPreviewDetailsOpen ? 'Hide details' : 'Show details'"
+        @click.stop="isPreviewDetailsOpen = !isPreviewDetailsOpen"
+      >
+        <v-icon icon="mdi-information-outline" />
+      </v-btn>
+      <v-btn icon color="secondary" variant="elevated" aria-label="Close" @click="closeAssetPreview">
+        <v-icon icon="mdi-close" />
+      </v-btn>
+    </div>
+    <v-card v-if="isPreviewDetailsOpen && previewAsset" class="tenant-brand-preview-details" @click.stop>
+      <v-card-text class="pa-4">
+        <div class="text-caption text-medium-emphasis">Asset</div>
+        <div class="text-body-2 mb-3">{{ previewAsset.label }}</div>
+        <div class="text-caption text-medium-emphasis">Dimensions</div>
+        <div class="text-body-2">{{ previewAsset.size }} × {{ previewAsset.size }}</div>
+      </v-card-text>
+    </v-card>
+    <img
+      v-if="previewAsset"
+      :src="previewAsset.url"
+      :alt="previewAsset.label"
+      class="tenant-brand-preview-full"
+      @click.stop
+    />
+  </v-overlay>
 </template>
 
 <style scoped>
@@ -139,5 +302,121 @@ onMounted(async () => {
 
 .record-form-crumbs :deep(.v-breadcrumbs-divider) {
   padding: 0 6px;
+}
+
+.tenant-info-section + .tenant-info-section {
+  margin-top: 24px;
+}
+
+.tenant-brand-image-card {
+  height: 100%;
+  padding: 10px 12px;
+  border: thin solid rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 8px;
+  background: rgba(var(--v-theme-on-surface), 0.02);
+}
+
+.tenant-brand-image-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.tenant-brand-image-stage--master {
+  width: 100%;
+  padding: 20px;
+}
+
+.tenant-brand-image-stage--favicon {
+  height: 96px;
+  padding: 8px;
+}
+
+.tenant-brand-image-stage--master,
+.tenant-brand-image-stage--favicon {
+  background-color: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.tenant-brand-image-stage img {
+  display: block;
+  flex: 0 0 auto;
+  object-fit: contain;
+  border: thin solid rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 8px;
+  background: rgb(var(--v-theme-surface));
+}
+
+.tenant-brand-image-stage--master img {
+  width: min(100%, 280px);
+  aspect-ratio: 1;
+  height: auto;
+  cursor: zoom-in;
+}
+
+.tenant-brand-image-stage--favicon img {
+  cursor: default;
+}
+
+.tenant-brand-image-placeholder {
+  display: flex;
+  min-height: 96px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  text-align: center;
+}
+
+.tenant-brand-image-placeholder--empty {
+  min-height: 72px;
+  border: 1px dashed rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.tenant-brand-image-stage--master .tenant-brand-image-placeholder {
+  width: 100%;
+  min-height: 160px;
+}
+
+.tenant-brand-image-stage--favicon .tenant-brand-image-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 96px;
+}
+
+.tenant-brand-preview-toolbar {
+  position: fixed;
+  z-index: 3001;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.tenant-brand-preview-toolbar :deep(.v-btn) {
+  border: 2px solid #fff !important;
+}
+
+.tenant-brand-preview-full {
+  display: block;
+  max-width: 90vw;
+  max-height: 90vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.tenant-brand-preview-details {
+  position: fixed;
+  z-index: 3001;
+  inset-block-start: 68px;
+  inset-inline-end: 16px;
+  inline-size: min(20rem, calc(100vw - 32px));
 }
 </style>

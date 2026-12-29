@@ -142,9 +142,27 @@ export class BlogPostsQuery {
         slug: blog.slug,
         featured: blog.featured,
         excerpt: blog.excerpt,
+        authorName: blog.authorName?.includes('@') ? 'AppKerja' : blog.authorName ?? 'AppKerja',
+        authorDisplayName: blog.authorDisplayName,
+        authorProfileUrl: blog.authorProfileUrl,
+        authorInstagramUrl: blog.authorInstagramUrl,
+        authorXUrl: blog.authorXUrl,
+        authorFacebookUrl: blog.authorFacebookUrl,
+        authorYouTubeUrl: blog.authorYouTubeUrl,
+        authorTikTokUrl: blog.authorTikTokUrl,
         publishedAt: blog.publishedAt,
+        updatedAt: blog.updatedAt,
+        seoTitle: blog.seoTitle,
+        seoDescription: blog.seoDescription,
+        imageAlt: blog.imageAlt,
         thumbnailUrl: blog.thumbnailUrl ?? null,
         imageUrl: blog.imageUrl ?? null,
+        seoImageUrl: blog.seoImageUrl ?? null,
+        youtubeUrl: blog.youtubeUrl ?? null,
+        squareUrl: blog.squareUrl ?? null,
+        portraitUrl: blog.portraitUrl ?? null,
+        storyUrl: blog.storyUrl ?? null,
+        landscape43Url: blog.landscape43Url ?? null,
         categoryName: blog.category?.name ?? null,
         tags: (blog.tags ?? []).map((tag) => tag.name),
       })),
@@ -169,9 +187,26 @@ export class BlogPostsQuery {
       excerpt: blog.excerpt,
       content: blog.content,
       authorName: blog.authorName?.includes('@') ? 'AppKerja' : blog.authorName ?? 'AppKerja',
+      authorDisplayName: blog.authorDisplayName,
+      authorProfileUrl: blog.authorProfileUrl,
+      authorInstagramUrl: blog.authorInstagramUrl,
+      authorXUrl: blog.authorXUrl,
+      authorFacebookUrl: blog.authorFacebookUrl,
+      authorYouTubeUrl: blog.authorYouTubeUrl,
+      authorTikTokUrl: blog.authorTikTokUrl,
       publishedAt: blog.publishedAt,
+      updatedAt: blog.updatedAt,
+      seoTitle: blog.seoTitle,
+      seoDescription: blog.seoDescription,
+      imageAlt: blog.imageAlt,
       thumbnailUrl: blog.thumbnailUrl ?? null,
       imageUrl: blog.imageUrl ?? null,
+      seoImageUrl: blog.seoImageUrl ?? null,
+      youtubeUrl: blog.youtubeUrl ?? null,
+      squareUrl: blog.squareUrl ?? null,
+      portraitUrl: blog.portraitUrl ?? null,
+      storyUrl: blog.storyUrl ?? null,
+      landscape43Url: blog.landscape43Url ?? null,
       categoryName: blog.category?.name ?? null,
       tags: (blog.tags ?? []).map((tag) => tag.name),
     };
@@ -212,6 +247,11 @@ export class BlogPostsQuery {
     return this.uploadService.resolveStoredUploadUrl(row.storyUrl);
   }
 
+  @ResolveField(() => String, { nullable: true })
+  async landscape43Url(@Parent() row: BlogPost): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.landscape43Url);
+  }
+
   @ResolveField(() => [BlogPostImage])
   images(@Parent() row: BlogPost): BlogPostImage[] {
     return row.images ?? [];
@@ -231,6 +271,19 @@ export class PublicBlogPostSummaryQuery {
   async thumbnailUrl(@Parent() row: PublicBlogPostSummary): Promise<string | null> {
     return this.uploadService.resolveStoredUploadUrl(row.thumbnailUrl);
   }
+
+  @ResolveField(() => String, { nullable: true })
+  async seoImageUrl(@Parent() row: PublicBlogPostSummary): Promise<string | null> { return this.uploadService.resolveStoredUploadUrl(row.seoImageUrl); }
+  @ResolveField(() => String, { nullable: true })
+  async youtubeUrl(@Parent() row: PublicBlogPostSummary): Promise<string | null> { return this.uploadService.resolveStoredUploadUrl(row.youtubeUrl); }
+  @ResolveField(() => String, { nullable: true })
+  async squareUrl(@Parent() row: PublicBlogPostSummary): Promise<string | null> { return this.uploadService.resolveStoredUploadUrl(row.squareUrl); }
+  @ResolveField(() => String, { nullable: true })
+  async portraitUrl(@Parent() row: PublicBlogPostSummary): Promise<string | null> { return this.uploadService.resolveStoredUploadUrl(row.portraitUrl); }
+  @ResolveField(() => String, { nullable: true })
+  async storyUrl(@Parent() row: PublicBlogPostSummary): Promise<string | null> { return this.uploadService.resolveStoredUploadUrl(row.storyUrl); }
+  @ResolveField(() => String, { nullable: true })
+  async landscape43Url(@Parent() row: PublicBlogPostSummary): Promise<string | null> { return this.uploadService.resolveStoredUploadUrl(row.landscape43Url); }
 }
 
 @Resolver(() => BlogPostImage)

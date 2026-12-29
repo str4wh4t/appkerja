@@ -14,6 +14,8 @@ export type BlogPageRow = {
   path: string;
   content: string;
   imageUrl?: string | null;
+  imageAlt?: string | null;
+  landscape43Url?: string | null;
   thumbnailUrl?: string | null;
   seoImageUrl?: string | null;
   youtubeUrl?: string | null;
@@ -43,6 +45,7 @@ export type BlogPageInput = {
   publishedAt?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
+  imageAlt?: string | null;
 };
 
 const endpointAndToken = () => ({
@@ -51,7 +54,7 @@ const endpointAndToken = () => ({
 });
 
 const PAGE_FIELDS = `
-  id tenantId parentId authorUserId title slug path content imageUrl thumbnailUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl
+  id tenantId parentId authorUserId title slug path content imageUrl imageAlt thumbnailUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url
   imageGenerateStatus imageGenerateError imageGeneratedAt images { kind url width height sizeBytes }
   status publishedAt seoTitle seoDescription createdAt updatedAt authorName
   parent { id title slug }

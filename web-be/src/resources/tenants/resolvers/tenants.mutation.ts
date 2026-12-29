@@ -10,6 +10,7 @@ import {
 } from '../dto/index.js';
 import { PermissionsGuard } from '../../auth/guards/index.js';
 import { Permissions } from '../../auth/decorators/index.js';
+import { FileUpload, GraphQLUpload } from 'graphql-upload-ts';
 
 @Resolver(() => Tenant)
 export class TenantsMutation {
@@ -32,6 +33,25 @@ export class TenantsMutation {
     @Args('tenantUpdateInput') tenantUpdateInput: TenantUpdateInput,
   ): Promise<Tenant | null> {
     return this.tenantsService.update(id, tenantUpdateInput);
+  }
+
+  @Mutation(() => Tenant, { name: 'tenantsBrandLogoUpload', nullable: true })
+  @UseGuards(PermissionsGuard)
+  @Permissions('tenants.update')
+  async tenantsBrandLogoUpload(
+    @Args('id', { type: () => ID }) id: string,
+    @Args('file', { type: () => GraphQLUpload }) file: unknown,
+  ): Promise<Tenant | null> {
+    return this.tenantsService.replaceBrandLogo(id, await (file as Promise<FileUpload>));
+  }
+
+  @Mutation(() => Tenant, { name: 'tenantsBrandLogoDelete', nullable: true })
+  @UseGuards(PermissionsGuard)
+  @Permissions('tenants.update')
+  async tenantsBrandLogoDelete(
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Tenant | null> {
+    return this.tenantsService.removeBrandLogo(id);
   }
 
   @Mutation(() => Boolean, { name: 'tenantsDelete' })

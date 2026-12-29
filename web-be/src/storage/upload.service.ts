@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as os from 'os';
 import { Writable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { S3StorageService } from './s3-storage.service.js';
@@ -12,6 +13,10 @@ import {
   BLOG_IMAGE_HEIGHT,
   BLOG_IMAGE_WIDTH,
 } from '../resources/blogs/shared/blog-image.constants.js';
+import {
+  TENANT_BRAND_LOGO_FAVICON_SIZES,
+  TENANT_BRAND_LOGO_PNG_QUALITY,
+} from '../resources/tenants/tenant-brand-logo.constants.js';
 
 /**
  * MIME -> ekstensi file (semua format yang didukung upload).
@@ -468,6 +473,69 @@ export class UploadService {
     const key = `${namespace}/${blogPostId}/${kind}-${randomUUID()}.jpg`;
     const url = await this.persistUpload(key, buffer, 'image/jpeg', true);
     return { url, thumbnailUrl: null, sizeBytes: buffer.length };
+  }
+
+  /** Validate and stage a strict 512x512 PNG upload for the tenant branding worker. */
+  async stageTenantBrandLogoUpload(upload: FileUpload): Promise<string> {
+    const buffer = await this.readUploadToBuffer(upload);
+    const { label, maxBytes } = getDocumentUploadMaxFromConfig(this.configService);
+    if (buffer.length > maxBytes) {
+      throw markErrorUploadStreamFullyConsumed(new BadRequestException(`Logo file size must not exceed ${label}MB.`));
+    }
+    try {
+      const metadata = await sharp(buffer, { limitInputPixels: 512 * 512 }).metadata();
+      if (upload.mimetype.toLowerCase().trim() !== 'image/png' || metadata.format !== 'png' || metadata.width !== 512 || metadata.height !== 512) {
+        throw new BadRequestException('Logo must be a PNG image exactly 512x512 pixels.');
+      }
+    } catch (error) {
+      if (error instanceof BadRequestException) throw markErrorUploadStreamFullyConsumed(error);
+      throw markErrorUploadStreamFullyConsumed(new BadRequestException('Logo must be a valid PNG image exactly 512x512 pixels.'));
+    }
+    const tempPath = path.join(os.tmpdir(), `appkerja-tenant-brand-logo-${randomUUID()}.png`);
+    await fs.promises.writeFile(tempPath, buffer, { flag: 'wx', mode: 0o600 });
+    return tempPath;
+  }
+
+  /** Generate compressed public logo/favicon assets from the temporary master PNG. */
+  async saveTenantBrandAssetsFromTempFile(
+    tempPath: string,
+    tenantId: string,
+  ): Promise<{ logoUrl: string; faviconRenditions: Array<{ size: number; url: string }> }> {
+    const buffer = await fs.promises.readFile(tempPath);
+    const metadata = await sharp(buffer, { limitInputPixels: 512 * 512 }).metadata();
+    if (metadata.format !== 'png' || metadata.width !== 512 || metadata.height !== 512) {
+      throw new BadRequestException('Logo must be a PNG image exactly 512x512 pixels.');
+    }
+    const baseKey = `tenants/${tenantId}/branding/${randomUUID()}`;
+    const saved: string[] = [];
+    try {
+      const encodePng = (size: number) => sharp(buffer, { limitInputPixels: 512 * 512 })
+        .resize(size, size, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } })
+        .png({ quality: TENANT_BRAND_LOGO_PNG_QUALITY, effort: 8, palette: true, compressionLevel: 9 })
+        .toBuffer();
+      const logo = await encodePng(512);
+      const logoUrl = await this.persistUpload(`${baseKey}/logo.png`, logo, 'image/png', true);
+      saved.push(logoUrl);
+      const faviconRenditions: Array<{ size: number; url: string }> = [];
+      for (const size of TENANT_BRAND_LOGO_FAVICON_SIZES) {
+        const icon = size === 512 ? logo : await encodePng(size);
+        const url = await this.persistUpload(`${baseKey}/favicon-${size}.png`, icon, 'image/png', true);
+        saved.push(url);
+        faviconRenditions.push({ size, url });
+      }
+      return { logoUrl, faviconRenditions };
+    } catch (error) {
+      await Promise.allSettled(saved.map((url) => this.deleteStoredUploadByUrl(url)));
+      throw error;
+    }
+  }
+
+  async removeTemporaryTenantBrandLogo(tempPath: string): Promise<void> {
+    const resolved = path.resolve(tempPath);
+    if (path.dirname(resolved) !== path.resolve(os.tmpdir()) || !/^appkerja-tenant-brand-logo-[0-9a-f-]+\.png$/i.test(path.basename(resolved))) return;
+    await fs.promises.unlink(resolved).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
   }
 
   /** Simpan satu JPEG turunan blog di bucket publik. */

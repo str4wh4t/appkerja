@@ -32,14 +32,65 @@ export class PublicBlogPostSummary {
   @Field(() => String, { nullable: true })
   authorName?: string | null;
 
+  @Field(() => String, { nullable: true })
+  authorDisplayName?: string | null;
+
+  @Field(() => String, { nullable: true })
+  authorProfileUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  authorInstagramUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  authorXUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  authorFacebookUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  authorYouTubeUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  authorTikTokUrl?: string | null;
+
   @Field(() => Date, { nullable: true })
   publishedAt: Date | null;
+
+  @Field(() => Date, { nullable: true })
+  updatedAt?: Date | null;
+
+  @Field(() => String, { nullable: true })
+  seoTitle?: string | null;
+
+  @Field(() => String, { nullable: true })
+  seoDescription?: string | null;
+
+  @Field(() => String, { nullable: true })
+  imageAlt?: string | null;
 
   @Field(() => String, { nullable: true })
   thumbnailUrl: string | null;
 
   @Field(() => String, { nullable: true })
   imageUrl: string | null;
+
+  @Field(() => String, { nullable: true })
+  seoImageUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  youtubeUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  squareUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  portraitUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  storyUrl?: string | null;
+
+  @Field(() => String, { nullable: true })
+  landscape43Url?: string | null;
 
   @Field(() => String, { nullable: true })
   categoryName: string | null;

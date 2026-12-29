@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import InfoList, { type InfoListItem, type InfoListSection } from "@/components/common/InfoList.vue";
+import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader.vue";
 import { impersonateUser } from "@/services/graphql/auth.service";
 import { getUserById, resetUserPasswordById, sendUserActivationById } from "@/services/graphql/users.service";
 import {
@@ -25,6 +26,12 @@ type UserDetail = {
   email?: string;
   fullname?: string | null;
   phone?: string | null;
+  authorProfileUrl?: string | null;
+  authorInstagramHandle?: string | null;
+  authorXHandle?: string | null;
+  authorFacebookHandle?: string | null;
+  authorYouTubeHandle?: string | null;
+  authorTikTokHandle?: string | null;
   isEmailVerified?: boolean;
   activationEmailSentAt?: string | null;
   lastLoginAt?: string | null;
@@ -90,11 +97,30 @@ const sections = computed<InfoListSection[]>(() => {
     { label: "Last login", value: formatWhen(user?.lastLoginAt) },
   ];
   const roles = (user?.roles || []).map((role) => role.name?.trim() || "").filter(Boolean);
+  const authorProfile: InfoListItem[] = [
+    { label: "Profile URL", value: user?.authorProfileUrl?.trim() || "—" },
+    { label: "Instagram", value: user?.authorInstagramHandle?.trim() || "—" },
+    { label: "X", value: user?.authorXHandle?.trim() || "—" },
+    { label: "Facebook", value: user?.authorFacebookHandle?.trim() || "—" },
+    { label: "YouTube", value: user?.authorYouTubeHandle?.trim() || "—" },
+    { label: "TikTok", value: user?.authorTikTokHandle?.trim() || "—" },
+  ];
   return [
     { title: "Account", items: account },
+    { title: "Public author profile", items: authorProfile },
     { title: "Roles", chips: roles },
   ];
 });
+
+const accountSections = computed(() =>
+  sections.value.filter((section) => section.title === "Account"),
+);
+const authorProfileItems = computed(
+  () => sections.value.find((section) => section.title === "Public author profile")?.items || [],
+);
+const roleSections = computed(() =>
+  sections.value.filter((section) => section.title === "Roles"),
+);
 
 const statusName = computed(() => record.value?.status?.name?.trim().toLowerCase() || "");
 const canReset = computed(
@@ -240,7 +266,16 @@ onMounted(async () => {
         {{ formError }}
       </v-alert>
       <v-skeleton-loader v-if="isLoading" type="article" />
-      <InfoList v-else-if="record" :sections="sections" />
+      <template v-else-if="record">
+        <InfoList :sections="accountSections" />
+        <EntityFormSectionHeader
+          title="Public author profile"
+          hint="Used by the public website when this account is the author of a post."
+          class="mt-6"
+        />
+        <InfoList :items="authorProfileItems" />
+        <InfoList :sections="roleSections" />
+      </template>
     </v-card-text>
 
     <v-card-actions v-if="!isLoading" class="pa-5 border-t ga-2">

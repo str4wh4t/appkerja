@@ -126,11 +126,13 @@ type BlogPage {
   content: String!
   createdAt: DateTime!
   id: ID!
+  imageAlt: String
   imageGenerateError: String
   imageGenerateStatus: String!
   imageGeneratedAt: DateTime
   imageUrl: String
   images: [BlogPageImage!]!
+  landscape43Url: String
   parent: BlogPage
   parentId: ID
   path: String!
@@ -152,6 +154,7 @@ type BlogPage {
 
 input BlogPageCreateInput {
   content: String!
+  imageAlt: String
   parentId: ID
   publishedAt: DateTime
   seoDescription: String
@@ -201,6 +204,7 @@ type BlogPagePaginationResponse {
 
 input BlogPageUpdateInput {
   content: String
+  imageAlt: String
   parentId: ID
   publishedAt: DateTime
   seoDescription: String
@@ -212,6 +216,7 @@ input BlogPageUpdateInput {
 
 type BlogPost {
   authorName: String
+  authorTikTokUrl: String
   authorUserId: ID!
   blogCategoryId: ID!
   category: BlogCategory
@@ -220,11 +225,13 @@ type BlogPost {
   excerpt: String
   featured: Boolean!
   id: ID!
+  imageAlt: String
   imageGenerateError: String
   imageGenerateStatus: String!
   imageGeneratedAt: DateTime
   imageUrl: String
   images: [BlogPostImage!]!
+  landscape43Url: String
   portraitUrl: String
   publishedAt: DateTime
   seoDescription: String
@@ -248,6 +255,7 @@ input BlogPostCreateInput {
   content: String!
   excerpt: String
   featured: Boolean = false
+  imageAlt: String
   publishedAt: DateTime
   seoDescription: String
   seoTitle: String
@@ -307,6 +315,7 @@ input BlogPostUpdateInput {
   content: String
   excerpt: String
   featured: Boolean
+  imageAlt: String
   publishedAt: DateTime
   seoDescription: String
   seoTitle: String
@@ -693,6 +702,8 @@ type Mutation {
   rolesAssignPermissionsForAllTenants(roleAssignPermissionsInput: RoleAssignPermissionsInput!): Role
   rolesImportPermissions(payload: String!): Boolean!
   rolesImportRolePermissions(payload: String!, roleId: Int!): Boolean!
+  tenantsBrandLogoDelete(id: ID!): Tenant
+  tenantsBrandLogoUpload(file: Upload!, id: ID!): Tenant
   tenantsCreate(tenantCreateInput: TenantCreateInput!): Tenant!
   tenantsDelete(tenantDeleteInput: TenantDeleteInput!): Boolean!
   tenantsForceDelete(id: ID!): Boolean!
@@ -853,18 +864,44 @@ type PublicBlogPostPaginationResponse {
 }
 
 type PublicBlogPostSummary {
+  authorDisplayName: String
+  authorFacebookUrl: String
+  authorInstagramUrl: String
   authorName: String
+  authorProfileUrl: String
+  authorTikTokUrl: String
+  authorXUrl: String
+  authorYouTubeUrl: String
   categoryName: String
   content: String
   excerpt: String
   featured: Boolean!
   id: String!
+  imageAlt: String
   imageUrl: String
+  landscape43Url: String
+  portraitUrl: String
   publishedAt: DateTime
+  seoDescription: String
+  seoImageUrl: String
+  seoTitle: String
   slug: String!
+  squareUrl: String
+  storyUrl: String
   tags: [String!]!
   thumbnailUrl: String
   title: String!
+  updatedAt: DateTime
+  youtubeUrl: String
+}
+
+type PublicTenantBranding {
+  faviconRenditions: [TenantFaviconRendition!]!
+  logoUrl: String
+  siteDescription: String
+  siteName: String!
+  socialLinks: [String!]!
+  tenantCode: String!
 }
 
 type Query {
@@ -935,6 +972,7 @@ type Query {
   rolesFindOne(code: String, id: Int): Role
   tenantsFindAll(isDeleted: Boolean = false): [Tenant!]!
   tenantsFindOne(code: String, id: ID, isDeleted: Boolean = false): Tenant
+  tenantsFindPublicBranding(tenantCode: String!): PublicTenantBranding
   unitsFindAllPaginated(paginationInput: UnitPaginationInput): UnitPaginationResponse!
   unitsFindAncestors(id: ID!, isDeleted: Boolean = false): Unit
   unitsFindDescendants(id: ID!, isDeleted: Boolean = false): [Unit!]!
@@ -1014,8 +1052,17 @@ type Tenant {
   createdAt: DateTime!
   deletedAt: DateTime
   description: String
+  faviconRenditions: [TenantFaviconRendition!]!
   id: ID!
+  logoUrl: String
   name: String!
+  siteDescription: String
+  siteFacebookHandle: String
+  siteInstagramHandle: String
+  siteName: String
+  siteTikTokHandle: String
+  siteXHandle: String
+  siteYouTubeHandle: String
   updatedAt: DateTime!
   users: [User!]!
 }
@@ -1025,10 +1072,22 @@ input TenantCreateInput {
   code: String!
   description: String
   name: String!
+  siteDescription: String
+  siteFacebookHandle: String
+  siteInstagramHandle: String
+  siteName: String
+  siteTikTokHandle: String
+  siteXHandle: String
+  siteYouTubeHandle: String
 }
 
 input TenantDeleteInput {
   id: ID!
+}
+
+type TenantFaviconRendition {
+  size: Int!
+  url: String!
 }
 
 input TenantRestoreInput {
@@ -1037,9 +1096,15 @@ input TenantRestoreInput {
 
 input TenantUpdateInput {
   address: String
-  code: String
   description: String
   name: String
+  siteDescription: String
+  siteFacebookHandle: String
+  siteInstagramHandle: String
+  siteName: String
+  siteTikTokHandle: String
+  siteXHandle: String
+  siteYouTubeHandle: String
 }
 
 type Unit {
@@ -1105,6 +1170,12 @@ type User {
   Unit sesi dari JWT bila role aktif punya scope. Null bila role itu mengakses semua unit di tenant.
   """
   activeUnitId: String
+  authorFacebookHandle: String
+  authorInstagramHandle: String
+  authorProfileUrl: String
+  authorTikTokHandle: String
+  authorXHandle: String
+  authorYouTubeHandle: String
   avatarUrl: String
 
   """
@@ -1140,6 +1211,12 @@ input UserAssignRolesInput {
 }
 
 input UserCreateInput {
+  authorFacebookHandle: String
+  authorInstagramHandle: String
+  authorProfileUrl: String
+  authorTikTokHandle: String
+  authorXHandle: String
+  authorYouTubeHandle: String
   email: String!
   firstName: String!
   lastName: String
@@ -1272,6 +1349,13 @@ type UserStatus {
 }
 
 input UserUpdateInput {
+  authorFacebookHandle: String
+  authorInstagramHandle: String
+  authorProfileUrl: String
+  authorTikTokHandle: String
+  authorXHandle: String
+  authorYouTubeHandle: String
+
   """Gambar avatar (JPEG atau PNG)."""
   avatar: Upload
   email: String
@@ -1294,6 +1378,12 @@ input UsersOwnAvatarUpdateInput {
 }
 
 input UsersOwnUpdateProfileInput {
+  authorFacebookHandle: String
+  authorInstagramHandle: String
+  authorProfileUrl: String
+  authorTikTokHandle: String
+  authorXHandle: String
+  authorYouTubeHandle: String
   firstName: String!
   lastName: String
   phone: String!
