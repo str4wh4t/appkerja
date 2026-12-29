@@ -732,6 +732,8 @@ Tabel blog, termasuk hierarki kategori, dibuat oleh `database/migrations/1766400
 - Seeder permissions dan role-permissions menulis katalog ini untuk instalasi baru dan menyiapkan grant blog bagi admin tenant default. Tenant lain dapat diberi izin melalui halaman Assign permissions; menu dan operasi blog akan mengikuti grant pada tenant aktif. Database development yang sudah ada menerima baris katalog dan grant admin lewat SQL, tanpa menjalankan seeder.
 - **Rencana fitur blog yang belum diimplementasikan:** dukung komentar pada konten publik (blog/page), termasuk pengiriman dari website dan aturan moderasi serta visibilitas. Detail model data, izin, tenant scope, dan alur komentar akan dibahas sebelum implementasi.
 
+Kebutuhan lanjutan kontrak untuk website publik dicatat di [web-site/README.md — Backend follow-up requirements](../../web-site/README.md#backend-follow-up-requirements). Daftar itu mencakup foto author publik, kontak tenant publik, bentuk bertipe untuk profil sosial tenant, dan query halaman CMS publik. Semua item bersifat kondisional terhadap fitur situs yang akan memakai datanya; tinjau aturan allowlist, tenant scope, dan URL aset publik sebelum menambah field atau query.
+
 ## Blog pages
 
 Blog pages adalah resource blog terpisah dari blog posts dan tersedia pada setiap tenant aktif yang memiliki permission yang sesuai. Migration `1766400000000-CreateBlogCms.ts` membuat tabel `blog_pages` dan `blog_page_images` bersama tabel blog lainnya. Foreign key gambar memakai `blogPageId`. Setiap page wajib punya tenant, author, title, slug, konten TipTap, dan status. Gambar dan metadata SEO opsional. Statusnya `draft`, `scheduled`, `published`, atau `archived`; soft delete dan restore tersedia.
