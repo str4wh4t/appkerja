@@ -13,6 +13,10 @@ import { BlogCategory } from '../blogs/blog-categories/entities/blog-category.en
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
 import { normalizeSocialHandle, socialHandleUrl, type SocialPlatform } from '../../common/social-profile.js';
 import type { PublicTenantBranding } from './dto/public-tenant-branding.type.js';
+import {
+  PublicSocialPlatform,
+  type PublicTenantSocialProfile,
+} from './dto/public-tenant-social-profile.type.js';
 import { UploadService } from '../../storage/upload.service.js';
 import type { FileUpload } from 'graphql-upload-ts';
 import { TENANT_BRAND_LOGO_QUEUE, type TenantBrandLogoGenerateJobData } from './tenant-brand-logo.constants.js';
@@ -85,19 +89,39 @@ export class TenantsService {
       where: { code: String(code || '').trim(), deletedAt: IsNull() },
     });
     if (!tenant) return null;
+    const socialProfileCandidates = [
+      {
+        platform: PublicSocialPlatform.Instagram,
+        url: socialHandleUrl('instagram', tenant.siteInstagramHandle),
+      },
+      {
+        platform: PublicSocialPlatform.X,
+        url: socialHandleUrl('x', tenant.siteXHandle),
+      },
+      {
+        platform: PublicSocialPlatform.Facebook,
+        url: socialHandleUrl('facebook', tenant.siteFacebookHandle),
+      },
+      {
+        platform: PublicSocialPlatform.YouTube,
+        url: socialHandleUrl('youtube', tenant.siteYouTubeHandle),
+      },
+      {
+        platform: PublicSocialPlatform.TikTok,
+        url: socialHandleUrl('tiktok', tenant.siteTikTokHandle),
+      },
+    ].filter(
+      (profile): profile is { platform: PublicSocialPlatform; url: string } =>
+        Boolean(profile.url),
+    );
+    const socialProfiles: PublicTenantSocialProfile[] = socialProfileCandidates;
     return {
       tenantCode: tenant.code,
       siteName: tenant.siteName?.trim() || tenant.name,
       siteDescription: tenant.siteDescription?.trim() || null,
       logoUrl: tenant.logoUrl,
       faviconRenditions: tenant.faviconRenditions ?? [],
-      socialLinks: [
-        socialHandleUrl('instagram', tenant.siteInstagramHandle),
-        socialHandleUrl('x', tenant.siteXHandle),
-        socialHandleUrl('facebook', tenant.siteFacebookHandle),
-        socialHandleUrl('youtube', tenant.siteYouTubeHandle),
-        socialHandleUrl('tiktok', tenant.siteTikTokHandle),
-      ].filter((url): url is string => Boolean(url)),
+      socialProfiles,
     };
   }
 

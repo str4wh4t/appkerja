@@ -194,13 +194,13 @@ export type PublicTenantBranding = {
   siteDescription?: string | null;
   logoUrl?: string | null;
   faviconRenditions: Array<{ size: number; url: string }>;
-  socialLinks: string[];
+  socialProfiles: Array<{ platform: "Instagram" | "X" | "Facebook" | "YouTube" | "TikTok"; url: string }>;
 };
 
 const TENANT_PUBLIC_BRANDING = gql`
   query TenantsFindPublicBranding($tenantCode: String!) {
     tenantsFindPublicBranding(tenantCode: $tenantCode) {
-      tenantCode siteName siteDescription logoUrl faviconRenditions { size url } socialLinks
+      tenantCode siteName siteDescription logoUrl faviconRenditions { size url } socialProfiles { platform url }
     }
   }
 `;
