@@ -1,5 +1,6 @@
 import { Field, ObjectType } from '@nestjs/graphql';
 import { TenantFaviconRendition } from './tenant-favicon-rendition.type.js';
+import { PublicTenantSocialProfile } from './public-tenant-social-profile.type.js';
 
 @ObjectType()
 export class PublicTenantBranding {
@@ -18,7 +19,6 @@ export class PublicTenantBranding {
   @Field(() => [TenantFaviconRendition])
   faviconRenditions: TenantFaviconRendition[];
 
-  @Field(() => [String])
-  socialLinks: string[];
-
+  @Field(() => [PublicTenantSocialProfile])
+  socialProfiles: PublicTenantSocialProfile[];
 }
