@@ -106,6 +106,13 @@ const sidebarItem: menu[] = [
     to: "/blog-tags",
     requiredPermission: "blog_tags.read",
   },
+  {
+    title: "Contact submissions",
+    icon: "letter-linear",
+    BgColor: "secondary",
+    to: "/contact-submissions",
+    requiredPermission: "contact_submissions.read",
+  },
   { header: "Tenancy" },
   {
     title: "Tenants",

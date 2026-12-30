@@ -66,6 +66,9 @@ type TenantFormState = {
   siteFacebookHandle: string;
   siteYouTubeHandle: string;
   siteTikTokHandle: string;
+  publicContactPhone: string;
+  publicContactEmail: string;
+  publicContactAddress: string;
 };
 
 const cloneForm = (source: TenantFormState): TenantFormState => ({ ...source });
@@ -82,6 +85,9 @@ const form = ref<TenantFormState>({
   siteFacebookHandle: "",
   siteYouTubeHandle: "",
   siteTikTokHandle: "",
+  publicContactPhone: "",
+  publicContactEmail: "",
+  publicContactAddress: "",
 });
 const runtimeConfig = useRuntimeConfig();
 const brandLogoFile = ref<File | null>(null);
@@ -175,6 +181,9 @@ const loadRecord = async () => {
     siteFacebookHandle: detail.siteFacebookHandle || "",
     siteYouTubeHandle: detail.siteYouTubeHandle || "",
     siteTikTokHandle: detail.siteTikTokHandle || "",
+    publicContactPhone: detail.publicContactPhone || "",
+    publicContactEmail: detail.publicContactEmail || "",
+    publicContactAddress: detail.publicContactAddress || "",
   };
 };
 
@@ -251,6 +260,9 @@ const submit = async () => {
       siteFacebookHandle: form.value.siteFacebookHandle.trim() || null,
       siteYouTubeHandle: form.value.siteYouTubeHandle.trim() || null,
       siteTikTokHandle: form.value.siteTikTokHandle.trim() || null,
+      publicContactPhone: form.value.publicContactPhone.trim() || null,
+      publicContactEmail: form.value.publicContactEmail.trim() || null,
+      publicContactAddress: form.value.publicContactAddress.trim() || null,
     });
     if (brandLogoFile.value) await uploadBrandLogo(props.recordId);
     else await deleteBrandLogo(props.recordId);
@@ -384,6 +396,10 @@ onMounted(async () => {
           <v-col cols="12"><EntityFormSectionHeader title="Public site identity" hint="Public fields used by the tenant website. Site name falls back to the tenant name; a blank site description stays unset." /></v-col>
           <v-col cols="12" md="6"><v-text-field v-model="form.siteName" label="Site name" variant="outlined" density="compact" maxlength="120" hint="Optional, max 120 characters" persistent-hint /></v-col>
           <v-col cols="12"><v-textarea v-model="form.siteDescription" label="Site description" variant="outlined" density="compact" maxlength="500" rows="2" hint="Optional, max 500 characters" persistent-hint /></v-col>
+          <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Public contact" hint="Optional phone, email, and address shown on the public Contact Us page. Internal tenant address is never exposed automatically." /></v-col>
+          <v-col cols="12" md="4"><v-text-field v-model="form.publicContactPhone" label="Public phone" variant="outlined" density="compact" maxlength="50" hide-details="auto" /></v-col>
+          <v-col cols="12" md="4"><v-text-field v-model="form.publicContactEmail" label="Public email" variant="outlined" density="compact" maxlength="255" hide-details="auto" type="email" /></v-col>
+          <v-col cols="12"><v-textarea v-model="form.publicContactAddress" label="Public address" variant="outlined" density="compact" maxlength="500" rows="2" hide-details="auto" /></v-col>
           <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Brand assets" hint="Upload the tenant's public logo. Favicon sizes are generated from this image." /></v-col>
           <v-col cols="12">
             <TenantBrandLogoField

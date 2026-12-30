@@ -30,7 +30,20 @@ const imageFile = ref<File | null>(null);
 const removeImagePending = ref(false);
 const slugTouched = ref(false);
 const record = ref<BlogPageRow | null>(null);
-const form = ref({ title: '', slug: '', parentId: null as string | null, content: '', status: 'draft' as BlogPageStatus, publishedAt: '', seoTitle: '', seoDescription: '', imageUrl: '', imageAlt: '' });
+const form = ref({
+  title: '',
+  slug: '',
+  parentId: null as string | null,
+  content: '',
+  status: 'draft' as BlogPageStatus,
+  publishedAt: '',
+  seoTitle: '',
+  seoDescription: '',
+  imageUrl: '',
+  imageAlt: '',
+  showInNavigation: false,
+  navigationOrder: 0,
+});
 
 const generateSeo = async () => {
   formError.value = '';
@@ -125,6 +138,8 @@ const loadRecord = async () => {
     seoDescription: detail.seoDescription || '',
     imageUrl: detail.imageUrl || '',
     imageAlt: detail.imageAlt || '',
+    showInNavigation: Boolean(detail.showInNavigation),
+    navigationOrder: detail.navigationOrder ?? 0,
   };
   slugTouched.value = true;
   baseline.value = JSON.stringify(form.value);
@@ -148,6 +163,8 @@ const payload = (): BlogPageInput => ({
   seoTitle: form.value.seoTitle.trim() || null,
   seoDescription: form.value.seoDescription.trim() || null,
   imageAlt: form.value.imageAlt.trim() || null,
+  showInNavigation: form.value.showInNavigation,
+  navigationOrder: form.value.navigationOrder,
 });
 
 const submit = async () => {
@@ -250,6 +267,31 @@ onMounted(async () => {
           </v-col>
           <v-col cols="12" md="6">
             <v-text-field v-model="form.publishedAt" label="Publish date" type="datetime-local" variant="outlined" density="compact" color="primary" hide-details="auto" :disabled="!canPublish" hint="Required when status is Scheduled" persistent-hint />
+          </v-col>
+          <v-col cols="12" class="mt-4">
+            <EntityFormSectionHeader title="Public site navigation" hint="Published pages with no parent can appear in the public website navbar (Home, these items, Blog, Contact Us)." />
+          </v-col>
+          <v-col cols="12" md="6">
+            <fieldset class="form-switch-fieldset form-switch-fieldset--compact" :disabled="!!form.parentId">
+              <legend>Show in public navigation</legend>
+              <div class="form-switch-fieldset__row">
+                <v-switch
+                  v-model="form.showInNavigation"
+                  color="primary"
+                  density="compact"
+                  hide-details
+                  inset
+                  :ripple="false"
+                  :disabled="!!form.parentId"
+                  class="form-switch-fieldset__switch"
+                />
+                <span class="form-switch-fieldset__state">{{ form.showInNavigation ? 'Yes' : 'No' }}</span>
+              </div>
+            </fieldset>
+            <p v-if="form.parentId" class="text-caption text-medium-emphasis mt-2 mb-0">Only top-level pages can appear in the navbar.</p>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model.number="form.navigationOrder" type="number" label="Navigation order" variant="outlined" density="compact" color="primary" hide-details="auto" hint="Lower numbers appear first (default 0)." persistent-hint :disabled="!form.showInNavigation" />
           </v-col>
           <v-col cols="12" class="mt-4">
             <EntityFormSectionHeader title="Featured image" hint="JPEG or JPG, exactly 3840×2160. The page image is optional." />

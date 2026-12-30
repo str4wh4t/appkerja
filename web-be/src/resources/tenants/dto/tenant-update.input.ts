@@ -22,6 +22,24 @@ export class TenantUpdateInput {
   @MaxLength(255)
   description?: string;
 
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  publicContactPhone?: string | null;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  publicContactEmail?: string | null;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  publicContactAddress?: string | null;
+
   @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(120)
   siteName?: string | null;
 

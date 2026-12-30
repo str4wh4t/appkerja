@@ -17,6 +17,9 @@ export type TenantRow = {
   siteFacebookHandle?: string | null;
   siteYouTubeHandle?: string | null;
   siteTikTokHandle?: string | null;
+  publicContactPhone?: string | null;
+  publicContactEmail?: string | null;
+  publicContactAddress?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -40,6 +43,7 @@ const TENANTS_FIND_ALL = gql`
       description
       siteName siteDescription logoUrl faviconRenditions { size url }
       siteInstagramHandle siteXHandle siteFacebookHandle siteYouTubeHandle siteTikTokHandle
+      publicContactPhone publicContactEmail publicContactAddress
       createdAt
       updatedAt
       deletedAt
@@ -66,6 +70,7 @@ const TENANT_ONE_QUERY = gql`
       description
       siteName siteDescription logoUrl faviconRenditions { size url }
       siteInstagramHandle siteXHandle siteFacebookHandle siteYouTubeHandle siteTikTokHandle
+      publicContactPhone publicContactEmail publicContactAddress
       createdAt
       updatedAt
       deletedAt
@@ -123,6 +128,9 @@ type TenantUpdateVariables = {
     siteFacebookHandle?: string | null;
     siteYouTubeHandle?: string | null;
     siteTikTokHandle?: string | null;
+    publicContactPhone?: string | null;
+    publicContactEmail?: string | null;
+    publicContactAddress?: string | null;
   };
 };
 

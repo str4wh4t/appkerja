@@ -377,4 +377,59 @@ export class EmailService {
     await this.enqueueDelivery(user.id, 'password_reset');
     return true;
   }
+
+  /** Simple transactional body using the same shell as activation/reset emails (no CTA button). */
+  async sendPlainTransactionalMessage(options: {
+    to: string;
+    subject: string;
+    heading: string;
+    message: string;
+    recipientName?: string | null;
+  }): Promise<void> {
+    const appName = this.getAppName();
+    const recipientName = options.recipientName?.trim() || 'there';
+    const safeName = this.escapeHtml(recipientName);
+    const safeHeading = this.escapeHtml(options.heading);
+    const safeMessage = this.escapeHtml(options.message).replace(/\n/g, '<br />');
+    const safeAppName = this.escapeHtml(appName);
+    const text = [`Hello ${recipientName},`, '', options.message, '', appName].join('\n');
+    const html = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="margin:0;padding:0;background-color:#f2f5fa;color:#263247;font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f2f5fa;">
+      <tr><td align="center" style="padding:40px 16px;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e1e7f0;border-radius:16px;overflow:hidden;">
+          <tr><td style="padding:25px 36px;border-bottom:1px solid #e9edf4;">
+            <div style="font-size:22px;line-height:28px;font-weight:700;letter-spacing:-0.3px;color:#347fd1;">${safeAppName}</div>
+          </td></tr>
+          <tr><td style="padding:36px;">
+            <h1 style="margin:0 0 22px;font-size:25px;line-height:32px;font-weight:700;color:#172338;">${safeHeading}</h1>
+            <p style="margin:0 0 16px;font-size:16px;line-height:25px;color:#344156;">Hello ${safeName},</p>
+            <p style="margin:0;font-size:16px;line-height:25px;color:#344156;">${safeMessage}</p>
+          </td></tr>
+          <tr><td style="padding:18px 36px;background-color:#f8f9fc;border-top:1px solid #e9edf4;">
+            <p style="margin:0;font-size:12px;line-height:18px;color:#7b8494;">This is an automated message from ${safeAppName}.</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+    try {
+      await this.getTransporter().sendMail({
+        from: this.getFrom(),
+        to: options.to,
+        subject: options.subject,
+        text,
+        html,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Could not send transactional email (${options.subject}).`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      throw new Error('Transactional email delivery failed.', { cause: error });
+    }
+  }
 }

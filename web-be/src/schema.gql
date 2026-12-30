@@ -133,6 +133,7 @@ type BlogPage {
   imageUrl: String
   images: [BlogPageImage!]!
   landscape43Url: String
+  navigationOrder: Int!
   parent: BlogPage
   parentId: ID
   path: String!
@@ -141,6 +142,7 @@ type BlogPage {
   seoDescription: String
   seoImageUrl: String
   seoTitle: String
+  showInNavigation: Boolean!
   slug: String!
   squareUrl: String
   status: String!
@@ -155,10 +157,12 @@ type BlogPage {
 input BlogPageCreateInput {
   content: String!
   imageAlt: String
+  navigationOrder: Int
   parentId: ID
   publishedAt: DateTime
   seoDescription: String
   seoTitle: String
+  showInNavigation: Boolean
   slug: String
   status: String = "draft"
   title: String!
@@ -205,10 +209,12 @@ type BlogPagePaginationResponse {
 input BlogPageUpdateInput {
   content: String
   imageAlt: String
+  navigationOrder: Int
   parentId: ID
   publishedAt: DateTime
   seoDescription: String
   seoTitle: String
+  showInNavigation: Boolean
   slug: String
   status: String
   title: String
@@ -359,6 +365,59 @@ type BlogTagPaginationResponse {
 input BlogTagUpdateInput {
   name: String
   slug: String
+}
+
+type ContactSubmission {
+  attachmentDownloadUrl: String
+  attachmentFileName: String
+  attachmentMimeType: String
+  attachmentSizeBytes: Float
+  createdAt: DateTime!
+  id: ID!
+  message: String!
+  repliedAt: DateTime
+  repliedByUserId: ID
+  replyBody: String
+  replyEmailStatus: String
+  subject: String!
+  submitterEmail: String!
+  submitterName: String!
+  tenantId: ID!
+}
+
+type ContactSubmissionAttachmentLimits {
+  maxBytes: Float!
+  maxCount: Int!
+}
+
+input ContactSubmissionCreateInput {
+  companyWebsite: String
+  message: String!
+  subject: String!
+  submitterEmail: String!
+  submitterName: String!
+  tenantCode: String!
+}
+
+input ContactSubmissionPaginationInput {
+  limit: Int = 10
+  page: Int = 1
+  search: String
+}
+
+type ContactSubmissionPaginationResponse {
+  data: [ContactSubmission!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+input ContactSubmissionReplyInput {
+  id: ID!
+  replyBody: String!
 }
 
 """
@@ -685,6 +744,9 @@ type Mutation {
   blogTagsCreate(blogTagCreateInput: BlogTagCreateInput!): BlogTag!
   blogTagsDelete(id: ID!): Boolean!
   blogTagsUpdate(blogTagUpdateInput: BlogTagUpdateInput!, id: ID!): BlogTag
+  contactSubmissionsCreate(contactSubmissionCreateInput: ContactSubmissionCreateInput!, file: Upload): ContactSubmission!
+  contactSubmissionsDelete(id: String!): Boolean!
+  contactSubmissionsReply(contactSubmissionReplyInput: ContactSubmissionReplyInput!): ContactSubmission!
 
   """Hapus riwayat completed/failed pada queue yang dipilih (whitelist)."""
   jobQueueClearHistory(queueName: String!): Int!
@@ -852,6 +914,28 @@ type PublicBlogCategoryCount {
   name: String!
 }
 
+type PublicBlogPageDetail {
+  content: String!
+  id: ID!
+  imageAlt: String
+  imageUrl: String
+  landscape43Url: String
+  path: String!
+  publishedAt: DateTime
+  seoDescription: String
+  seoTitle: String
+  thumbnailUrl: String
+  title: String!
+  updatedAt: DateTime!
+}
+
+type PublicBlogPageNavItem {
+  id: ID!
+  navigationOrder: Int!
+  path: String!
+  title: String!
+}
+
 type PublicBlogPostPaginationResponse {
   categories: [PublicBlogCategoryCount!]!
   data: [PublicBlogPostSummary!]!
@@ -906,6 +990,9 @@ enum PublicSocialPlatform {
 type PublicTenantBranding {
   faviconRenditions: [TenantFaviconRendition!]!
   logoUrl: String
+  publicContactAddress: String
+  publicContactEmail: String
+  publicContactPhone: String
   siteDescription: String
   siteName: String!
   socialProfiles: [PublicTenantSocialProfile!]!
@@ -933,6 +1020,8 @@ type Query {
   blogPagesFindAccess: Boolean!
   blogPagesFindAllPaginated(paginationInput: BlogPagePaginationInput): BlogPagePaginationResponse!
   blogPagesFindOne(id: ID!, isDeleted: Boolean = false): BlogPage
+  blogPagesFindPublicPublishedByPath(path: String!, tenantCode: String!): PublicBlogPageDetail
+  blogPagesFindPublicPublishedNavigation(tenantCode: String!): [PublicBlogPageNavItem!]!
   blogPostsFindAccess: Boolean!
   blogPostsFindAllPaginated(paginationInput: BlogPostPaginationInput): BlogPostPaginationResponse!
   blogPostsFindOne(id: ID!, isDeleted: Boolean = false): BlogPost
@@ -940,6 +1029,9 @@ type Query {
   blogPostsFindPublicPublishedPaginated(categoryName: String, limit: Int! = 10, page: Int! = 1, search: String, tenantCode: String!): PublicBlogPostPaginationResponse!
   blogTagsFindAllPaginated(paginationInput: BlogTagPaginationInput): BlogTagPaginationResponse!
   blogTagsFindOne(id: ID!): BlogTag
+  contactSubmissionsAttachmentLimits: ContactSubmissionAttachmentLimits!
+  contactSubmissionsFindAllPaginated(paginationInput: ContactSubmissionPaginationInput): ContactSubmissionPaginationResponse!
+  contactSubmissionsFindOne(id: ID!): ContactSubmission
 
   """
   Statistik, jadwal repeat/cron, current jobs waiting/active, dan riwayat job completed/failed untuk satu queue.
@@ -1069,6 +1161,9 @@ type Tenant {
   id: ID!
   logoUrl: String
   name: String!
+  publicContactAddress: String
+  publicContactEmail: String
+  publicContactPhone: String
   siteDescription: String
   siteFacebookHandle: String
   siteInstagramHandle: String
@@ -1111,6 +1206,9 @@ input TenantUpdateInput {
   address: String
   description: String
   name: String
+  publicContactAddress: String
+  publicContactEmail: String
+  publicContactPhone: String
   siteDescription: String
   siteFacebookHandle: String
   siteInstagramHandle: String

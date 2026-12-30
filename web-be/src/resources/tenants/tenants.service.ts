@@ -122,6 +122,9 @@ export class TenantsService {
       logoUrl: tenant.logoUrl,
       faviconRenditions: tenant.faviconRenditions ?? [],
       socialProfiles,
+      publicContactPhone: tenant.publicContactPhone?.trim() || null,
+      publicContactEmail: tenant.publicContactEmail?.trim() || null,
+      publicContactAddress: tenant.publicContactAddress?.trim() || null,
     };
   }
 
@@ -167,7 +170,14 @@ export class TenantsService {
   }
 
   private normalizeBranding(data: Partial<Tenant>): void {
-    for (const key of ['siteName', 'siteDescription', 'logoUrl'] as const) {
+    for (const key of [
+      'siteName',
+      'siteDescription',
+      'logoUrl',
+      'publicContactPhone',
+      'publicContactEmail',
+      'publicContactAddress',
+    ] as const) {
       if (data[key] !== undefined) data[key] = String(data[key] ?? '').trim() || null;
     }
     const socialFields: Array<{ field: keyof Tenant; platform: SocialPlatform }> = [

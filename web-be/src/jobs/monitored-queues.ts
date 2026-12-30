@@ -11,6 +11,7 @@ export const MONITORED_JOB_QUEUE_NAMES = [
   'blog-page-image-generate',
   'tenant-brand-logo-generate',
   'email-delivery',
+  'contact-reply-delivery',
 ] as const;
 
 export type MonitoredJobQueueName = (typeof MONITORED_JOB_QUEUE_NAMES)[number];

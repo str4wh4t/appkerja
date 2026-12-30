@@ -21,4 +21,13 @@ export class PublicTenantBranding {
 
   @Field(() => [PublicTenantSocialProfile])
   socialProfiles: PublicTenantSocialProfile[];
+
+  @Field(() => String, { nullable: true })
+  publicContactPhone: string | null;
+
+  @Field(() => String, { nullable: true })
+  publicContactEmail: string | null;
+
+  @Field(() => String, { nullable: true })
+  publicContactAddress: string | null;
 }
