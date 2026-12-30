@@ -3,7 +3,7 @@
   "site.description": "Blog de {name}: guías prácticas, notas de lo que voy aprendiendo y alguna que otra historia.",
   "nav.home": "Inicio",
   "nav.posts": "Artículos",
-  "nav.blogs": "Blogs",
+  "nav.blogs": "Blog",
   "nav.about": "Sobre mí",
   "nav.projects": "Proyectos",
   "nav.brandHome": "Inicio de {site}",

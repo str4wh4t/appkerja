@@ -9,7 +9,7 @@ import {
 import { ref, onMounted, onUnmounted } from "vue";
 import { getHeaderConfig } from "../../config";
 import { initTheme, toggleTheme } from "../../scripts/theme";
-const props = defineProps<{ pathname: string; lang: Language }>();
+const props = defineProps<{ pathname: string; lang: Language; brandName: string; logoUrl: string | null }>();
 const t = useTranslations(props.lang);
 const headerConfig = getHeaderConfig(props.lang);
 const isBlogPostsSection = props.pathname === "/blog/posts/" || props.pathname.startsWith("/blog/posts/");
@@ -20,7 +20,7 @@ const searchLabel = isBlogPostsIndex ? t("nav.searchBlogs") : t("nav.search");
 const searchHint = isBlogPostsIndex ? t("nav.searchBlogsHint") : t("nav.searchHint");
 const home = localizePath(props.lang, "/");
 // Highlight any "0" in the logo text (e.g. a name like "r0ot").
-const brandParts = headerConfig.title.split(/(0)/).filter(Boolean);
+const brandParts = props.brandName.split(/(0)/).filter(Boolean);
 const otherLanguage = languages.find((value) => value !== props.lang)!;
 const otherLanguageUrl = localizePath(
   otherLanguage,
@@ -65,8 +65,8 @@ onUnmounted(() => {
       <a
         :href="home"
         class="brand"
-        :aria-label="t('nav.brandHome', { site: headerConfig.title })"
-        ><template v-for="(part, index) in brandParts" :key="index"
+        :aria-label="t('nav.brandHome', { site: brandName })"
+        ><img v-if="logoUrl" class="brand-logo" :src="logoUrl" :alt="brandName" width="48" height="48" /><template v-else v-for="(part, index) in brandParts" :key="index"
           ><span v-if="part === '0'" class="brand-zero">0</span
           ><template v-else>{{ part }}</template></template
         ></a
@@ -158,12 +158,15 @@ onUnmounted(() => {
   width: 100%;
 }
 .brand {
+  display: flex;
+  align-items: center;
   grid-column: 1;
   justify-self: start;
   font-size: 19px;
   font-weight: 600;
   white-space: nowrap;
 }
+.brand-logo { width: 32px; height: 32px; flex: 0 0 auto; object-fit: contain; border-radius: 4px; }
 nav {
   grid-column: 2;
   display: flex;

@@ -4,13 +4,30 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 type PublicBlogPost = {
   id: string;
   title: string;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   slug: string;
   featured: boolean;
   excerpt?: string | null;
   authorName?: string | null;
+  authorDisplayName?: string | null;
+  authorProfileUrl?: string | null;
+  authorInstagramUrl?: string | null;
+  authorXUrl?: string | null;
+  authorFacebookUrl?: string | null;
+  authorYouTubeUrl?: string | null;
+  authorTikTokUrl?: string | null;
   publishedAt?: string | null;
+  updatedAt?: string | null;
+  imageAlt?: string | null;
   thumbnailUrl?: string | null;
   imageUrl?: string | null;
+  seoImageUrl?: string | null;
+  youtubeUrl?: string | null;
+  squareUrl?: string | null;
+  portraitUrl?: string | null;
+  storyUrl?: string | null;
+  landscape43Url?: string | null;
   categoryName?: string | null;
   tags?: string[];
   content?: string | null;
@@ -18,6 +35,7 @@ type PublicBlogPost = {
 
 const props = defineProps<{ endpoint: string; tenantCode: string }>();
 const rows = ref<PublicBlogPost[]>([]);
+const archivePosts = ref<PublicBlogPost[]>([]);
 const relatedPosts = ref<PublicBlogPost[]>([]);
 const detail = ref<PublicBlogPost | null>(null);
 const requestedSlug = ref("");
@@ -26,12 +44,34 @@ const total = ref(0);
 const page = ref(1);
 const category = ref("");
 const loading = ref(true);
+const archiveLoading = ref(true);
 const error = ref(false);
 const query = ref("");
 const pageSize = 10;
 const blogPostsPath = "/blog/posts/";
 const blogPostPath = (slug: string) => `${blogPostsPath}${encodeURIComponent(slug)}/`;
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
+const recentPosts = computed(() => archivePosts.value.slice(0, 4));
+const archive = computed(() => {
+  const counts = new Map<string, number>();
+  for (const post of archivePosts.value) {
+    if (post.publishedAt) {
+      const month = post.publishedAt.slice(0, 7);
+      counts.set(month, (counts.get(month) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()].map(([month, count]) => ({ month, count }));
+});
+const popularTags = computed(() => {
+  const counts = new Map<string, number>();
+  for (const post of archivePosts.value) {
+    for (const tag of post.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b))
+    .slice(0, 12)
+    .map(([name, count]) => ({ name, count }));
+});
 const detailHtml = computed(() => renderBlogContent(detail.value?.content));
 const detailHeadings = computed(() => getBlogHeadings(detail.value?.content));
 const adjacentPosts = computed(() => {
@@ -41,7 +81,17 @@ const adjacentPosts = computed(() => {
     older: index >= 0 ? relatedPosts.value[index + 1] ?? null : null,
   };
 });
-const authorInitials = computed(() => (detail.value?.authorName || "AppKerja").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join(""));
+const authorInitials = computed(() => (detail.value?.authorDisplayName || detail.value?.authorName || "Author").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join(""));
+const authorSocialLinks = computed<{ label: string; url: string }[]>(() => {
+  const candidates: [string, string | null | undefined][] = [
+    ["Instagram", detail.value?.authorInstagramUrl],
+    ["X", detail.value?.authorXUrl],
+    ["Facebook", detail.value?.authorFacebookUrl],
+    ["YouTube", detail.value?.authorYouTubeUrl],
+    ["TikTok", detail.value?.authorTikTokUrl],
+  ];
+  return candidates.flatMap(([label, url]) => (url ? [{ label, url }] : []));
+});
 const metadataSelectors = [
   'meta[name="description"]',
   'meta[property="og:title"]',
@@ -49,6 +99,10 @@ const metadataSelectors = [
   'meta[property="og:url"]',
   'meta[name="twitter:title"]',
   'meta[name="twitter:description"]',
+  'meta[property="og:image"]',
+  'meta[property="og:image:alt"]',
+  'meta[name="twitter:image"]',
+  'meta[name="twitter:image:alt"]',
   'link[rel="canonical"]',
 ];
 let initialMetadata = new Map<string, string | null>();
@@ -72,9 +126,9 @@ function updatePageMetadata(post: PublicBlogPost | null) {
     }
     return;
   }
-  const suffix = document.title.split(" · ").slice(1).join(" · ") || "Grimorio";
-  const title = `${post.title} · ${suffix}`;
-  const description = post.excerpt || post.title;
+  const suffix = document.title.split(" · ").slice(1).join(" · ") || "AppKerja";
+  const title = `${post.seoTitle || post.title} · ${suffix}`;
+  const description = post.seoDescription || post.excerpt || post.title;
   document.title = title;
   for (const [selector, value] of [
     ['meta[name="description"]', description],
@@ -83,6 +137,10 @@ function updatePageMetadata(post: PublicBlogPost | null) {
     ['meta[property="og:url"]', window.location.href],
     ['meta[name="twitter:title"]', title],
     ['meta[name="twitter:description"]', description],
+    ['meta[property="og:image"]', post.seoImageUrl || post.youtubeUrl || post.imageUrl || post.thumbnailUrl || ""],
+    ['meta[property="og:image:alt"]', post.imageAlt || post.title],
+    ['meta[name="twitter:image"]', post.seoImageUrl || post.youtubeUrl || post.imageUrl || post.thumbnailUrl || ""],
+    ['meta[name="twitter:image:alt"]', post.imageAlt || post.title],
     ['link[rel="canonical"]', window.location.href],
   ]) {
     const element = document.head.querySelector(selector);
@@ -177,7 +235,7 @@ async function loadPage(nextPage = 1) {
       body: JSON.stringify({
         query: `query PublicBlogPosts($tenantCode: String!, $page: Int!, $limit: Int!, $search: String, $categoryName: String) {
           blogPostsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit, search: $search, categoryName: $categoryName) {
-            data { id title slug featured excerpt publishedAt thumbnailUrl imageUrl categoryName tags }
+            data { id title seoTitle seoDescription slug featured excerpt authorName authorDisplayName authorProfileUrl authorInstagramUrl authorXUrl authorFacebookUrl authorYouTubeUrl authorTikTokUrl publishedAt updatedAt imageAlt thumbnailUrl imageUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url categoryName tags }
             categories { name count }
             total page totalPages
           }
@@ -202,6 +260,57 @@ async function loadPage(nextPage = 1) {
   }
 }
 
+async function loadArchiveData() {
+  archiveLoading.value = true;
+  try {
+    const fetchArchivePage = async (archivePage: number) => {
+      const response = await fetch(props.endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          query: `query PublicBlogArchive($tenantCode: String!, $page: Int!, $limit: Int!) {
+            blogPostsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit) {
+              data { id title slug excerpt publishedAt imageAlt thumbnailUrl imageUrl squareUrl tags }
+              totalPages
+            }
+          }`,
+          variables: { tenantCode: props.tenantCode, page: archivePage, limit: 50 },
+        }),
+      });
+      if (!response.ok) throw new Error("Blog archive request failed");
+      const result = await response.json();
+      if (result.errors?.length) throw new Error("Blog archive request failed");
+      return result.data.blogPostsFindPublicPublishedPaginated;
+    };
+    const first = await fetchArchivePage(1);
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, index) => fetchArchivePage(index + 2)),
+    );
+    archivePosts.value = [first, ...rest].flatMap((page) => page.data);
+  } catch {
+    archivePosts.value = [];
+  } finally {
+    archiveLoading.value = false;
+  }
+}
+
+function monthLabel(month: string) {
+  return new Intl.DateTimeFormat("en", { year: "numeric", month: "long" }).format(new Date(`${month}-01T00:00:00`));
+}
+
+function excerptPreview(value?: string | null) {
+  const words = value?.trim().split(/\s+/).filter(Boolean) ?? [];
+  return words.length > 50 ? `${words.slice(0, 50).join(" ")}…` : words.join(" ");
+}
+
+function selectTag(tag: string) {
+  query.value = tag;
+  const url = new URL(window.location.href);
+  url.searchParams.set("q", tag);
+  window.history.pushState({}, "", url);
+  void loadPage(1);
+}
+
 async function loadDetail(slug: string) {
   document.body.classList.add("blog-detail-active");
   requestedSlug.value = slug;
@@ -215,7 +324,7 @@ async function loadDetail(slug: string) {
       body: JSON.stringify({
         query: `query PublicBlogPostDetail($tenantCode: String!, $slug: String!) {
           blogPostsFindPublicPublishedBySlug(tenantCode: $tenantCode, slug: $slug) {
-            id title slug featured excerpt content authorName publishedAt thumbnailUrl imageUrl categoryName tags
+            id title seoTitle seoDescription slug featured excerpt content authorName authorDisplayName authorProfileUrl authorInstagramUrl authorXUrl authorFacebookUrl authorYouTubeUrl authorTikTokUrl publishedAt updatedAt imageAlt thumbnailUrl imageUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url categoryName tags
           }
         }`,
         variables: { tenantCode: props.tenantCode, slug },
@@ -312,6 +421,7 @@ onMounted(() => {
     query.value = params.get("q") ?? "";
     void loadPage();
   }
+  void loadArchiveData();
   window.addEventListener("site:blog-search-select", selectSearchResult);
   window.addEventListener("popstate", syncRoute);
 });
@@ -323,27 +433,41 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="app-blog-feed" aria-live="polite">
-    <template v-if="!requestedSlug">
-      <div class="feed-title">
-        <h2>Latest posts</h2>
-        <span class="feed-count">{{ total }} {{ total === 1 ? "post" : "posts" }}</span>
-      </div>
-
-      <div class="feed-tabs" aria-label="Blog categories">
-        <button :class="{ selected: !category }" :aria-pressed="!category" @click='selectCategory("")'>
-          All blogs <span>{{ categories.reduce((sum, item) => sum + item.count, 0) }}</span>
-        </button>
-        <button v-for="item in categories" :key="item.name" :class="{ selected: category === item.name }" :aria-pressed="category === item.name" @click="selectCategory(item.name)">
-          {{ item.name }} <span>{{ item.count }}</span>
-        </button>
-      </div>
-
+  <div class="blog-page" :class="{ 'detail-page': requestedSlug }">
+    <div v-if="!requestedSlug" class="blog-search-row">
       <button class="archive-search" type="button" @click="openSearch">
         <span class="icon-[lucide--search]" aria-hidden="true"></span>
-        <span class="search-label">Search blogs, categories, or tags…</span>
+        <span class="search-label">Search posts, categories, or tags…</span>
         <kbd>⌘ K</kbd>
       </button>
+    </div>
+
+    <div class="blog-page-layout" :class="{ 'detail-mode': requestedSlug }">
+    <aside v-if="!requestedSlug" class="blog-data-sidebar">
+      <section class="blog-data-panel card">
+        <h2><span class="icon-[lucide--folder]" aria-hidden="true"></span>Categories</h2>
+        <ul>
+          <li v-for="item in categories" :key="item.name"><button type="button" @click="selectCategory(item.name)"><span>{{ item.name }}</span><span>{{ item.count }}</span></button></li>
+          <li v-if="!categories.length" class="sidebar-empty">{{ loading ? "Loading categories…" : "No categories yet." }}</li>
+        </ul>
+      </section>
+      <section class="blog-data-panel card">
+        <h2><span class="icon-[lucide--hash]" aria-hidden="true"></span>Tags</h2>
+        <div v-if="popularTags.length" class="sidebar-tags">
+          <button v-for="tag in popularTags" :key="tag.name" type="button" @click="selectTag(tag.name)">{{ tag.name }}</button>
+        </div>
+        <p v-else class="sidebar-empty">{{ archiveLoading ? "Loading tags…" : "No tags yet." }}</p>
+      </section>
+    </aside>
+
+    <section class="app-blog-feed" aria-live="polite">
+    <template v-if="!requestedSlug">
+      <div class="feed-title">
+        <div>
+          <span class="feed-eyebrow">From the blog</span>
+          <h2>Latest posts</h2>
+        </div>
+      </div>
     </template>
 
     <p v-if="loading" class="state card">Loading posts…</p>
@@ -375,11 +499,17 @@ onUnmounted(() => {
           <div class="detail-meta">
             <span class="author-avatar" aria-hidden="true">{{ authorInitials }}</span>
             <div class="detail-author">
-              <span>{{ detail.authorName || "AppKerja" }}</span>
+            <a v-if="detail.authorProfileUrl" :href="detail.authorProfileUrl" target="_blank" rel="noopener noreferrer">{{ detail.authorDisplayName || detail.authorName || "Author" }}</a>
+            <span v-else>{{ detail.authorDisplayName || detail.authorName || "Author" }}</span>
               <time v-if="detail.publishedAt" :datetime="detail.publishedAt">{{ formatDate(detail.publishedAt) }}</time>
             </div>
           </div>
-          <img v-if="detail.imageUrl || detail.thumbnailUrl" class="detail-image" :src="detail.imageUrl || detail.thumbnailUrl || ''" :alt="detail.title" />
+          <picture v-if="detail.imageUrl || detail.thumbnailUrl" class="detail-image-frame">
+            <source v-if="detail.squareUrl" media="(max-width: 640px)" :srcset="detail.squareUrl" />
+            <source v-if="detail.landscape43Url" media="(max-width: 1100px)" :srcset="detail.landscape43Url" />
+            <source v-if="detail.youtubeUrl || detail.seoImageUrl" :srcset="detail.youtubeUrl || detail.seoImageUrl || undefined" />
+            <img class="detail-image" :src="detail.imageUrl || detail.thumbnailUrl || ''" :alt="detail.imageAlt || detail.title" />
+          </picture>
           <div v-else class="detail-image detail-image-placeholder" aria-hidden="true">
             <span class="icon-[lucide--image]"></span>
           </div>
@@ -399,8 +529,11 @@ onUnmounted(() => {
         <div class="author-note">
           <span class="author-avatar large" aria-hidden="true">{{ authorInitials }}</span>
           <div>
-            <strong>{{ detail.authorName || "AppKerja" }}</strong>
+            <strong>{{ detail.authorDisplayName || detail.authorName || "Author" }}</strong>
             <p>Author</p>
+            <div v-if="authorSocialLinks.length" class="author-social-links">
+              <a v-for="item in authorSocialLinks" :key="item.label" :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.label }}</a>
+            </div>
           </div>
         </div>
         <nav v-if="adjacentPosts.newer || adjacentPosts.older" class="adjacent-blogs" aria-label="More posts">
@@ -434,12 +567,15 @@ onUnmounted(() => {
     </div>
     <div v-else-if="!rows.length" class="state card">
       <h3>{{ query ? "No matching posts" : "No published posts yet" }}</h3>
-      <p>{{ query ? "Try another keyword." : "Published AppKerja posts will appear here." }}</p>
+      <p>{{ query ? "Try another keyword." : "Published posts will appear here." }}</p>
     </div>
     <div v-else class="post-list">
       <a v-for="post in rows" :key="post.id" class="post-card card" :href="blogPostPath(post.slug)" @click.prevent="openDetail(post)">
         <div v-if="post.thumbnailUrl || post.imageUrl" class="cover-link">
-          <img class="cover-img" :src="post.thumbnailUrl || post.imageUrl || ''" :alt="post.title" width="600" height="315" loading="lazy" />
+          <picture>
+            <source v-if="post.landscape43Url" media="(min-width: 900px)" :srcset="post.landscape43Url" />
+            <img class="cover-img" :src="post.thumbnailUrl || post.imageUrl || ''" :alt="post.imageAlt || post.title" width="600" height="315" loading="lazy" />
+          </picture>
         </div>
         <div v-else class="cover-link cover-placeholder" aria-hidden="true">
           <span class="icon-[lucide--image]"></span>
@@ -465,21 +601,74 @@ onUnmounted(() => {
       <span>Page {{ page }} of {{ totalPages }}</span>
       <button :disabled="page >= totalPages" aria-label="Next page" @click="loadPage(page + 1)"><span class="icon-[lucide--chevron-right]"></span></button>
     </nav>
-  </section>
+    </section>
+
+    <aside v-if="!requestedSlug" class="blog-data-sidebar">
+      <section class="blog-data-panel card">
+        <h2><span class="icon-[lucide--clock]" aria-hidden="true"></span>Recent</h2>
+        <ol class="sidebar-recent">
+          <li v-for="post in recentPosts" :key="post.id">
+            <a :href="blogPostPath(post.slug)" @click.prevent="openDetail(post)">
+              <span class="recent-thumb">
+                <img v-if="post.squareUrl || post.thumbnailUrl || post.imageUrl" :src="post.squareUrl || post.thumbnailUrl || post.imageUrl || ''" :alt="post.imageAlt || post.title" width="64" height="64" loading="lazy" />
+                <span v-else class="icon-[lucide--image]" aria-hidden="true"></span>
+              </span>
+              <span class="recent-copy">
+                <strong>{{ post.title }}</strong>
+                <span v-if="post.excerpt" class="recent-excerpt">{{ excerptPreview(post.excerpt) }}</span>
+                <time v-if="post.publishedAt">{{ formatDate(post.publishedAt) }}</time>
+              </span>
+            </a>
+          </li>
+          <li v-if="!recentPosts.length" class="sidebar-empty">{{ archiveLoading ? "Loading recent posts…" : "No recent posts." }}</li>
+        </ol>
+      </section>
+      <section class="blog-data-panel card">
+        <h2><span class="icon-[lucide--calendar-days]" aria-hidden="true"></span>Archive</h2>
+        <ul class="sidebar-archive">
+          <li v-for="item in archive" :key="item.month"><span>{{ monthLabel(item.month) }}</span></li>
+          <li v-if="!archive.length" class="sidebar-empty">{{ archiveLoading ? "Loading archive…" : "No archive yet." }}</li>
+        </ul>
+      </section>
+    </aside>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.blog-page { display: flex; flex-direction: column; gap: 24px; }
+.blog-page.detail-page { gap: 0; }
+.blog-search-row { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) minmax(170px, 220px); gap: 22px; }
+.blog-search-row .archive-search { grid-column: 2; margin: 0; }
+.blog-page-layout { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) minmax(170px, 220px); align-items: start; gap: 22px; }
+.blog-page-layout.detail-mode { display: block; }
+.blog-data-sidebar { display: flex; flex-direction: column; gap: 16px; }
+.blog-data-panel { padding: 18px; }
+.blog-data-panel h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 17px; }
+.blog-data-panel h2 > span { color: var(--accent); }
+.blog-data-panel ul, .blog-data-panel ol { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.blog-data-panel li > button, .sidebar-archive li { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; }
+.sidebar-archive li { font-weight: 600; }
+.blog-data-panel li > button { cursor: pointer; }
+.blog-data-panel li > button span:last-child, .sidebar-archive li span:last-child { color: var(--muted); font-size: 13px; }
+.sidebar-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.sidebar-tags button { padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.sidebar-recent li a { display: flex; align-items: flex-start; gap: 10px; color: var(--text); text-decoration: none; }
+.recent-thumb { display: grid; width: 52px; height: 52px; flex: 0 0 52px; overflow: hidden; place-items: center; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-soft); color: var(--muted); }
+.recent-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.recent-thumb > span { font-size: 20px; }
+.recent-copy { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.sidebar-recent li a strong { font-size: 14px; line-height: 1.4; }
+.recent-excerpt { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.sidebar-recent li a time { color: var(--muted); font-size: 12px; }
+.sidebar-empty { color: var(--muted); font-size: 13px; }
 .app-blog-feed { display: flex; flex-direction: column; gap: 0; }
 .state { padding: 22px; }
 .state h3 { margin: 5px 0; font-size: 22px; }
 .state p { margin: 0 0 14px; color: var(--muted); }
-.feed-title { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 10px; }
-.feed-title h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.3; }
-.feed-count { color: var(--muted); font-size: 14px; }
-.feed-tabs { display: flex; gap: 22px; align-items: center; margin-bottom: 18px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.feed-tabs button { display: flex; align-items: center; gap: 6px; padding: 8px 0; margin-bottom: -1px; color: var(--muted); font-size: 15px; background: transparent; border: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
-.feed-tabs button.selected { color: var(--text); font-weight: 500; border-bottom-color: var(--accent); }
-.feed-tabs button > span { color: var(--muted); font-size: 13px; }
+.feed-title { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 0 0 13px; }
+.feed-eyebrow { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.feed-title h2 { margin: 2px 0 0; font-size: 25px; line-height: 1.2; }
 .archive-search { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--muted); text-align: left; font: inherit; cursor: text; }
 .archive-search:hover { border-color: var(--line-strong); }
 .search-label { flex: 1; }
@@ -512,7 +701,8 @@ onUnmounted(() => {
 .detail-author { display: flex; flex-direction: column; gap: 2px; }
 .author-avatar { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: var(--text); color: var(--card); font-size: 12px; font-weight: 600; }
 .author-avatar.large { width: 52px; height: 52px; font-size: 18px; }
-.detail-image { display: block; width: 100%; height: clamp(220px, 56.25vw, 396px); margin: 26px 0 0; border-radius: 8px; object-fit: cover; }
+.detail-image-frame { display: block; width: 100%; margin: 26px 0 0; }
+.detail-image { display: block; width: 100%; height: clamp(220px, 56.25vw, 396px); border-radius: 8px; object-fit: cover; }
 .detail-image-placeholder { display: flex; align-items: center; justify-content: center; height: clamp(220px, 56.25vw, 396px); border: 1px solid var(--line); box-sizing: border-box; background: var(--surface-soft); color: var(--muted); }
 .detail-image-placeholder span { font-size: 48px; }
 .blog-detail-body { margin-top: 32px; color: var(--text); line-height: 1.8; }
@@ -527,6 +717,7 @@ onUnmounted(() => {
 .author-note { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .author-note strong { font-size: 15px; font-weight: 600; }
 .author-note p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.author-social-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 13px; }
 .adjacent-blogs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 20px; }
 .adjacent-blogs a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); text-decoration: none; }
 .adjacent-blogs a:last-child { text-align: right; }
@@ -558,6 +749,13 @@ onUnmounted(() => {
   .mobile-toc a:hover { color: var(--accent); }
 }
 @media (max-width: 760px) {
+  .blog-page { gap: 18px; }
+  .blog-search-row { grid-template-columns: minmax(0, 1fr); }
+  .blog-search-row .archive-search { grid-column: 1; }
+  .blog-page-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .blog-page-layout > .app-blog-feed { order: 1; }
+  .blog-page-layout > .blog-data-sidebar:first-child { order: 2; }
+  .blog-page-layout > .blog-data-sidebar:last-child { order: 3; }
   .blog-detail { padding: 22px 18px; }
   .detail-header h1 { font-size: 26px; }
   .adjacent-blogs { grid-template-columns: 1fr; }

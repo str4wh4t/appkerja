@@ -13,6 +13,7 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:8090}
       PUBLIC_GRAPHQL_ENDPOINT: ${PUBLIC_GRAPHQL_ENDPOINT:-http://localhost:3000/graphql}
       PUBLIC_BLOG_TENANT_CODE: ${PUBLIC_BLOG_TENANT_CODE:-default}
+      GRAPHQL_INTERNAL_ENDPOINT: ${GRAPHQL_INTERNAL_ENDPOINT:-http://appkerja-be-app-dev:3000/graphql}
     networks:
       - app-bridge
 

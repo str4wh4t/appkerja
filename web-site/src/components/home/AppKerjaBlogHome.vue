@@ -5,12 +5,21 @@ import type { Language } from "../../i18n";
 type BlogPost = {
   id: string;
   title: string;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   slug: string;
   featured: boolean;
   excerpt?: string | null;
   publishedAt?: string | null;
   thumbnailUrl?: string | null;
   imageUrl?: string | null;
+  imageAlt?: string | null;
+  seoImageUrl?: string | null;
+  youtubeUrl?: string | null;
+  squareUrl?: string | null;
+  portraitUrl?: string | null;
+  storyUrl?: string | null;
+  landscape43Url?: string | null;
   categoryName?: string | null;
   tags: string[];
 };
@@ -71,7 +80,7 @@ async function fetchPage(page: number): Promise<PostsPage> {
     body: JSON.stringify({
       query: `query HomeBlogPosts($tenantCode: String!, $page: Int!, $limit: Int!) {
         blogPostsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit) {
-          data { id title slug featured excerpt publishedAt thumbnailUrl imageUrl categoryName tags }
+          data { id title seoTitle seoDescription slug featured excerpt publishedAt thumbnailUrl imageUrl imageAlt seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url categoryName tags }
           categories { name count }
           total totalPages
         }
@@ -147,14 +156,12 @@ onMounted(async () => {
         </div>
       </div>
       <a class="hero-visual" :href="postPath(featuredPost.slug)" :aria-label="`Read ${featuredPost.title}`">
-        <img
-          v-if="featuredPost.imageUrl || featuredPost.thumbnailUrl"
-          :src="featuredPost.imageUrl || featuredPost.thumbnailUrl || ''"
-          :alt="featuredPost.title"
-          width="1600"
-          height="900"
-          fetchpriority="high"
-        />
+        <picture v-if="featuredPost.imageUrl || featuredPost.thumbnailUrl">
+          <source v-if="featuredPost.squareUrl" media="(max-width: 640px)" :srcset="featuredPost.squareUrl" />
+          <source v-if="featuredPost.landscape43Url" media="(max-width: 1100px)" :srcset="featuredPost.landscape43Url" />
+          <source v-if="featuredPost.youtubeUrl || featuredPost.seoImageUrl" :srcset="featuredPost.youtubeUrl || featuredPost.seoImageUrl || undefined" />
+          <img :src="featuredPost.imageUrl || featuredPost.thumbnailUrl || ''" :alt="featuredPost.imageAlt || featuredPost.title" width="1600" height="900" fetchpriority="high" />
+        </picture>
         <span v-else class="icon-[lucide--image]" aria-hidden="true"></span>
         <span class="hero-image-shade"></span>
         <span class="hero-image-caption">
@@ -209,7 +216,10 @@ onMounted(async () => {
         <div v-else class="latest-list">
           <a v-for="post in latestPosts" :key="post.id" class="latest-card card" :href="postPath(post.slug)">
             <div class="latest-cover">
-              <img v-if="post.thumbnailUrl || post.imageUrl" :src="post.thumbnailUrl || post.imageUrl || ''" :alt="post.title" width="600" height="315" loading="lazy" />
+              <picture v-if="post.thumbnailUrl || post.imageUrl">
+                <source v-if="post.landscape43Url" media="(min-width: 1100px)" :srcset="post.landscape43Url" />
+                <img :src="post.thumbnailUrl || post.imageUrl || ''" :alt="post.imageAlt || post.title" width="600" height="315" loading="lazy" />
+              </picture>
               <span v-else class="icon-[lucide--image]" aria-hidden="true"></span>
             </div>
             <div class="latest-copy">
@@ -271,7 +281,8 @@ onMounted(async () => {
 .hero-secondary { color: var(--accent-strong); background: transparent; }
 .hero-secondary:hover { background: var(--accent-soft); }
 .hero-visual { position: relative; display: grid; min-height: 0; min-width: 0; aspect-ratio: 1.24; overflow: hidden; place-items: center; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-lg); }
-.hero-visual > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-visual > picture, .hero-visual > picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-visual > picture img { object-fit: cover; }
 .hero-visual > .icon-\[lucide--image\] { color: var(--muted); font-size: 48px; }
 .hero-image-shade { position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, #101827b8); }
 .hero-image-caption { position: absolute; right: 22px; bottom: 18px; left: 22px; display: flex; justify-content: space-between; gap: 14px; color: #fff; font-size: 13px; font-weight: 600; }
@@ -298,7 +309,7 @@ onMounted(async () => {
 .latest-list { display: flex; flex-direction: column; gap: 11px; }
 .latest-card { display: grid; grid-template-columns: minmax(120px, 155px) minmax(0, 1fr); gap: 15px; padding: 10px; }
 .latest-cover { display: grid; min-height: 102px; overflow: hidden; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); }
-.latest-cover img { width: 100%; height: 100%; min-height: 102px; object-fit: cover; }
+.latest-cover picture, .latest-cover img { display: block; width: 100%; height: 100%; min-height: 102px; object-fit: cover; }
 .latest-copy { min-width: 0; align-self: center; }
 .post-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; color: var(--muted); font-size: 12px; }
 .latest-copy h3 { margin: 0; font-size: 17px; line-height: 1.3; }

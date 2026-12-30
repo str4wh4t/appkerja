@@ -7,8 +7,8 @@ import {
   stripLanguage,
   useTranslations,
 } from "../i18n";
-import { getSiteInfo, getPersonalInfo } from "../config";
-import { getShareImage } from "../lib/avatar";
+import { getSiteInfo } from "../config";
+import { getPublicBranding } from "../lib/public-branding";
 import { OG_HEIGHT, OG_WIDTH, ogImagePath } from "../lib/og";
 import "../styles/global.css";
 import "@fontsource-variable/ibm-plex-sans";
@@ -40,11 +40,21 @@ interface Props {
 const lang = getLanguageFromPath(Astro.url.pathname);
 const t = useTranslations(lang);
 const siteInfo = getSiteInfo(lang);
-const personalInfo = getPersonalInfo(lang);
+const tenantBranding = await getPublicBranding();
+const siteName = tenantBranding?.siteName || import.meta.env.PUBLIC_BLOG_TENANT_CODE || "AppKerja";
+const siteDescription = tenantBranding?.siteDescription || siteInfo.description;
+const publicSocialProfiles = tenantBranding?.socialProfiles ?? [];
+const socialIcon: Record<string, string> = {
+  instagram: "icon-[simple-icons--instagram]",
+  x: "icon-[simple-icons--x]",
+  facebook: "icon-[simple-icons--facebook]",
+  youtube: "icon-[simple-icons--youtube]",
+  tiktok: "icon-[simple-icons--tiktok]",
+};
 const basePath = stripLanguage(Astro.url.pathname);
 const {
   title,
-  description = siteInfo.description,
+  description = siteDescription,
   heroTitle,
   home = false,
   article,
@@ -53,16 +63,15 @@ const {
 } = Astro.props;
 const posts = (await getPosts(lang)).map(summarize);
 const pageTitle = title
-  ? `${title} · ${siteInfo.title}`
-  : `${siteInfo.title} · ${siteInfo.titleSuffix}`;
+  ? `${title} · ${siteName}`
+  : `${siteName} · ${siteInfo.titleSuffix}`;
 const canonical = new URL(Astro.url.pathname, siteInfo.url).href;
 const absolute = (path: string) => new URL(path, siteInfo.url).href;
 const homeUrl = absolute(localizePath(lang, "/"));
 const ogImage = absolute(ogImagePath(lang, article?.id));
 const ogImageAlt = title ?? siteInfo.titleSuffix;
-const avatarImage = absolute(await getShareImage());
 
-// One linked graph (https://schema.org) describing the site, its author,
+// One linked graph (https://schema.org) describing the site and its pages,
 // this page, and, on posts, the article and its breadcrumb trail.
 const ids = {
   person: `${absolute("/")}#person`,
@@ -71,22 +80,19 @@ const ids = {
 };
 const graph: Record<string, unknown>[] = [
   {
-    "@type": "Person",
+    "@type": "Organization",
     "@id": ids.person,
-    name: personalInfo.name,
-    alternateName: personalInfo.englishName,
-    jobTitle: personalInfo.role,
-    url: absolute(localizePath(lang, "/about/")),
-    image: avatarImage,
-    sameAs: [personalInfo.github],
+    name: siteName,
+    url: homeUrl,
+    ...(tenantBranding?.logoUrl ? { logo: tenantBranding.logoUrl, image: tenantBranding.logoUrl } : {}),
+    sameAs: publicSocialProfiles.map(({ url }) => url),
   },
   {
     "@type": "WebSite",
     "@id": ids.website,
-    name: siteInfo.title,
-    alternateName: `${siteInfo.title} Blog`,
+    name: siteName,
     url: homeUrl,
-    description: siteInfo.description,
+    description: siteDescription,
     inLanguage: lang,
     publisher: { "@id": ids.person },
   },
@@ -122,9 +128,9 @@ if (article) {
       dateModified: article.modified.toISOString(),
       author: {
         "@id": ids.person,
-        "@type": "Person",
-        name: personalInfo.name,
-        url: absolute(localizePath(lang, "/about/")),
+        "@type": "Organization",
+        name: siteName,
+        url: homeUrl,
       },
       publisher: { "@id": ids.person },
       inLanguage: lang,
@@ -166,13 +172,15 @@ const jsonLd = JSON.stringify({
       type="font/woff2"
       crossorigin
     />
-    <link rel="icon" href={siteInfo.favicon} sizes="32x32" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
+    {tenantBranding?.faviconRenditions?.map((rendition) => (
+      <link rel="icon" type="image/png" sizes={`${rendition.size}x${rendition.size}`} href={rendition.url} />
+    ))}
+    {tenantBranding?.faviconRenditions?.find(({ size }) => size === 180) && (
+      <link rel="apple-touch-icon" href={tenantBranding.faviconRenditions.find(({ size }) => size === 180)?.url} />
+    )}
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={description} />
-    <meta name="author" content={personalInfo.name} />
+    <meta name="author" content={siteName} />
     <meta
       name="robots"
       content={
@@ -208,7 +216,7 @@ const jsonLd = JSON.stringify({
       />
     )}
     <meta property="og:type" content={article ? "article" : "website"} />
-    <meta property="og:site_name" content={siteInfo.title} />
+    <meta property="og:site_name" content={siteName} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -236,7 +244,7 @@ const jsonLd = JSON.stringify({
           property="article:modified_time"
           content={article.modified.toISOString()}
         />
-        <meta property="article:author" content={personalInfo.github} />
+        <meta property="article:author" content={homeUrl} />
         <meta property="article:section" content={article.section} />
         {article.tags.map((tag) => (
           <meta property="article:tag" content={tag} />
@@ -252,7 +260,7 @@ const jsonLd = JSON.stringify({
     <link
       rel="alternate"
       type="application/rss+xml"
-      title={`${siteInfo.title} RSS`}
+      title={`${siteName} RSS`}
       href={absolute(localizePath(lang, "/rss.xml"))}
     />
     <link rel="sitemap" href="/sitemap-index.xml" />
@@ -276,7 +284,7 @@ const jsonLd = JSON.stringify({
     <a class="skip-link" href="#main-content">
       {t("common.skip")}
     </a>
-    <Navigation pathname={Astro.url.pathname} lang={lang} client:load />
+    <Navigation pathname={Astro.url.pathname} lang={lang} brandName={siteName} logoUrl={tenantBranding?.logoUrl ?? null} client:load />
     <Search
       posts={posts}
       lang={lang}
@@ -296,7 +304,7 @@ const jsonLd = JSON.stringify({
         <section class="footer-cta" aria-labelledby="footer-cta-title">
           <div class="shell footer-cta-inner">
             <h2 id="footer-cta-title">{t("footer.ctaTitle")}</h2>
-            <p>{t("footer.ctaDescription", { name: personalInfo.name })}</p>
+            <p>{t("footer.ctaDescription", { name: siteName })}</p>
             <div class="footer-cta-actions">
               <a class="footer-cta-primary" href={localizePath(lang, "/blog/posts/")}>{t("footer.ctaPrimary")}</a>
               <a class="footer-cta-secondary" href={localizePath(lang, "/about/")}>{t("footer.ctaSecondary")}</a>
@@ -306,13 +314,13 @@ const jsonLd = JSON.stringify({
       )}
       <div class="footer-main">
         <div class="shell footer-grid">
-          <section class="footer-brand" aria-label={personalInfo.englishName}>
-            <a class="footer-brand-name" href={localizePath(lang, "/")}>{personalInfo.englishName}</a>
-            <p>{t("site.description", { name: personalInfo.name })}</p>
+          <section class="footer-brand" aria-label={siteName}>
+            <a class="footer-brand-name" href={localizePath(lang, "/")}>{siteName}</a>
+            <p>{siteDescription}</p>
             <div class="footer-socials">
-              {personalInfo.socialLinks.map((item) => (
-                <a href={item.url} aria-label={item.name} target={item.url.startsWith("http") ? "_blank" : undefined} rel={item.url.startsWith("http") ? "noopener noreferrer" : undefined}>
-                  <span class={item.icon} aria-hidden="true"></span>
+              {publicSocialProfiles.map((profile) => (
+                <a href={profile.url} aria-label={profile.platform} target="_blank" rel="noopener noreferrer">
+                  <span class={socialIcon[profile.platform.toLowerCase()] || "icon-[lucide--link]"} aria-hidden="true"></span>
                 </a>
               ))}
             </div>
@@ -326,16 +334,18 @@ const jsonLd = JSON.stringify({
           <nav class="footer-column" aria-label={t("footer.resources")}>
             <h2>{t("footer.resources")}</h2>
             <a href={localizePath(lang, "/rss.xml")}>{t("common.rss")}</a>
-            <a href={personalInfo.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+            {publicSocialProfiles.map((profile) => (
+              <a href={profile.url} target="_blank" rel="noopener noreferrer">{profile.platform}</a>
+            ))}
           </nav>
           <section class="footer-column footer-contact">
             <h2>{t("footer.about")}</h2>
-            <p>{personalInfo.name}</p>
-            <p>{personalInfo.role}</p>
+            <p>{siteName}</p>
+            {siteDescription && <p>{siteDescription}</p>}
             <a href={localizePath(lang, "/about/")}>{t("common.aboutSite")}</a>
           </section>
           <div class="footer-bottom">
-            <span>© {new Date().getFullYear()} {personalInfo.englishName}</span>
+            <span>© {new Date().getFullYear()} {siteName}</span>
             <span>{t("footer.rights")}</span>
           </div>
         </div>

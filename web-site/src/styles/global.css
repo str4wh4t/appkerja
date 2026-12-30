@@ -143,6 +143,12 @@ button:disabled {
   padding-top: 28px;
   padding-bottom: 56px;
 }
+.cms-blog-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cms-blog-grid > .page-content {
+  min-width: 0;
+}
 .left-sidebar,
 .right-sidebar {
   display: flex;
