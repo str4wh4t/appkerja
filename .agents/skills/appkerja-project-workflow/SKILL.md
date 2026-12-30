@@ -5,7 +5,13 @@ description: Work on AppKerja across web-be, web-fe, web-site, and other reposit
 
 # AppKerja project workflow
 
-Use this skill for implementation, debugging, review, or documentation work in the AppKerja monorepo, especially when a change crosses service boundaries.
+Use this guide for implementation, debugging, review, or documentation work in the AppKerja monorepo, especially when a change crosses service boundaries. It is provider-neutral Markdown: follow it whether the work is continued with Codex, Gemini, Claude, or another coding agent. Do not assume a proprietary skill loader, tool, or command is available. The repository's root `AGENTS.md` points agents to this file; if the environment has its own instruction mechanism, keep those instructions consistent with this guide.
+
+## Shared source of truth
+
+- `AGENTS.md` defines repository-wide rules. This file defines the cross-service workflow. The README and maintained topic docs in each service define current contracts and implementation details.
+- Before acting on a previous conversation summary, inspect the working tree and current source. Conversation history can explain intent, but it does not replace code or maintained documentation.
+- Keep documentation specific about what is implemented versus planned. Put website-facing missing backend contracts in `web-site/README.md`, then cross-reference them from `web-be/docs/README.md` when useful. Do not describe a planned query or field as available.
 
 ## Start with repository context
 
@@ -51,6 +57,15 @@ Read `web-site/README.md` before changing the Astro website. It is the current s
 - Consume explicit public GraphQL fields and backend-generated public asset URLs. For tenant branding, use the configured tenant selection and public branding query; do not use permission-protected tenant operations.
 - Preserve the separation between tenant social profiles and author social profiles. Use the public URLs returned by the backend where available.
 - Document any unmet backend data/query requirement in `web-site/README.md` with the exact field/behavior needed. Do not update an unrelated backend or site contract speculatively.
+
+### Current public-site decisions
+
+- Tenant branding comes from the explicit public branding query selected by one configured tenant code. Use the returned stable public asset URLs; do not expose object keys or rely on expiring presigned URLs for statically rendered assets.
+- Published post listings and details consume the public BE contract. Keep homepage and `/blog/posts/` backed by the same published-post source. Build-time aggregates are acceptable when they can be derived from the complete published listing; do not add a BE aggregate only to duplicate that data.
+- Blog navigation is labeled **Blog**. The intended navbar order is Home, published BE pages selected for navigation, Blog, then Contact Us. Until the BE public CMS-page query and navigation flags/order exist, do not pretend static Astro pages are BE-managed.
+- Blog listing layout keeps search in its own centered row above the “From the blog” / “Latest posts” heading. Keep the heading treatment consistent between homepage and blog archive, with no category tabs or total-post count. Recent-post cards use square image renditions and excerpts capped at 50 words; archive month labels are bold. Check the current UI and `web-site/README.md` before changing these details.
+- Contact details and message submission are separate optional Contact Us capabilities. Public contact fields need explicit publication intent. A public form needs tenant-scoped server validation and abuse/rate protection, with the delivery recipient kept private and never supplied by the anonymous request. Agree on delivery/failure behavior before implementing the form.
+- The backend requirements that are not yet part of the public contract (including CMS pages/navigation and Contact Us) are tracked in `web-site/README.md` under “Backend follow-up requirements.” Keep that list aligned with `web-be/docs/README.md`.
 
 ## Other channels
 

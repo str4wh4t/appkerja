@@ -309,7 +309,9 @@ S3_PUBLIC_ASSET_BASE_URL=https://cdn.example.com/appkerja-public-documents
 S3_REGION=us-east-1
 ```
 
-`S3_PUBLIC_ASSET_BASE_URL` harus menunjuk ke root URL yang dapat dibaca publik untuk objek di `S3_PUBLIC_BUCKET`. Backend menambahkan object key ke URL tersebut untuk aset publik (termasuk logo dan favicon tenant); bucket privat tetap memakai presigned URL. Jika variabel ini kosong, semua URL S3 tetap menggunakan presigned URL sesuai TTL `S3_PRESIGNED_EXPIRES_IN_SECONDS`.
+`S3_PUBLIC_ASSET_BASE_URL` harus menunjuk ke root URL bucket `S3_PUBLIC_BUCKET` yang dapat dibaca publik, termasuk nama bucket. Untuk konfigurasi lokal di atas nilainya `http://localhost:9000/appkerja-public-documents`; production memakai root CDN/bucket, misalnya `https://cdn.example.com/appkerja-public-documents`. Backend menambahkan object key ke URL tersebut untuk aset publik (termasuk logo, favicon, dan rendisi blog/page); bucket privat tetap memakai presigned URL. Jika variabel ini kosong, semua URL S3 tetap menggunakan presigned URL sesuai TTL `S3_PRESIGNED_EXPIRES_IN_SECONDS`.
+
+Bucket `appkerja-public-documents` juga perlu kebijakan anonymous download agar URL tersebut dapat dibaca browser. Setelah `mc` dikonfigurasi dengan akun MinIO admin, jalankan `mc anonymous set download <alias>/appkerja-public-documents`. Ini hanya untuk bucket publik; jangan terapkan ke `appkerja-documents` yang menyimpan dokumen privat. Kebijakan bucket berlaku langsung, sedangkan perubahan `S3_PUBLIC_ASSET_BASE_URL` perlu dimuat ulang oleh proses BE.
 
 Compose memakai **profiles** untuk memisahkan dev dan production.
 
@@ -732,7 +734,7 @@ Tabel blog, termasuk hierarki kategori, dibuat oleh `database/migrations/1766400
 - Seeder permissions dan role-permissions menulis katalog ini untuk instalasi baru dan menyiapkan grant blog bagi admin tenant default. Tenant lain dapat diberi izin melalui halaman Assign permissions; menu dan operasi blog akan mengikuti grant pada tenant aktif. Database development yang sudah ada menerima baris katalog dan grant admin lewat SQL, tanpa menjalankan seeder.
 - **Rencana fitur blog yang belum diimplementasikan:** dukung komentar pada konten publik (blog/page), termasuk pengiriman dari website dan aturan moderasi serta visibilitas. Detail model data, izin, tenant scope, dan alur komentar akan dibahas sebelum implementasi.
 
-Kebutuhan lanjutan kontrak untuk website publik dicatat di [web-site/README.md — Backend follow-up requirements](../../web-site/README.md#backend-follow-up-requirements). Bentuk bertipe untuk profil sosial tenant sudah tersedia pada `tenantsFindPublicBranding`. Foto author publik, kontak tenant publik, dan query halaman CMS publik tetap kondisional terhadap fitur situs yang akan memakai datanya; tinjau aturan allowlist, tenant scope, persetujuan publikasi foto, dan URL aset publik sebelum menambah field atau query.
+Kebutuhan lanjutan kontrak untuk website publik dicatat di [web-site/README.md — Backend follow-up requirements](../../web-site/README.md#backend-follow-up-requirements). Bentuk bertipe untuk profil sosial tenant sudah tersedia pada `tenantsFindPublicBranding`. Sebelum website memakai Contact Us, BE perlu mendukung dua kapabilitas yang dapat diaktifkan terpisah: (1) field kontak tenant yang secara eksplisit disetujui untuk publik pada query branding, tanpa membocorkan alamat/email internal; (2) bila formulir pesan dipakai, mutation publik tenant-scoped dengan validasi backend, perlindungan spam/rate, penerima yang dikonfigurasi privat di server, dan perilaku pengiriman serta kegagalan yang jelas. Jangan menerima alamat penerima dari request publik. Query halaman CMS publik dan foto author publik juga tetap kondisional terhadap fitur situs yang memakainya; tinjau allowlist, tenant scope, persetujuan publikasi foto, serta URL aset stabil sebelum menambah field atau query.
 
 ## Blog pages
 

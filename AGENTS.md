@@ -2,6 +2,7 @@
 
 ## Mulai dari sini
 
+- Gunakan `.agents/skills/appkerja-project-workflow/SKILL.md` sebagai panduan proyek lintas kanal. Dokumen ini adalah Markdown standar dan sumber bersama untuk agent apa pun; ikuti juga instruksi khusus yang tersedia di lingkungan agent.
 - Baca `README.md` dan dokumentasi yang relevan dengan perubahan sebelum mengubah kode. Periksa implementasi aktual karena sebagian catatan berisi riwayat sesi atau contoh lama.
 - `web-fe` adalah aplikasi Nuxt 3/Vue 3 dengan Vuetify, Pinia, dan Apollo GraphQL. `web-be` adalah API NestJS/GraphQL dengan TypeORM dan PostgreSQL. `mobile` dan `desktop` adalah direktori kanal lain; periksa isinya sebelum mengasumsikan status implementasinya.
 - Pertahankan perubahan pengguna yang sudah ada. Jangan commit kecuali diminta. Jangan menjalankan seeder atau menghapus `node_modules` kecuali diminta.
