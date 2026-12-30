@@ -255,6 +255,10 @@ Catatan ini untuk melanjutkan blog domain keesokan harinya. Aturan yang sudah be
 
 - Branch kerja `starter`, HEAD `e3d73eb5`. Perubahan Blog belum di-commit.
 - Blog admin ada di `/blog-posts`, `/blog-pages`, `/blog-categories`, dan `/blog-tags`. Rute Posts dan Pages mengikuti nama direktori Nuxt `pages/blog-posts` dan `pages/blog-pages`. Semua memakai tenant aktif dan tampil sesuai permission role. Route `/news` sudah tidak dipakai.
+- Daftar `/blog-pages` menampilkan kolom **Show in navigation** (`Yes`/`No`) dan **Navigation order**. Kedua kolom itu hanya tampilan, tidak sortable. Nilai diatur di form page.
+- Form Pages menempatkan **Show in public navigation** dan **Navigation order** dalam dua kolom dari breakpoint `md`. **Show in public navigation** memakai switch outlined compact yang sama dengan Unit **Active**, dengan status **Yes** atau **No**.
+- View Pages tab **Meta** menampilkan **Show in public navigation** (`Yes`/`No`) dan **Navigation order**.
+- Contact submissions ada di `/contact-submissions` dan `/contact-submissions/:id`. Daftar memakai tabel CRUD yang sama dengan Pages; view memakai InfoList dan aksi Send reply. Izin: `contact_submissions.read`, `contact_submissions.delete`, `contact_submissions.reply`.
 - Setiap tenant aktif wajib memiliki kategori blog **Articles** (`slug: articles`, `isDefault: true`). Seeder `blog-categories` memastikan kategori ini untuk semua tenant aktif dan tidak dipengaruhi `RUN_BLOG_SEEDERS`; pembuatan tenant baru membuatnya dalam transaksi. Kategori default tidak dapat diubah atau dihapus lewat aplikasi, dan slug `articles` tidak boleh dipakai kategori biasa. `RUN_BLOG_SEEDERS` hanya mengatur data contoh.
 - Isi blog adalah JSON TipTap di `blog_posts.content` (`jsonb`). GraphQL tetap mengirim `content` sebagai `String`.
 - Gambar master ada di `blog_posts.imageUrl`, nullable varchar(500). Nama sebelumnya `blogImageUrl` sudah diganti. `blog_post_images` hanya menyimpan ukuran turunan: `thumbnail`, `seo`, `youtube`, `square`, `portrait`, `story`. Tidak ada baris master dan tidak ada jenis cover.

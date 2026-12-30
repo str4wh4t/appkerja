@@ -187,6 +187,8 @@ export class BlogPagesService {
       publishedAt: schedule.publishedAt,
       seoTitle,
       seoDescription,
+      showInNavigation: input.showInNavigation === true,
+      navigationOrder: this.normalizeNavigationOrder(input.navigationOrder),
     });
     try {
       const saved = await this.hydrate(await this.blogPageRepository.save(row), tenantId);
@@ -237,6 +239,10 @@ export class BlogPagesService {
     const schedule = this.resolveSchedule(nextStatus, nextPublishedAt);
     patch.status = schedule.status;
     patch.publishedAt = schedule.publishedAt;
+    if (input.showInNavigation !== undefined) patch.showInNavigation = input.showInNavigation === true;
+    if (input.navigationOrder !== undefined) {
+      patch.navigationOrder = this.normalizeNavigationOrder(input.navigationOrder);
+    }
     try {
       await this.blogPageRepository.update(id, patch);
     } catch (error: any) {
@@ -250,6 +256,83 @@ export class BlogPagesService {
     const normalized = String(value ?? '').trim();
     if (normalized.length > 500) throw new BadRequestException('Image alt text must be at most 500 characters.');
     return normalized || null;
+  }
+
+  private normalizeNavigationOrder(value: number | null | undefined): number {
+    const parsed = Number(value ?? 0);
+    if (!Number.isFinite(parsed)) {
+      throw new BadRequestException('Navigation order must be an integer.');
+    }
+    const order = Math.trunc(parsed);
+    if (order < -100_000 || order > 100_000) {
+      throw new BadRequestException('Navigation order is out of range.');
+    }
+    return order;
+  }
+
+  private isPublishedNow(page: BlogPage, now = new Date()): boolean {
+    return (
+      page.status === 'published' &&
+      (!page.publishedAt || page.publishedAt.getTime() <= now.getTime())
+    );
+  }
+
+  async findPublicNavigation(tenantCode: string): Promise<BlogPage[]> {
+    const tenantId = await this.blogAccess.findActiveTenantIdByCode(tenantCode);
+    if (!tenantId) return [];
+    const now = new Date();
+    const rows = await this.blogPageRepository.find({
+      where: {
+        tenantId,
+        deletedAt: IsNull(),
+        parentId: IsNull(),
+        showInNavigation: true,
+        status: 'published',
+      },
+      order: { navigationOrder: 'ASC', title: 'ASC' },
+    });
+    const published = rows.filter((row) => this.isPublishedNow(row, now));
+    return Promise.all(published.map((row) => this.hydrate(row, tenantId)));
+  }
+
+  async findPublicPublishedByPath(
+    tenantCode: string,
+    path: string,
+  ): Promise<BlogPage | null> {
+    const tenantId = await this.blogAccess.findActiveTenantIdByCode(tenantCode);
+    if (!tenantId) return null;
+    const trimmed = String(path || '').trim().replace(/\/+$/, '').replace(/^\/+/, '');
+    if (!trimmed) return null;
+    const segments = trimmed.split('/').filter(Boolean);
+    if (!segments.length) return null;
+    const now = new Date();
+    let parentId: string | null = null;
+    let page: BlogPage | null = null;
+    for (const slug of segments) {
+      const where =
+        parentId == null
+          ? {
+              tenantId,
+              slug,
+              parentId: IsNull(),
+              deletedAt: IsNull(),
+              status: 'published' as BlogPageStatus,
+            }
+          : {
+              tenantId,
+              slug,
+              parentId,
+              deletedAt: IsNull(),
+              status: 'published' as BlogPageStatus,
+            };
+      page = await this.blogPageRepository.findOne({ where });
+      if (!page || !this.isPublishedNow(page, now)) return null;
+      parentId = page.id;
+    }
+    if (!page) return null;
+    const hydrated = await this.hydrate(page, tenantId);
+    const images = await this.blogPageImages.findByBlogPageIds([page.id]);
+    return this.blogPageImages.attach([hydrated], images)[0];
   }
 
   async publish(id: string, user: User): Promise<BlogPage | null> {

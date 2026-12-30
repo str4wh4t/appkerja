@@ -95,6 +95,25 @@ export function getUploadDrainStartIndexAfterError(
 }
 
 /** Batas ukuran upload file dari env `DOCUMENT_UPLOAD_MAX_MB`. */
+const DEFAULT_CONTACT_SUBMISSION_ATTACHMENT_MAX_MB = 2;
+
+export function getContactSubmissionAttachmentMaxFromConfig(
+  configService: ConfigService,
+): { mb: number; label: string; maxBytes: number } {
+  const raw = configService.get<string>('CONTACT_SUBMISSION_ATTACHMENT_MAX_MB');
+  const parsed =
+    raw != null && String(raw).trim() !== ''
+      ? Number.parseFloat(String(raw).trim())
+      : NaN;
+  const mb =
+    Number.isFinite(parsed) && parsed > 0
+      ? parsed
+      : DEFAULT_CONTACT_SUBMISSION_ATTACHMENT_MAX_MB;
+  const label = Number.isInteger(mb) ? String(mb) : String(mb);
+  const maxBytes = Math.floor(mb * 1024 * 1024);
+  return { mb, label, maxBytes };
+}
+
 export function getDocumentUploadMaxFromConfig(configService: ConfigService): {
   mb: number;
   label: string;
@@ -117,6 +136,16 @@ export function getDocumentUploadMaxFromConfig(configService: ConfigService): {
 /** Default jika allowedFormats kosong / tidak menghasilkan MIME valid. */
 function defaultAllowedMimeTypes(): Set<string> {
   return new Set(['application/pdf', 'image/jpeg', 'image/png']);
+}
+
+function contactSubmissionAllowedMimeTypes(): Set<string> {
+  return new Set([
+    'application/pdf',
+    'image/jpeg',
+    'image/png',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ]);
 }
 
 /**
@@ -372,6 +401,37 @@ export class UploadService {
   /**
    * Lampiran surat internal: PDF, JPEG, atau PNG. Bucket privat.
    */
+  async saveContactSubmissionAttachmentFromUpload(
+    upload: FileUpload,
+    submissionId: string,
+  ): Promise<{ storageUrl: string; mime: string; sizeBytes: number; fileName: string }> {
+    const mime = upload.mimetype.toLowerCase().trim();
+    const allowed = contactSubmissionAllowedMimeTypes();
+    if (!allowed.has(mime)) {
+      throw new BadRequestException(
+        'Attachment must be a PDF, JPEG, PNG, DOC, or DOCX file.',
+      );
+    }
+    const ext = MIME_TO_EXT[mime];
+    if (!ext) {
+      throw new BadRequestException('Attachment format is not supported.');
+    }
+    const buffer = await this.readUploadToBuffer(upload);
+    const { label, maxBytes } = getContactSubmissionAttachmentMaxFromConfig(
+      this.configService,
+    );
+    if (buffer.length > maxBytes) {
+      throw markErrorUploadStreamFullyConsumed(
+        new BadRequestException(`Attachment must be at most ${label}MB.`),
+      );
+    }
+    const original = String(upload.filename || `attachment${ext}`).trim();
+    const fileName = original.slice(0, 255) || `attachment${ext}`;
+    const key = `contact-submissions/${submissionId}/${randomUUID()}${ext}`;
+    const storageUrl = await this.persistUpload(key, buffer, mime, false);
+    return { storageUrl, mime, sizeBytes: buffer.length, fileName };
+  }
+
   async saveMessageAttachmentFromUpload(
     upload: FileUpload,
     threadId: string,

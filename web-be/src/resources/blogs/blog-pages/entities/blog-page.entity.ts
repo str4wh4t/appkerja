@@ -7,7 +7,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Field, ID, ObjectType } from '@nestjs/graphql';
+import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
 import { SHARED_DB_SCHEMA } from '../../../../common/tenancy/schema-name.js';
 import { blogContentColumn } from '../../shared/blog-content.js';
 import type { BlogPageStatus } from '../blog-pages.constants.js';
@@ -98,6 +98,14 @@ export class BlogPage {
   @Field()
   @Column({ type: 'varchar', length: 20, default: 'draft' })
   status: BlogPageStatus;
+
+  @Field()
+  @Column({ type: 'boolean', default: false })
+  showInNavigation: boolean;
+
+  @Field(() => Int)
+  @Column({ type: 'int', default: 0 })
+  navigationOrder: number;
 
   @Field(() => Date, { nullable: true })
   @Column({ type: 'timestamptz', nullable: true })

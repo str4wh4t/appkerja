@@ -27,6 +27,8 @@ export type BlogPageRow = {
   imageGeneratedAt?: string | null;
   images?: Array<{ kind: string; url: string; width?: number | null; height?: number | null; sizeBytes?: number | null }>;
   status: BlogPageStatus;
+  showInNavigation?: boolean;
+  navigationOrder?: number;
   publishedAt?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
@@ -46,6 +48,8 @@ export type BlogPageInput = {
   seoTitle?: string | null;
   seoDescription?: string | null;
   imageAlt?: string | null;
+  showInNavigation?: boolean;
+  navigationOrder?: number;
 };
 
 const endpointAndToken = () => ({
@@ -56,7 +60,7 @@ const endpointAndToken = () => ({
 const PAGE_FIELDS = `
   id tenantId parentId authorUserId title slug path content imageUrl imageAlt thumbnailUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url
   imageGenerateStatus imageGenerateError imageGeneratedAt images { kind url width height sizeBytes }
-  status publishedAt seoTitle seoDescription createdAt updatedAt authorName
+  status showInNavigation navigationOrder publishedAt seoTitle seoDescription createdAt updatedAt authorName
   parent { id title slug }
 `;
 

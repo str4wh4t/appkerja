@@ -102,6 +102,16 @@ permissionsData.push({
   action: 'call',
 });
 
+for (const action of ['read', 'delete', 'reply'] as const) {
+  permissionsData.push({
+    code: `contact_submissions.${action}`,
+    name: `${action.charAt(0).toUpperCase() + action.slice(1)} contact submissions`,
+    description: `Permission to ${action} public contact form submissions`,
+    resource: 'contact_submissions',
+    action,
+  });
+}
+
 const resourcesWithForceDelete = ['users', 'units', 'tenants'];
 
 for (const resource of resourcesWithForceDelete) {

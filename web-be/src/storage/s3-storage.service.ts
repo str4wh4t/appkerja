@@ -1,17 +1,26 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  CreateBucketCommand,
   GetObjectCommand,
   DeleteObjectCommand,
   PutObjectCommand,
   ListObjectsV2Command,
   HeadObjectCommand,
+  HeadBucketCommand,
+  PutBucketPolicyCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 @Injectable()
-export class S3StorageService {
+export class S3StorageService implements OnModuleInit {
+  private readonly logger = new Logger(S3StorageService.name);
   /** S3_ENDPOINT: upload/delete dari proses BE (mis. hostname Docker). */
   private readonly internalClient: S3Client;
   /** S3_PUBLIC_ENDPOINT: presigned URL yang dibuka browser / host di luar container. */
@@ -59,6 +68,15 @@ export class S3StorageService {
 
     this.internalClient = new S3Client(clientOpts(this.internalEndpoint));
     this.presignClient = new S3Client(clientOpts(this.publicEndpoint));
+  }
+
+  async onModuleInit(): Promise<void> {
+    const uploadDisk = this.configService.get<string>('UPLOAD_DISK') ?? 'local';
+    const nodeEnv = this.configService.get<string>('NODE_ENV') ?? 'development';
+    if (uploadDisk !== 's3' || nodeEnv !== 'development') {
+      return;
+    }
+    await this.ensureDevelopmentS3Buckets();
   }
 
   /** Upload ke bucket yang diizinkan; mengembalikan ref `s3://bucket/...`. */
@@ -245,5 +263,66 @@ export class S3StorageService {
       return parsed;
     }
     return 900;
+  }
+
+  /** Membuat bucket development yang belum ada dan policy baca publik pada bucket publik saja. */
+  private async ensureDevelopmentS3Buckets(): Promise<void> {
+    for (const bucket of this.allowedBuckets()) {
+      try {
+        await this.internalClient.send(new HeadBucketCommand({ Bucket: bucket }));
+      } catch {
+        try {
+          await this.internalClient.send(
+            new CreateBucketCommand({ Bucket: bucket }),
+          );
+          this.logger.log(`Created S3 bucket ${bucket}`);
+        } catch (error: unknown) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          this.logger.warn(
+            `Could not create S3 bucket ${bucket}: ${message}`,
+          );
+        }
+      }
+    }
+
+    if (!this.publicBucket) {
+      return;
+    }
+
+    const policy = {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Effect: 'Allow',
+          Principal: { AWS: ['*'] },
+          Action: ['s3:GetObject'],
+          Resource: [`arn:aws:s3:::${this.publicBucket}/*`],
+        },
+      ],
+    };
+
+    try {
+      await this.internalClient.send(
+        new PutBucketPolicyCommand({
+          Bucket: this.publicBucket,
+          Policy: JSON.stringify(policy),
+        }),
+      );
+      this.logger.log(
+        `Anonymous read policy applied to public bucket ${this.publicBucket}`,
+      );
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Could not apply public read policy to ${this.publicBucket}: ${message}`,
+      );
+    }
+
+    if (!this.publicAssetBaseUrl) {
+      this.logger.warn(
+        'S3_PUBLIC_ASSET_BASE_URL is empty: public assets will use presigned URLs that expire; set a stable public bucket root URL for static sites.',
+      );
+    }
   }
 }

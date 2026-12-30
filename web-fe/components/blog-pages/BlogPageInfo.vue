@@ -89,6 +89,15 @@ const items = computed<InfoListItem[]>(() => [
   { label: 'Path', value: record.value?.path?.trim() || '—' },
   { label: 'Parent page', value: record.value?.parent?.title?.trim() || '—' },
   { label: 'Status', value: statusLabel(record.value?.status) },
+  {
+    label: 'Show in public navigation',
+    value: record.value?.showInNavigation ? 'Yes' : 'No',
+    success: record.value?.showInNavigation === true,
+  },
+  {
+    label: 'Navigation order',
+    value: record.value?.navigationOrder == null ? '—' : String(record.value.navigationOrder),
+  },
   { label: 'Author', value: record.value?.authorName?.trim() || '—' },
   { label: 'Image alt text', value: record.value?.imageAlt?.trim() || '—' },
   { label: 'Publish date', value: formatWhen(record.value?.publishedAt) },

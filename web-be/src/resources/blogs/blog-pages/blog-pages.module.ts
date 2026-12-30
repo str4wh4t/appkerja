@@ -8,7 +8,11 @@ import { StorageModule } from '../../../storage/storage.module.js';
 import { JobQueueModule } from '../../../jobs/job-queue.module.js';
 import { BlogsSharedModule } from '../shared/blogs-shared.module.js';
 import { BlogPagesService } from './blog-pages.service.js';
-import { BlogPagesQuery, BlogPageImagesQuery } from './resolvers/blog-pages.query.js';
+import {
+  BlogPagesQuery,
+  BlogPageImagesQuery,
+  PublicBlogPageDetailQuery,
+} from './resolvers/blog-pages.query.js';
 import { BlogPagesMutation } from './resolvers/blog-pages.mutation.js';
 import { BlogPageImagesService } from './blog-page-images.service.js';
 import { BlogPageImageGenerateService } from './blog-page-image-generate.service.js';
@@ -29,6 +33,7 @@ import { OpenRouterSeoService } from '../../seo/openrouter-seo.service.js';
     OpenRouterSeoService,
     BlogPagesService,
     BlogPagesQuery,
+    PublicBlogPageDetailQuery,
     BlogPageImagesQuery,
     BlogPagesMutation,
   ],

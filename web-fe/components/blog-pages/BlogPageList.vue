@@ -41,6 +41,8 @@ const headers = [
   { title: 'Path', key: 'path', sortable: false },
   { title: 'Parent', key: 'parentLabel', sortable: false },
   { title: 'Status', key: 'status' },
+  { title: 'Show in navigation', key: 'showInNavigation', sortable: false },
+  { title: 'Navigation order', key: 'navigationOrder', sortable: false },
   { title: 'Published', key: 'publishedAt' },
 ];
 const statusItems = [
@@ -261,6 +263,10 @@ onBeforeUnmount(() => { if (debounceTimer) clearTimeout(debounceTimer); });
       </template>
       <template #item.parentLabel="{ item }">{{ item.parent?.title || '—' }}</template>
       <template #item.status="{ item }"><v-chip size="small" variant="tonal" :color="item.status === 'published' ? 'success' : item.status === 'draft' ? 'secondary' : 'info'">{{ item.status }}</v-chip></template>
+      <template #item.showInNavigation="{ item }">
+        <span :class="{ 'text-success': item.showInNavigation === true }">{{ item.showInNavigation ? 'Yes' : 'No' }}</span>
+      </template>
+      <template #item.navigationOrder="{ item }">{{ item.navigationOrder ?? '—' }}</template>
       <template #item.publishedAt="{ item }">{{ item.publishedAt ? new Date(item.publishedAt).toLocaleString() : '—' }}</template>
             <template #no-data><div class="text-medium-emphasis py-4">No pages to display.</div></template>
           </v-data-table-server>

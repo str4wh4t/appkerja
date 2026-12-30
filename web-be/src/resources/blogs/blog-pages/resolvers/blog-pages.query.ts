@@ -1,14 +1,38 @@
-import { Args, ID, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
+import { Args, ArgsType, Field, ID, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { UseGuards } from '@nestjs/common';
 import { BlogPage } from '../entities/blog-page.entity.js';
 import { BlogPageImage } from '../entities/blog-page-image.entity.js';
 import { BlogPagesService } from '../blog-pages.service.js';
-import { BlogPagePaginationInput, BlogPagePaginationResponse } from '../dto/index.js';
+import {
+  BlogPagePaginationInput,
+  BlogPagePaginationResponse,
+  PublicBlogPageDetail,
+  PublicBlogPageNavItem,
+} from '../dto/index.js';
 import { PermissionsGuard } from '../../../auth/guards/index.js';
-import { CurrentUser, Permissions } from '../../../auth/decorators/index.js';
+import { CurrentUser, Permissions, Public } from '../../../auth/decorators/index.js';
 import { User } from '../../../users/entities/user.entity.js';
 import { BlogAccessService } from '../../shared/blog-access.service.js';
 import { UploadService } from '../../../../storage/upload.service.js';
+
+@ArgsType()
+class PublicBlogPagesTenantArgs {
+  @Field()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  tenantCode: string;
+}
+
+@ArgsType()
+class PublicBlogPageByPathArgs extends PublicBlogPagesTenantArgs {
+  @Field()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  path: string;
+}
 
 @Resolver(() => BlogPage)
 export class BlogPagesQuery {
@@ -42,6 +66,51 @@ export class BlogPagesQuery {
     @Args('paginationInput', { nullable: true }) input?: BlogPagePaginationInput,
   ): Promise<BlogPagePaginationResponse> {
     return this.blogPagesService.findAllPaginated(user.activeTenantId, input);
+  }
+
+  @Query(() => [PublicBlogPageNavItem], {
+    name: 'blogPagesFindPublicPublishedNavigation',
+  })
+  @Public()
+  async findPublicNavigation(
+    @Args() args: PublicBlogPagesTenantArgs,
+  ): Promise<PublicBlogPageNavItem[]> {
+    const rows = await this.blogPagesService.findPublicNavigation(args.tenantCode);
+    return rows.map((page) => ({
+      id: page.id,
+      title: page.title,
+      path: page.path,
+      navigationOrder: page.navigationOrder,
+    }));
+  }
+
+  @Query(() => PublicBlogPageDetail, {
+    name: 'blogPagesFindPublicPublishedByPath',
+    nullable: true,
+  })
+  @Public()
+  async findPublicPublishedByPath(
+    @Args() args: PublicBlogPageByPathArgs,
+  ): Promise<PublicBlogPageDetail | null> {
+    const page = await this.blogPagesService.findPublicPublishedByPath(
+      args.tenantCode,
+      args.path,
+    );
+    if (!page) return null;
+    return {
+      id: page.id,
+      title: page.title,
+      path: page.path,
+      content: page.content,
+      seoTitle: page.seoTitle,
+      seoDescription: page.seoDescription,
+      publishedAt: page.publishedAt,
+      updatedAt: page.updatedAt,
+      imageUrl: page.imageUrl ?? null,
+      imageAlt: page.imageAlt ?? null,
+      thumbnailUrl: page.thumbnailUrl ?? null,
+      landscape43Url: page.landscape43Url ?? null,
+    };
   }
 
   @ResolveField(() => String, { nullable: true })
@@ -94,6 +163,26 @@ export class BlogPagesQuery {
     if (page.path) return page.path;
     const hydrated = await this.blogPagesService.findOne(page.id, page.tenantId);
     return hydrated?.path || `/${page.slug}`;
+  }
+}
+
+@Resolver(() => PublicBlogPageDetail)
+export class PublicBlogPageDetailQuery {
+  constructor(private readonly uploadService: UploadService) {}
+
+  @ResolveField(() => String, { nullable: true })
+  async imageUrl(@Parent() row: PublicBlogPageDetail): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.imageUrl);
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  async thumbnailUrl(@Parent() row: PublicBlogPageDetail): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.thumbnailUrl);
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  async landscape43Url(@Parent() row: PublicBlogPageDetail): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.landscape43Url);
   }
 }
 
