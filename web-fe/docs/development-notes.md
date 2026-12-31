@@ -139,6 +139,7 @@ Runtime config yang dipakai frontend:
 - `NUXT_PUBLIC_GRAPHQL_ENDPOINT`: endpoint GraphQL untuk Apollo Client.
 - `NUXT_PUBLIC_SSO_LOGIN_URL`: URL yang dibuka saat tombol `Login SSO` ditekan.
 - `APP_NAME`: nama aplikasi untuk branding UI.
+- `APP_SLUG`: identitas teknis project untuk nama Compose `${APP_SLUG}-fe` dan container `${APP_SLUG}-fe-dev` / `${APP_SLUG}-fe-prod`. Jika kosong, Compose memakai `appkerja`.
 - `APP_URL`: URL aplikasi yang dipakai pada link brand/header.
 
 Catatan:
@@ -148,6 +149,7 @@ Catatan:
 ## 8) Referensi Environment Variables (aktif)
 
 - `APP_NAME`
+- `APP_SLUG`
 - `APP_URL`
 - `NUXT_PUBLIC_GRAPHQL_ENDPOINT`
 - `NUXT_PUBLIC_SSO_LOGIN_URL`
@@ -242,7 +244,7 @@ Catatan ini untuk melanjutkan pekerjaan keesokan harinya. Perilaku yang sudah be
 
 ### Cara lanjut
 
-- Frontend lokal `http://localhost:8088`, GraphQL `http://localhost:3000/graphql`. Container: `appkerja-fe-dev`, `appkerja-be-app-dev`, `postgres-container`.
+- Frontend lokal `http://localhost:8088`, GraphQL `http://localhost:3000/graphql`. Container: `${APP_SLUG}-fe-dev`, `${APP_SLUG}-be-app-dev`, `postgres-container`. Starter ini memakai `appkerja`.
 - Host tidak punya `bun` di PATH. Tes backend: `npx --yes bun@1.3.12 test` dari `web-be`.
 - Verifikasi UI login dan halaman setelah masuk dicek di browser pada `http://localhost:8088`.
 - Perubahan belum di-commit.
@@ -276,9 +278,9 @@ Catatan ini untuk melanjutkan blog domain keesokan harinya. Aturan yang sudah be
 ### Cara lanjut
 
 - Frontend lokal `http://localhost:8088`. GraphQL `http://localhost:3000/graphql`.
-- Container: `appkerja-fe-dev`, `appkerja-be-app-dev`, `postgres-container`, `appkerja-be-redis`, `minio-container`.
+- Container: `${APP_SLUG}-fe-dev`, `${APP_SLUG}-be-app-dev`, `postgres-container`, `${APP_SLUG}-be-redis`, `minio-container`. Starter ini memakai `appkerja`.
 - Jangan restart container backend hanya untuk memuat ulang kode. Entrypoint development menjalankan migration dan seeder.
-- Proses `nest start --watch` di `appkerja-be-app-dev` sempat berhenti melihat perubahan file. Jika GraphQL masih memakai schema lama, compile ulang lalu jalankan ulang proses aplikasi tanpa restart container.
+- Proses `nest start --watch` di `${APP_SLUG}-be-app-dev` sempat berhenti melihat perubahan file. Jika GraphQL masih memakai schema lama, compile ulang lalu jalankan ulang proses aplikasi tanpa restart container.
 - Situs publik dan aplikasi mobile belum membaca Blog ini.
 - Perubahan belum di-commit.
 

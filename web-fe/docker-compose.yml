@@ -1,10 +1,12 @@
+name: ${APP_SLUG:-appkerja}-fe
+
 services:
   app-dev:
     profiles: ["dev"]
     build:
       context: .
       dockerfile: Dockerfile.dev
-    container_name: appkerja-fe-dev
+    container_name: ${APP_SLUG:-appkerja}-fe-dev
     ports:
       - "8088:3000"
     volumes:
@@ -19,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.prod
-    container_name: appkerja-fe-prod
+    container_name: ${APP_SLUG:-appkerja}-fe-prod
     restart: always
     ports:
       - "8089:3000"

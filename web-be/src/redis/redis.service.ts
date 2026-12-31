@@ -13,7 +13,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       keyPrefix?: string;
       cacheTtl?: number;
     }>('app.redis');
-    this.prefix = redisConfig?.keyPrefix ?? 'nestapi:';
+    this.prefix =
+      redisConfig?.keyPrefix ??
+      `${(process.env.APP_SLUG || 'appkerja').trim() || 'appkerja'}:`;
     this.cacheTtlMs = redisConfig?.cacheTtl ?? 300_000; // 5 min
   }
 
