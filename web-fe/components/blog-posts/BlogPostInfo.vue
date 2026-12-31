@@ -211,6 +211,11 @@ const items = computed<InfoListItem[]>(() => [
     value: record.value?.featured ? "Yes" : "No",
     success: record.value?.featured === true,
   },
+  {
+    label: "Comments",
+    value: record.value?.commentsEnabled === false ? "No" : "Yes",
+    success: record.value?.commentsEnabled !== false,
+  },
   { label: "Category", value: record.value?.category?.name?.trim() || "—" },
   {
     label: "Tags",

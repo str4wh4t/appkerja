@@ -15,7 +15,9 @@ import {
 } from '../resources/blogs/shared/blog-image.constants.js';
 import {
   TENANT_BRAND_LOGO_FAVICON_SIZES,
-  TENANT_BRAND_LOGO_PNG_QUALITY,
+  TENANT_BRAND_LOGO_HORIZONTAL_HEIGHT,
+  TENANT_BRAND_LOGO_HORIZONTAL_SIZES,
+  TENANT_BRAND_LOGO_HORIZONTAL_WIDTH,
 } from '../resources/tenants/tenant-brand-logo.constants.js';
 
 /**
@@ -55,6 +57,22 @@ const EXT_LABEL_TO_MIME: Record<string, string> = {
 
 /** Default batas ukuran (MB) jika env tidak di-set / tidak valid. */
 const DEFAULT_DOCUMENT_UPLOAD_MAX_MB = 5;
+
+/** Encode PNG logo tenant secara lossless. Resize memakai kanvas transparan. */
+export async function encodeTenantBrandLogoPng(
+  buffer: Buffer,
+  width: number,
+  height: number,
+  limitInputPixels: number,
+): Promise<Buffer> {
+  return sharp(buffer, { limitInputPixels })
+    .resize(width, height, {
+      fit: 'contain',
+      background: { r: 255, g: 255, b: 255, alpha: 0 },
+    })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
 
 /**
  * Kunci pada objek error: stream `FileUpload` sudah habis dibaca sebelum error dilempar
@@ -569,10 +587,8 @@ export class UploadService {
     const baseKey = `tenants/${tenantId}/branding/${randomUUID()}`;
     const saved: string[] = [];
     try {
-      const encodePng = (size: number) => sharp(buffer, { limitInputPixels: 512 * 512 })
-        .resize(size, size, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } })
-        .png({ quality: TENANT_BRAND_LOGO_PNG_QUALITY, effort: 8, palette: true, compressionLevel: 9 })
-        .toBuffer();
+      const encodePng = (size: number) =>
+        encodeTenantBrandLogoPng(buffer, size, size, 512 * 512);
       const logo = await encodePng(512);
       const logoUrl = await this.persistUpload(`${baseKey}/logo.png`, logo, 'image/png', true);
       saved.push(logoUrl);
@@ -590,9 +606,76 @@ export class UploadService {
     }
   }
 
+  /** Validate and stage a strict 1200x300 PNG upload for the horizontal tenant logo worker. */
+  async stageTenantBrandLogoHorizontalUpload(upload: FileUpload): Promise<string> {
+    const buffer = await this.readUploadToBuffer(upload);
+    const { label, maxBytes } = getDocumentUploadMaxFromConfig(this.configService);
+    if (buffer.length > maxBytes) {
+      throw markErrorUploadStreamFullyConsumed(new BadRequestException(`Logo file size must not exceed ${label}MB.`));
+    }
+    try {
+      const metadata = await sharp(buffer, { limitInputPixels: TENANT_BRAND_LOGO_HORIZONTAL_WIDTH * TENANT_BRAND_LOGO_HORIZONTAL_HEIGHT }).metadata();
+      if (
+        upload.mimetype.toLowerCase().trim() !== 'image/png' ||
+        metadata.format !== 'png' ||
+        metadata.width !== TENANT_BRAND_LOGO_HORIZONTAL_WIDTH ||
+        metadata.height !== TENANT_BRAND_LOGO_HORIZONTAL_HEIGHT
+      ) {
+        throw new BadRequestException('Logo horizontal must be a PNG image exactly 1200x300 pixels.');
+      }
+    } catch (error) {
+      if (error instanceof BadRequestException) throw markErrorUploadStreamFullyConsumed(error);
+      throw markErrorUploadStreamFullyConsumed(new BadRequestException('Logo horizontal must be a valid PNG image exactly 1200x300 pixels.'));
+    }
+    const tempPath = path.join(os.tmpdir(), `appkerja-tenant-brand-logo-horizontal-${randomUUID()}.png`);
+    await fs.promises.writeFile(tempPath, buffer, { flag: 'wx', mode: 0o600 });
+    return tempPath;
+  }
+
+  /** Generate compressed horizontal-logo assets at the same 4:1 ratio. */
+  async saveTenantBrandLogoHorizontalAssetsFromTempFile(
+    tempPath: string,
+    tenantId: string,
+  ): Promise<{ logoHorizontalUrl: string; logoHorizontalRenditions: Array<{ width: number; height: number; url: string }> }> {
+    const buffer = await fs.promises.readFile(tempPath);
+    const metadata = await sharp(buffer, { limitInputPixels: TENANT_BRAND_LOGO_HORIZONTAL_WIDTH * TENANT_BRAND_LOGO_HORIZONTAL_HEIGHT }).metadata();
+    if (
+      metadata.format !== 'png' ||
+      metadata.width !== TENANT_BRAND_LOGO_HORIZONTAL_WIDTH ||
+      metadata.height !== TENANT_BRAND_LOGO_HORIZONTAL_HEIGHT
+    ) {
+      throw new BadRequestException('Logo horizontal must be a PNG image exactly 1200x300 pixels.');
+    }
+    const baseKey = `tenants/${tenantId}/branding/${randomUUID()}`;
+    const saved: string[] = [];
+    try {
+      const encodePng = (width: number, height: number) =>
+        encodeTenantBrandLogoPng(
+          buffer,
+          width,
+          height,
+          TENANT_BRAND_LOGO_HORIZONTAL_WIDTH * TENANT_BRAND_LOGO_HORIZONTAL_HEIGHT,
+        );
+      const logoHorizontalRenditions: Array<{ width: number; height: number; url: string }> = [];
+      let logoHorizontalUrl = '';
+      for (const size of TENANT_BRAND_LOGO_HORIZONTAL_SIZES) {
+        const file = await encodePng(size.width, size.height);
+        const name = size.width === TENANT_BRAND_LOGO_HORIZONTAL_WIDTH ? 'logo-horizontal.png' : `logo-horizontal-${size.width}.png`;
+        const url = await this.persistUpload(`${baseKey}/${name}`, file, 'image/png', true);
+        saved.push(url);
+        logoHorizontalRenditions.push({ width: size.width, height: size.height, url });
+        if (size.width === TENANT_BRAND_LOGO_HORIZONTAL_WIDTH) logoHorizontalUrl = url;
+      }
+      return { logoHorizontalUrl, logoHorizontalRenditions };
+    } catch (error) {
+      await Promise.allSettled(saved.map((url) => this.deleteStoredUploadByUrl(url)));
+      throw error;
+    }
+  }
+
   async removeTemporaryTenantBrandLogo(tempPath: string): Promise<void> {
     const resolved = path.resolve(tempPath);
-    if (path.dirname(resolved) !== path.resolve(os.tmpdir()) || !/^appkerja-tenant-brand-logo-[0-9a-f-]+\.png$/i.test(path.basename(resolved))) return;
+    if (path.dirname(resolved) !== path.resolve(os.tmpdir()) || !/^appkerja-tenant-brand-logo(?:-horizontal)?-[0-9a-f-]+\.png$/i.test(path.basename(resolved))) return;
     await fs.promises.unlink(resolved).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
     });
@@ -731,6 +814,26 @@ export class UploadService {
       return storedValue;
     }
     return this.s3StorageService.resolveAccessUrl(storedValue);
+  }
+
+  /**
+   * URL publik yang stabil untuk situs statis. Objek privat atau URL presigned
+   * dikembalikan sebagai null agar tidak dipaparkan ke pengunjung.
+   */
+  async resolvePublicStableUploadUrl(
+    storedValue: string | null | undefined,
+  ): Promise<string | null> {
+    if (!storedValue) {
+      return null;
+    }
+    const uploadDisk = this.configService.get<string>('UPLOAD_DISK') ?? 'local';
+    if (uploadDisk === 'local') {
+      return this.resolveStoredUploadUrl(storedValue);
+    }
+    if (!this.s3StorageService.hasStablePublicAccess(storedValue)) {
+      return null;
+    }
+    return this.resolveStoredUploadUrl(storedValue);
   }
 }
 

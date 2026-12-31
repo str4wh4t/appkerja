@@ -11,6 +11,7 @@ import { UserRole } from '../user-roles/entities/user-role.entity.js';
 import { RolePermission } from '../permissions/entities/role-permission.entity.js';
 import { Unit } from '../units/entities/unit.entity.js';
 import { EmailModule } from '../email/email.module.js';
+import { BlogPost } from '../blogs/blog-posts/entities/blog-post.entity.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { EmailModule } from '../email/email.module.js';
       UserRole,
       RolePermission,
       Unit,
+      BlogPost,
     ]),
     StorageModule,
     EmailModule,

@@ -27,10 +27,10 @@ Selalu set **`name`** eksplisit pada decorator:
 
 | Pola | Contoh |
 |------|--------|
-| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated`, `blogPostsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated`, `blogPagesFindAllPaginated` |
+| Daftar / pagination | `achievementsFindAllPaginated`, `usersFindAllPaginated`, `countriesFindAllPaginated`, `messagesFindAllPaginated`, `messageRecipientsFindAllPaginated`, `notificationsFindAllPaginated`, `blogPostsFindAllPaginated`, `blogCategoriesFindAllPaginated`, `blogTagsFindAllPaginated`, `blogPagesFindAllPaginated`, `blogPostCommentsFindAllPaginated` |
 | Satu entitas | `achievementsFindOne`, `achievementDocumentsFindOne` (resource = `achievementDocuments`) |
 | Filter / relasi | `approvalLogsFindByAchievementId`, `approvalStepHasRolesFindAll`, `userRoleScopesFindByUserRole` |
-| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogPostsFindAccess`, `blogPagesFindAccess` |
+| Khusus domain | `approvalNotificationsFindMine`, `approvalNotificationsCountUnread`, `blogPostsFindAccess`, `blogPagesFindAccess`, `blogPostCommentsFindPublicByPostSlug`, `usersFindPublicAuthorByUsername` |
 | Hierarki | `unitsFindDescendants`, `unitsFindAncestors` |
 
 ## Mutation — contoh yang dipakai
@@ -38,7 +38,7 @@ Selalu set **`name`** eksplisit pada decorator:
 | Pola | Contoh |
 |------|--------|
 | CRUD | `achievementsCreate`, `achievementsUpdate`, `achievementsDelete`, `achievementsRestore` |
-| Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore`, `blogPostsPublish`, `blogPostsUnpublish`, `blogPostsSetFeatured`, `blogPostsGenerateSeo`, `blogPagesPublish`, `blogPagesUnpublish`, `blogPagesGenerateSeo` |
+| Alur bisnis | `achievementsSubmit`, `achievementsApprove`, `achievementsReject`, `achievementsScore`, `blogPostsPublish`, `blogPostsUnpublish`, `blogPostsSetFeatured`, `blogPostsGenerateSeo`, `blogPagesPublish`, `blogPagesUnpublish`, `blogPagesGenerateSeo`, `blogPostCommentsApprove`, `blogPostCommentsReply` |
 | Relasi / utility | `usersAssignRoles`, `usersMoveTenant`, `rolesAssignPermissions`, `rolesAssignPermissionsForAllTenants`, `rolesExportPermissions`, `rolesImportPermissions`, `rolesExportRolePermissions`, `rolesImportRolePermissions`, `approvalStepHasRolesAssign`, `blogPostsBlogImageUpdate`, `blogPostsBlogImageDelete`, `blogPostsSeoImageUpdate`, `blogPostsSeoImageDelete`, `blogPostsImagesGenerate` |
 | Notifikasi | `approvalNotificationsMarkAsRead`, `approvalNotificationsMarkAllAsRead` |
 

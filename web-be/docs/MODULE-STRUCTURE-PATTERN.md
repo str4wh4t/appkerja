@@ -32,6 +32,7 @@ src/resources/blogs/
 ├── blog-pages/
 ├── blog-categories/
 ├── blog-tags/
+├── blog-post-comments/
 ├── shared/
 └── blogs.module.ts
 ```

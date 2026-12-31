@@ -139,6 +139,14 @@ export class S3StorageService implements OnModuleInit {
     }
   }
 
+  hasStablePublicAccess(storedValue: string): boolean {
+    const parsed = this.extractBucketAndKey(storedValue);
+    if (!parsed) {
+      return /^https:\/\//i.test(storedValue);
+    }
+    return parsed.bucket === this.publicBucket && Boolean(this.publicAssetBaseUrl);
+  }
+
   async resolveAccessUrl(storedValue: string): Promise<string> {
     const parsed = this.extractBucketAndKey(storedValue);
     if (!parsed) {

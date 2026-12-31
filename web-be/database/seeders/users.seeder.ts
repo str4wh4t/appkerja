@@ -17,12 +17,27 @@ interface UserData {
   statusCode: string;
   phone: string;
   isEmailVerified: boolean;
+  authorProfileUrl?: string | null;
+  authorBio?: string | null;
   authorInstagramHandle?: string | null;
   authorXHandle?: string | null;
   authorFacebookHandle?: string | null;
   authorYouTubeHandle?: string | null;
   authorTikTokHandle?: string | null;
 }
+
+const authorProfileKeys = [
+  'authorProfileUrl',
+  'authorBio',
+  'authorInstagramHandle',
+  'authorXHandle',
+  'authorFacebookHandle',
+  'authorYouTubeHandle',
+  'authorTikTokHandle',
+] as const;
+
+const superAdminAuthorBio =
+  'Super Admin writes practical notes about building and publishing the public site. The notes cover content structure, author pages, and the editorial choices that keep a site readable. Each piece is specific enough to use and short enough to finish in one sitting. The goal is a public site that stays clear after every update, including the author page and the posts that lead back to it. Readers should be able to see who wrote a post and what that author usually covers. Keep notes short and clear.';
 
 const superAdminData: UserData = {
   username: process.env.SUPERADMIN_USERNAME || 'superadmin',
@@ -34,6 +49,13 @@ const superAdminData: UserData = {
   statusCode: 'active',
   phone: '081234567890',
   isEmailVerified: process.env.SUPERADMIN_EMAIL_VERIFIED === 'true' || true,
+  authorProfileUrl: 'https://example.com/superadmin',
+  authorBio: superAdminAuthorBio,
+  authorInstagramHandle: '@superadmin',
+  authorXHandle: '@superadmin',
+  authorFacebookHandle: 'superadmin',
+  authorYouTubeHandle: '@superadmin',
+  authorTikTokHandle: '@superadmin',
 };
 
 const adminJhonDoeData: UserData = {
@@ -85,6 +107,14 @@ export async function seedUsers(): Promise<void> {
           where: { email: userData.email },
         }));
 
+      const authorBio = userData.authorBio?.trim() || null;
+      if (authorBio && authorBio.length > 500) {
+        throw new Error(
+          `Author bio for ${userData.username} must be at most 500 characters.`,
+        );
+      }
+      userData.authorBio = authorBio;
+
       const hashedPassword = await bcrypt.hash(userData.password, 10);
 
       if (existingUser) {
@@ -96,14 +126,13 @@ export async function seedUsers(): Promise<void> {
         existingUser.statusId = status.id;
         existingUser.isEmailVerified = userData.isEmailVerified;
         existingUser.phone = userData.phone;
-        for (const key of [
-          'authorInstagramHandle',
-          'authorXHandle',
-          'authorFacebookHandle',
-          'authorYouTubeHandle',
-          'authorTikTokHandle',
-        ] as const) {
-          if (userData[key] !== undefined) existingUser[key] = userData[key] ?? null;
+        for (const key of authorProfileKeys) {
+          if (userData[key] === undefined) continue;
+          if (userData.username === superAdminData.username) {
+            existingUser[key] ||= userData[key] ?? null;
+          } else {
+            existingUser[key] = userData[key] ?? null;
+          }
         }
         existingUser.completedAt = new Date();
         await userRepository.save(existingUser);
@@ -118,6 +147,8 @@ export async function seedUsers(): Promise<void> {
           statusId: status.id,
           isEmailVerified: userData.isEmailVerified,
           phone: userData.phone,
+          authorProfileUrl: userData.authorProfileUrl ?? null,
+          authorBio: userData.authorBio ?? null,
           authorInstagramHandle: userData.authorInstagramHandle ?? null,
           authorXHandle: userData.authorXHandle ?? null,
           authorFacebookHandle: userData.authorFacebookHandle ?? null,

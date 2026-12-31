@@ -78,6 +78,11 @@ export class BlogPostCreateInput {
   @IsBoolean()
   featured?: boolean;
 
+  @Field({ nullable: true, defaultValue: true })
+  @IsOptional()
+  @IsBoolean()
+  commentsEnabled?: boolean;
+
   @Field(() => Date, { nullable: true })
   @IsOptional()
   publishedAt?: Date | null;

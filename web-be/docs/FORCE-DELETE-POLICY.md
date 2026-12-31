@@ -9,11 +9,12 @@ Resource yang mendukung force delete:
 - `users`
 - `units`
 - `tenants`
+- `blog_post_comments`
 
 Mutasi GraphQL:
 
 - Soft delete: `usersDelete`, `unitsDelete`, `tenantsDelete` (permission `*.delete`).
-- Force delete: `usersForceDelete(id: ID!): Boolean!`, `unitsForceDelete(id: ID!): Boolean!`, `tenantsForceDelete(id: ID!): Boolean!`
+- Force delete: `usersForceDelete(id: ID!): Boolean!`, `unitsForceDelete(id: ID!): Boolean!`, `tenantsForceDelete(id: ID!): Boolean!`, `blogPostCommentsForceDelete(id: ID!): Boolean!`
 
 ## Aturan utama backend
 
@@ -32,6 +33,7 @@ Kode permission force delete:
 - `users.force_delete`
 - `units.force_delete`
 - `tenants.force_delete`
+- `blog_post_comments.force_delete`
 
 Catatan:
 
@@ -45,6 +47,7 @@ Saat soft delete, status record harus dibuat nonaktif jika kolom status tersedia
 - `users`: set `statusId` ke status code `inactive` sebelum `softDelete`.
 - `units`: set `isActive = false` sebelum `softDelete`.
 - `tenants`: tidak memiliki kolom status, langsung `softDelete`.
+- `blog_post_comments`: tidak memiliki kolom status aktif, langsung `softDelete`. Soft delete menghapus notifikasi lonceng komentar itu untuk semua penerima. Force delete komentar yang sudah di-trash juga menghapus permanen seluruh keturunannya, beserta notifikasi komentar itu dan keturunannya. Restore tidak membuat ulang lonceng.
 
 ## Catatan operasional
 

@@ -25,7 +25,8 @@ Satu login membawa tepat satu tenant (`activeTenantId`), satu role (`activeRoleC
 - Blog domain memakai izin `blog_posts.*`, `blog_categories.*`, dan `blog_tags.*`. Operasi itu juga menolak tenant aktif yang bukan tenant default.
 - Kode izin tidak berubah karena unit. Unit hanya membatasi baris `units`: role berscope melihat dan mengubah unit itu saja, tidak boleh membuat unit lain (`Role dengan unit scope tidak dapat membuat unit lain.`), dan unit lain ditolak (`Unit ini di luar unit sesi aktif.`). Daftar user, tenant, dan role tidak disaring per unit.
 - Cek bisnis pada pemanggil (menetapkan role admin, menghapus admin, job queue) mengikuti role sesi. Cek pada user target tetap memakai role yang dimiliki target.
-- Surat internal dan lonceng notifikasi tidak memakai katalog izin. Query dan mutation messages mensyaratkan `activeTenantId` dan `activeRoleCode`. Tanpa role, kirim dan baca ditolak.
+- Surat internal tidak memakai katalog izin. Query dan mutation messages mensyaratkan `activeTenantId` dan `activeRoleCode`. Tanpa role, kirim dan baca ditolak.
+- Lonceng dan riwayat notifikasi hanya menampilkan baris tenant aktif. Notifikasi surat tetap tanpa katalog izin. Notifikasi Contact Us dan komentar tampil hanya bila role aktif punya izin baca terkait, atau sesi adalah superadmin. Scope unit tidak menyaring notifikasi itu.
 
 ## Impersonate
 

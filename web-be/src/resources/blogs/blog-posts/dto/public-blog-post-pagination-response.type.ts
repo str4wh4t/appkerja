@@ -21,6 +21,9 @@ export class PublicBlogPostSummary {
   featured: boolean;
 
   @Field()
+  commentsEnabled: boolean;
+
+  @Field()
   slug: string;
 
   @Field(() => String, { nullable: true })
@@ -34,6 +37,9 @@ export class PublicBlogPostSummary {
 
   @Field(() => String, { nullable: true })
   authorDisplayName?: string | null;
+
+  @Field(() => String, { nullable: true })
+  authorUsername?: string | null;
 
   @Field(() => String, { nullable: true })
   authorProfileUrl?: string | null;

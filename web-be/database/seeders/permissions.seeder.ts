@@ -112,6 +112,24 @@ for (const action of ['read', 'delete', 'reply'] as const) {
   });
 }
 
+for (const action of [
+  'read',
+  'update',
+  'approve',
+  'reply',
+  'delete',
+  'restore',
+  'force_delete',
+] as const) {
+  permissionsData.push({
+    code: `blog_post_comments.${action}`,
+    name: `${action.charAt(0).toUpperCase() + action.slice(1).replace('_', ' ')} blog post comments`,
+    description: `Permission to ${action.replace('_', ' ')} blog post comments`,
+    resource: 'blog_post_comments',
+    action,
+  });
+}
+
 const resourcesWithForceDelete = ['users', 'units', 'tenants'];
 
 for (const resource of resourcesWithForceDelete) {

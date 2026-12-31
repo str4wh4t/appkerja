@@ -194,6 +194,7 @@ export class BlogPostsService {
       row.authorName =
         fullName || author?.username || author?.email || null;
       row.authorDisplayName = fullName || author?.username || null;
+      row.authorUsername = author?.username ?? null;
       row.authorProfileUrl = author?.authorProfileUrl ?? null;
       row.authorInstagramUrl = socialHandleUrl('instagram', author?.authorInstagramHandle);
       row.authorXUrl = socialHandleUrl('x', author?.authorXHandle);
@@ -305,6 +306,7 @@ export class BlogPostsService {
     limit = 10,
     search?: string,
     categoryName?: string,
+    authorUsername?: string,
   ) {
     const tenantId = await this.blogAccess.findActiveTenantIdByCode(tenantCode);
     const safePage = Math.max(1, Math.trunc(page));
@@ -338,6 +340,16 @@ export class BlogPostsService {
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
     const qb = publishedQb.clone();
+    const normalizedAuthorUsername = String(authorUsername || '').trim();
+    if (normalizedAuthorUsername) {
+      qb.innerJoin(
+        User,
+        'author',
+        'author.id = blog.authorUserId AND author.deletedAt IS NULL',
+      ).andWhere('author.username = :authorUsername', {
+        authorUsername: normalizedAuthorUsername,
+      });
+    }
     if (categoryName) {
       const category = categoriesById.find((row) => row.name === categoryName.trim());
       if (!category) {
@@ -464,6 +476,7 @@ export class BlogPostsService {
       imageAlt: this.normalizeImageAlt(input.imageAlt),
       status: schedule.status,
       featured: input.featured === true,
+      commentsEnabled: input.commentsEnabled !== false,
       publishedAt: schedule.publishedAt,
       seoTitle,
       seoDescription,
@@ -608,6 +621,9 @@ export class BlogPostsService {
     }
     if (input.featured !== undefined) {
       patch.featured = input.featured === true;
+    }
+    if (input.commentsEnabled !== undefined) {
+      patch.commentsEnabled = input.commentsEnabled === true;
     }
     if (input.seoTitle !== undefined) {
       patch.seoTitle = String(input.seoTitle || '').trim() || null;

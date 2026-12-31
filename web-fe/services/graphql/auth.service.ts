@@ -79,6 +79,7 @@ type UserMeResponse = {
     lastName?: string | null;
     phone?: string | null;
       authorProfileUrl?: string | null;
+    authorBio?: string | null;
     authorInstagramHandle?: string | null;
     authorXHandle?: string | null;
     authorFacebookHandle?: string | null;
@@ -107,7 +108,6 @@ type ActiveTenantResponse = {
     id: string;
     code: string;
     name: string;
-    address?: string | null;
     description?: string | null;
   } | null;
 };
@@ -271,6 +271,7 @@ const USER_ME_QUERY = gql`
       lastName
       phone
       authorProfileUrl
+      authorBio
       authorInstagramHandle
       authorXHandle
       authorFacebookHandle
@@ -341,7 +342,6 @@ const ACTIVE_TENANT_QUERY = gql`
       id
       code
       name
-      address
       description
     }
   }

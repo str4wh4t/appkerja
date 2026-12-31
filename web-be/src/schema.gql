@@ -226,6 +226,7 @@ type BlogPost {
   authorUserId: ID!
   blogCategoryId: ID!
   category: BlogCategory
+  commentsEnabled: Boolean!
   content: String!
   createdAt: DateTime!
   excerpt: String
@@ -255,9 +256,74 @@ type BlogPost {
   youtubeUrl: String
 }
 
+type BlogPostComment {
+  authorEmail: String!
+  authorName: String!
+  authorUserId: ID
+  blogPostId: ID!
+  body: String!
+  createdAt: DateTime!
+  deletedAt: DateTime
+  depth: Int!
+  id: ID!
+  ipAddress: String
+  parentAuthorName: String
+  parentId: ID
+  postSlug: String
+  postTitle: String
+  status: String!
+  tenantId: ID!
+  updatedAt: DateTime!
+}
+
+input BlogPostCommentCreateInput {
+  authorEmail: String!
+  authorName: String!
+  body: String!
+  companyWebsite: String
+  parentId: ID
+  postSlug: String!
+  tenantCode: String!
+}
+
+type BlogPostCommentCreateResult {
+  id: ID!
+}
+
+input BlogPostCommentPaginationInput {
+  descending: Boolean = true
+  isDeleted: Boolean = false
+  limit: Int = 10
+  page: Int = 1
+  search: String
+  sortBy: String = "createdAt"
+  status: String
+}
+
+type BlogPostCommentPaginationResponse {
+  data: [BlogPostComment!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+input BlogPostCommentReplyInput {
+  body: String!
+  parentId: ID!
+}
+
+input BlogPostCommentUpdateInput {
+  body: String!
+  id: ID!
+}
+
 input BlogPostCreateInput {
   blogCategoryId: ID
   blogTagIds: [ID!]
+  commentsEnabled: Boolean = true
   content: String!
   excerpt: String
   featured: Boolean = false
@@ -318,6 +384,7 @@ type BlogPostPaginationResponse {
 input BlogPostUpdateInput {
   blogCategoryId: ID
   blogTagIds: [ID!]
+  commentsEnabled: Boolean
   content: String
   excerpt: String
   featured: Boolean
@@ -725,6 +792,13 @@ type Mutation {
   blogPagesUnpublish(id: ID!): BlogPage
   blogPagesUpdate(blogPageUpdateInput: BlogPageUpdateInput!, id: ID!): BlogPage
   blogPagesUpdateWithImage(blogPageUpdateInput: BlogPageUpdateInput!, file: Upload, id: ID!, removeImage: Boolean! = false): BlogPage!
+  blogPostCommentsApprove(approved: Boolean!, id: ID!): BlogPostComment!
+  blogPostCommentsCreate(blogPostCommentCreateInput: BlogPostCommentCreateInput!): BlogPostCommentCreateResult!
+  blogPostCommentsDelete(id: ID!): Boolean!
+  blogPostCommentsForceDelete(id: ID!): Boolean!
+  blogPostCommentsReply(blogPostCommentReplyInput: BlogPostCommentReplyInput!): BlogPostComment!
+  blogPostCommentsRestore(id: ID!): BlogPostComment
+  blogPostCommentsUpdate(blogPostCommentUpdateInput: BlogPostCommentUpdateInput!): BlogPostComment!
   blogPostsCreate(blogPostCreateInput: BlogPostCreateInput!): BlogPost!
   blogPostsCreateWithImage(blogPostCreateInput: BlogPostCreateInput!, file: Upload): BlogPost!
   blogPostsDelete(id: ID!): Boolean!
@@ -745,7 +819,7 @@ type Mutation {
   blogTagsDelete(id: ID!): Boolean!
   blogTagsUpdate(blogTagUpdateInput: BlogTagUpdateInput!, id: ID!): BlogTag
   contactSubmissionsCreate(contactSubmissionCreateInput: ContactSubmissionCreateInput!, file: Upload): ContactSubmission!
-  contactSubmissionsDelete(id: String!): Boolean!
+  contactSubmissionsDelete(id: ID!): Boolean!
   contactSubmissionsReply(contactSubmissionReplyInput: ContactSubmissionReplyInput!): ContactSubmission!
 
   """Hapus riwayat completed/failed pada queue yang dipilih (whitelist)."""
@@ -765,6 +839,8 @@ type Mutation {
   rolesImportPermissions(payload: String!): Boolean!
   rolesImportRolePermissions(payload: String!, roleId: Int!): Boolean!
   tenantsBrandLogoDelete(id: ID!): Tenant
+  tenantsBrandLogoHorizontalDelete(id: ID!): Tenant
+  tenantsBrandLogoHorizontalUpload(file: Upload!, id: ID!): Tenant
   tenantsBrandLogoUpload(file: Upload!, id: ID!): Tenant
   tenantsCreate(tenantCreateInput: TenantCreateInput!): Tenant!
   tenantsDelete(tenantDeleteInput: TenantDeleteInput!): Boolean!
@@ -909,6 +985,19 @@ type Permission {
   updatedAt: DateTime!
 }
 
+type PublicAuthor {
+  avatarUrl: String
+  bio: String
+  displayName: String
+  facebookUrl: String
+  instagramUrl: String
+  profileUrl: String
+  tiktokUrl: String
+  username: String!
+  xUrl: String
+  youtubeUrl: String
+}
+
 type PublicBlogCategoryCount {
   count: Int!
   name: String!
@@ -936,6 +1025,22 @@ type PublicBlogPageNavItem {
   title: String!
 }
 
+type PublicBlogPostComment {
+  authorName: String!
+  body: String!
+  children: [PublicBlogPostComment!]!
+  createdAt: DateTime!
+  depth: Int!
+  id: ID!
+  parentId: ID
+}
+
+type PublicBlogPostCommentThread {
+  comments: [PublicBlogPostComment!]!
+  commentsEnabled: Boolean!
+  maxDepth: Int!
+}
+
 type PublicBlogPostPaginationResponse {
   categories: [PublicBlogCategoryCount!]!
   data: [PublicBlogPostSummary!]!
@@ -954,9 +1059,11 @@ type PublicBlogPostSummary {
   authorName: String
   authorProfileUrl: String
   authorTikTokUrl: String
+  authorUsername: String
   authorXUrl: String
   authorYouTubeUrl: String
   categoryName: String
+  commentsEnabled: Boolean!
   content: String
   excerpt: String
   featured: Boolean!
@@ -989,6 +1096,8 @@ enum PublicSocialPlatform {
 
 type PublicTenantBranding {
   faviconRenditions: [TenantFaviconRendition!]!
+  logoHorizontalRenditions: [TenantLogoHorizontalRendition!]!
+  logoHorizontalUrl: String
   logoUrl: String
   publicContactAddress: String
   publicContactEmail: String
@@ -1022,11 +1131,14 @@ type Query {
   blogPagesFindOne(id: ID!, isDeleted: Boolean = false): BlogPage
   blogPagesFindPublicPublishedByPath(path: String!, tenantCode: String!): PublicBlogPageDetail
   blogPagesFindPublicPublishedNavigation(tenantCode: String!): [PublicBlogPageNavItem!]!
+  blogPostCommentsFindAllPaginated(paginationInput: BlogPostCommentPaginationInput): BlogPostCommentPaginationResponse!
+  blogPostCommentsFindOne(id: ID!): BlogPostComment
+  blogPostCommentsFindPublicByPostSlug(slug: String!, tenantCode: String!): PublicBlogPostCommentThread
   blogPostsFindAccess: Boolean!
   blogPostsFindAllPaginated(paginationInput: BlogPostPaginationInput): BlogPostPaginationResponse!
   blogPostsFindOne(id: ID!, isDeleted: Boolean = false): BlogPost
   blogPostsFindPublicPublishedBySlug(slug: String!, tenantCode: String!): PublicBlogPostSummary
-  blogPostsFindPublicPublishedPaginated(categoryName: String, limit: Int! = 10, page: Int! = 1, search: String, tenantCode: String!): PublicBlogPostPaginationResponse!
+  blogPostsFindPublicPublishedPaginated(authorUsername: String, categoryName: String, limit: Int! = 10, page: Int! = 1, search: String, tenantCode: String!): PublicBlogPostPaginationResponse!
   blogTagsFindAllPaginated(paginationInput: BlogTagPaginationInput): BlogTagPaginationResponse!
   blogTagsFindOne(id: ID!): BlogTag
   contactSubmissionsAttachmentLimits: ContactSubmissionAttachmentLimits!
@@ -1099,6 +1211,7 @@ type Query {
   userRolesFindAllPaginated(paginationInput: UserRolePaginationInput): UserRolePaginationResponse!
   usersFindAllPaginated(paginationInput: UserPaginationInput): UserPaginationResponse!
   usersFindOne(email: String, id: ID, isDeleted: Boolean = false): User
+  usersFindPublicAuthorByUsername(tenantCode: String!, username: String!): PublicAuthor
   usersMe: User
   usersStatusesFindAll: [UserStatus!]!
 }
@@ -1152,13 +1265,14 @@ type SeoSuggestionType {
 }
 
 type Tenant {
-  address: String
   code: String!
   createdAt: DateTime!
   deletedAt: DateTime
   description: String
   faviconRenditions: [TenantFaviconRendition!]!
   id: ID!
+  logoHorizontalRenditions: [TenantLogoHorizontalRendition!]!
+  logoHorizontalUrl: String
   logoUrl: String
   name: String!
   publicContactAddress: String
@@ -1176,7 +1290,6 @@ type Tenant {
 }
 
 input TenantCreateInput {
-  address: String
   code: String!
   description: String
   name: String!
@@ -1198,12 +1311,17 @@ type TenantFaviconRendition {
   url: String!
 }
 
+type TenantLogoHorizontalRendition {
+  height: Int!
+  url: String!
+  width: Int!
+}
+
 input TenantRestoreInput {
   id: ID!
 }
 
 input TenantUpdateInput {
-  address: String
   description: String
   name: String
   publicContactAddress: String
@@ -1281,6 +1399,7 @@ type User {
   Unit sesi dari JWT bila role aktif punya scope. Null bila role itu mengakses semua unit di tenant.
   """
   activeUnitId: String
+  authorBio: String
   authorFacebookHandle: String
   authorInstagramHandle: String
   authorProfileUrl: String
@@ -1322,6 +1441,7 @@ input UserAssignRolesInput {
 }
 
 input UserCreateInput {
+  authorBio: String
   authorFacebookHandle: String
   authorInstagramHandle: String
   authorProfileUrl: String
@@ -1460,6 +1580,7 @@ type UserStatus {
 }
 
 input UserUpdateInput {
+  authorBio: String
   authorFacebookHandle: String
   authorInstagramHandle: String
   authorProfileUrl: String
@@ -1489,6 +1610,7 @@ input UsersOwnAvatarUpdateInput {
 }
 
 input UsersOwnUpdateProfileInput {
+  authorBio: String
   authorFacebookHandle: String
   authorInstagramHandle: String
   authorProfileUrl: String

@@ -7,6 +7,8 @@ const pollNotificationListeners = async () => {
     [...notificationPollListeners].map((listener) => listener()),
   );
 };
+
+export const refreshNotificationBell = () => pollNotificationListeners();
 </script>
 
 <script setup lang="ts">

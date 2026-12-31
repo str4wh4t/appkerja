@@ -1,4 +1,4 @@
-import { Args, Mutation, Resolver } from '@nestjs/graphql';
+import { Args, ID, Mutation, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { GraphQLUpload, FileUpload } from 'graphql-upload-ts';
@@ -44,7 +44,7 @@ export class ContactSubmissionsMutation {
   @Mutation(() => Boolean, { name: 'contactSubmissionsDelete' })
   @UseGuards(PermissionsGuard)
   @Permissions('contact_submissions.delete')
-  delete(@CurrentUser() user: User, @Args('id') id: string) {
+  delete(@CurrentUser() user: User, @Args('id', { type: () => ID }) id: string) {
     return this.contactSubmissionsService.remove(user, id);
   }
 

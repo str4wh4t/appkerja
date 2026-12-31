@@ -121,6 +121,8 @@ export class TenantsService {
       siteDescription: tenant.siteDescription?.trim() || null,
       logoUrl: tenant.logoUrl,
       faviconRenditions: tenant.faviconRenditions ?? [],
+      logoHorizontalUrl: tenant.logoHorizontalUrl,
+      logoHorizontalRenditions: tenant.logoHorizontalRenditions ?? [],
       socialProfiles,
       publicContactPhone: tenant.publicContactPhone?.trim() || null,
       publicContactEmail: tenant.publicContactEmail?.trim() || null,
@@ -158,11 +160,6 @@ export class TenantsService {
     }
     if (data.code !== undefined && data.code !== tenant.code) {
       throw new BadRequestException('Tenant code cannot be changed after creation.');
-    }
-    if (tenant.code === (process.env.DEFAULT_TENANT_CODE || 'default')) {
-      const coreFields: Array<keyof Tenant> = ['name', 'address', 'description'];
-      const changedCoreField = coreFields.some((key) => data[key] !== undefined && data[key] !== tenant[key]);
-      if (changedCoreField) throw new BadRequestException('The default tenant identity cannot be changed. Its public branding can still be updated.');
     }
     this.normalizeBranding(data);
     await this.tenantRepository.update(id, data);
@@ -231,7 +228,50 @@ export class TenantsService {
     return this.findOne(id, false);
   }
 
+  async replaceBrandLogoHorizontal(id: string, file: FileUpload): Promise<Tenant | null> {
+    const tenant = await this.tenantRepository.findOne({ where: { id, deletedAt: IsNull() } });
+    if (!tenant) throw new NotFoundException('Tenant not found.');
+    const tempFilePath = await this.uploadService.stageTenantBrandLogoHorizontalUpload(file);
+    let queueEvents: QueueEvents | undefined;
+    try {
+      queueEvents = new QueueEvents(this.brandLogoQueue.name, {
+        connection: this.brandLogoQueue.opts.connection,
+      });
+      await queueEvents.waitUntilReady();
+      const job = await this.brandLogoQueue.add(
+        `Generate tenant horizontal logo: ${tenant.name}`.slice(0, 120),
+        { tenantId: id, tempFilePath, variant: 'horizontal' },
+        { attempts: 1, removeOnComplete: 100, removeOnFail: 100 },
+      );
+      await job.waitUntilFinished(queueEvents, 120_000);
+      return this.findOne(id, false);
+    } finally {
+      if (queueEvents) await queueEvents.close();
+      await this.uploadService.removeTemporaryTenantBrandLogo(tempFilePath);
+    }
+  }
+
+  async removeBrandLogoHorizontal(id: string): Promise<Tenant | null> {
+    const tenant = await this.tenantRepository.findOne({
+      where: { id, deletedAt: IsNull() },
+    });
+    if (!tenant) throw new NotFoundException('Tenant not found.');
+
+    const oldAssets = [tenant.logoHorizontalUrl, ...(tenant.logoHorizontalRenditions ?? []).map(({ url }) => url)]
+      .filter((url): url is string => Boolean(url));
+    await this.tenantRepository.update(id, {
+      logoHorizontalUrl: null,
+      logoHorizontalRenditions: [],
+    });
+    await Promise.allSettled([...new Set(oldAssets)].map((url) => this.uploadService.deleteStoredUploadByUrl(url)));
+    return this.findOne(id, false);
+  }
+
   async processBrandLogoJob(data: TenantBrandLogoGenerateJobData): Promise<void> {
+    if (data.variant === 'horizontal') {
+      await this.processBrandLogoHorizontalJob(data);
+      return;
+    }
     const tenant = await this.tenantRepository.findOne({ where: { id: data.tenantId, deletedAt: IsNull() } });
     if (!tenant) throw new NotFoundException('Tenant not found.');
     const assets = await this.uploadService.saveTenantBrandAssetsFromTempFile(data.tempFilePath, tenant.id);
@@ -246,6 +286,24 @@ export class TenantsService {
     }
     const oldAssets = [tenant.logoUrl, ...(tenant.faviconRenditions ?? []).map(({ url }) => url)].filter((url): url is string => Boolean(url));
     await Promise.allSettled(oldAssets.map((url) => this.uploadService.deleteStoredUploadByUrl(url)));
+  }
+
+  private async processBrandLogoHorizontalJob(data: TenantBrandLogoGenerateJobData): Promise<void> {
+    const tenant = await this.tenantRepository.findOne({ where: { id: data.tenantId, deletedAt: IsNull() } });
+    if (!tenant) throw new NotFoundException('Tenant not found.');
+    const assets = await this.uploadService.saveTenantBrandLogoHorizontalAssetsFromTempFile(data.tempFilePath, tenant.id);
+    try {
+      await this.tenantRepository.update(tenant.id, assets);
+    } catch (error) {
+      await Promise.allSettled([
+        this.uploadService.deleteStoredUploadByUrl(assets.logoHorizontalUrl),
+        ...assets.logoHorizontalRenditions.map(({ url }) => this.uploadService.deleteStoredUploadByUrl(url)),
+      ]);
+      throw error;
+    }
+    const oldAssets = [tenant.logoHorizontalUrl, ...(tenant.logoHorizontalRenditions ?? []).map(({ url }) => url)]
+      .filter((url): url is string => Boolean(url));
+    await Promise.allSettled([...new Set(oldAssets)].map((url) => this.uploadService.deleteStoredUploadByUrl(url)));
   }
 
   private assertTenantCanBeDeleted(tenant: Tenant): void {

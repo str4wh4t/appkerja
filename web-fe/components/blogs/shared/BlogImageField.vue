@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { assertBlogJpegFile } from "@/utils/blog-image";
+import { assertBlogJpegFile, BLOG_IMAGE_HEIGHT, BLOG_IMAGE_WIDTH } from "@/utils/blog-image";
 
 const props = withDefaults(
   defineProps<{
@@ -144,7 +144,7 @@ const onDelete = () => {
       @drop="onDrop"
     >
       <div class="blog-image-tile">
-        <img :src="previewUrl" :alt="label" class="blog-image-tile__preview" />
+        <img :src="previewUrl" :alt="label" class="blog-image-tile__preview" :width="BLOG_IMAGE_WIDTH" :height="BLOG_IMAGE_HEIGHT" />
       </div>
       <div class="blog-image-zone__actions">
         <v-btn
@@ -203,6 +203,8 @@ const onDelete = () => {
 
 .blog-image-zone--filled {
   position: relative;
+  width: fit-content;
+  max-width: 100%;
   padding: 1.25rem;
 }
 
@@ -215,13 +217,14 @@ const onDelete = () => {
   position: relative;
   overflow: hidden;
   border-radius: 8px;
+  max-width: 100%;
 }
 
 .blog-image-tile__preview {
   display: block;
-  width: 100%;
-  aspect-ratio: 3840 / 2160;
-  object-fit: cover;
+  width: auto;
+  max-width: 100%;
+  height: auto;
 }
 
 .blog-image-zone__actions {

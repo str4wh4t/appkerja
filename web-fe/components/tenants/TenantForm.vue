@@ -6,9 +6,11 @@ import EntityFormSectionHeader from "@/components/common/EntityFormSectionHeader
 import {
   createTenant,
   deleteTenantBrandLogo,
+  deleteTenantBrandLogoHorizontal,
   getTenantById,
   updateTenantById,
   uploadTenantBrandLogo,
+  uploadTenantBrandLogoHorizontal,
   type TenantRow,
 } from "@/services/graphql/tenants.service";
 import TenantBrandLogoField from "@/components/tenants/TenantBrandLogoField.vue";
@@ -28,7 +30,7 @@ const pageTitle = computed(() => (isCreate.value ? "Create Tenant" : "Update Ten
 const pageSubtitle = computed(() =>
   isCreate.value
     ? "Add a tenant. Code is unique in the system."
-    : "Update this tenant's name, address, description, and public site identity. Tenant code is immutable.",
+    : "Update this tenant's name, description, and public site identity. Tenant code is immutable.",
 );
 const breadcrumbs = computed(() => [
   { title: "Tenants", to: "/tenants", disabled: false },
@@ -57,7 +59,6 @@ const formRef = ref<{
 type TenantFormState = {
   code: string;
   name: string;
-  address: string;
   description: string;
   siteName: string;
   siteDescription: string;
@@ -76,7 +77,6 @@ const cloneForm = (source: TenantFormState): TenantFormState => ({ ...source });
 const form = ref<TenantFormState>({
   code: "",
   name: "",
-  address: "",
   description: "",
   siteName: "",
   siteDescription: "",
@@ -95,6 +95,11 @@ const brandLogoFileError = ref("");
 const brandLogoUrl = ref<string | null>(null);
 const removeBrandLogoPending = ref(false);
 const faviconRenditions = ref<Array<{ size: number; url: string }>>([]);
+const brandLogoHorizontalFile = ref<File | null>(null);
+const brandLogoHorizontalFileError = ref("");
+const brandLogoHorizontalUrl = ref<string | null>(null);
+const removeBrandLogoHorizontalPending = ref(false);
+const logoHorizontalRenditions = ref<Array<{ width: number; height: number; url: string }>>([]);
 const createdTenantId = ref<string | null>(null);
 const baseline = ref<TenantFormState>(cloneForm(form.value));
 
@@ -107,6 +112,9 @@ const resetForm = async () => {
   brandLogoFile.value = null;
   brandLogoFileError.value = "";
   removeBrandLogoPending.value = false;
+  brandLogoHorizontalFile.value = null;
+  brandLogoHorizontalFileError.value = "";
+  removeBrandLogoHorizontalPending.value = false;
   formError.value = "";
   await nextTick();
   formRef.value?.resetValidation();
@@ -122,9 +130,6 @@ const codeRules = [
 const nameRules = [
   (v: string) => !!String(v || "").trim() || "Name is required",
   (v: string) => String(v || "").trim().length <= 255 || "Name must be at most 255 characters",
-];
-const addressRules = [
-  (v: string) => String(v || "").trim().length <= 255 || "Address must be at most 255 characters",
 ];
 const descriptionRules = [
   (v: string) =>
@@ -169,10 +174,12 @@ const loadRecord = async () => {
   brandLogoUrl.value = detail.logoUrl || null;
   removeBrandLogoPending.value = false;
   faviconRenditions.value = detail.faviconRenditions || [];
+  brandLogoHorizontalUrl.value = detail.logoHorizontalUrl || null;
+  removeBrandLogoHorizontalPending.value = false;
+  logoHorizontalRenditions.value = detail.logoHorizontalRenditions || [];
   form.value = {
     code: detail.code || "",
     name: detail.name || "",
-    address: detail.address || "",
     description: detail.description || "",
     siteName: detail.siteName || "",
     siteDescription: detail.siteDescription || "",
@@ -211,9 +218,33 @@ const deleteBrandLogo = async (id: string) => {
   removeBrandLogoPending.value = false;
 };
 
+const uploadBrandLogoHorizontal = async (id: string) => {
+  if (!brandLogoHorizontalFile.value) return;
+  const endpoint = String(runtimeConfig.public.graphqlEndpoint ?? "").trim();
+  if (!endpoint) throw new Error("GraphQL endpoint is not configured.");
+  const token = import.meta.client ? localStorage.getItem("accessToken") : null;
+  const result = await uploadTenantBrandLogoHorizontal(endpoint, token, id, brandLogoHorizontalFile.value);
+  const data = result.data?.tenantsBrandLogoHorizontalUpload;
+  if (!data) throw new Error("The tenant horizontal logo upload did not return an updated tenant.");
+  brandLogoHorizontalUrl.value = data.logoHorizontalUrl;
+  logoHorizontalRenditions.value = data.logoHorizontalRenditions;
+  brandLogoHorizontalFile.value = null;
+  removeBrandLogoHorizontalPending.value = false;
+};
+
+const deleteBrandLogoHorizontal = async (id: string) => {
+  if (!removeBrandLogoHorizontalPending.value) return;
+  const result = await deleteTenantBrandLogoHorizontal(id);
+  const data = result.data?.tenantsBrandLogoHorizontalDelete;
+  if (!data) throw new Error("The tenant horizontal logo could not be removed.");
+  brandLogoHorizontalUrl.value = data.logoHorizontalUrl;
+  logoHorizontalRenditions.value = data.logoHorizontalRenditions;
+  removeBrandLogoHorizontalPending.value = false;
+};
+
 const submit = async () => {
-  if (brandLogoFileError.value) {
-    formError.value = brandLogoFileError.value;
+  if (brandLogoFileError.value || brandLogoHorizontalFileError.value) {
+    formError.value = brandLogoFileError.value || brandLogoHorizontalFileError.value;
     saveErrorDialog.value = true;
     return;
   }
@@ -231,7 +262,6 @@ const submit = async () => {
         const created = await createTenant({
           code: form.value.code.trim(),
           name: form.value.name.trim(),
-          address: form.value.address.trim() || undefined,
           description: form.value.description.trim() || undefined,
           siteName: form.value.siteName.trim() || null,
           siteDescription: form.value.siteDescription.trim() || null,
@@ -245,13 +275,13 @@ const submit = async () => {
         if (!createdTenantId.value) throw new Error("Tenant was created without returning its ID.");
       }
       await uploadBrandLogo(createdTenantId.value);
+      await uploadBrandLogoHorizontal(createdTenantId.value);
       await returnToList("Tenant has been created.");
       return;
     }
     if (!props.recordId) return;
     await updateTenantById(props.recordId, {
       name: form.value.name.trim() || undefined,
-      address: form.value.address.trim() || undefined,
       description: form.value.description.trim() || undefined,
       siteName: form.value.siteName.trim() || null,
       siteDescription: form.value.siteDescription.trim() || null,
@@ -266,6 +296,8 @@ const submit = async () => {
     });
     if (brandLogoFile.value) await uploadBrandLogo(props.recordId);
     else await deleteBrandLogo(props.recordId);
+    if (brandLogoHorizontalFile.value) await uploadBrandLogoHorizontal(props.recordId);
+    else await deleteBrandLogoHorizontal(props.recordId);
     try {
       await loadRecord();
       rememberBaseline();
@@ -366,19 +398,6 @@ onMounted(async () => {
               :rules="nameRules"
             />
           </v-col>
-          <v-col cols="12" md="6">
-            <v-text-field
-              v-model="form.address"
-              label="Address"
-              color="primary"
-              variant="outlined"
-              density="compact"
-              hide-details="auto"
-              hint="Optional, max 255 characters"
-              persistent-hint
-              :rules="addressRules"
-            />
-          </v-col>
           <v-col cols="12">
             <v-textarea
               v-model="form.description"
@@ -396,11 +415,11 @@ onMounted(async () => {
           <v-col cols="12"><EntityFormSectionHeader title="Public site identity" hint="Public fields used by the tenant website. Site name falls back to the tenant name; a blank site description stays unset." /></v-col>
           <v-col cols="12" md="6"><v-text-field v-model="form.siteName" label="Site name" variant="outlined" density="compact" maxlength="120" hint="Optional, max 120 characters" persistent-hint /></v-col>
           <v-col cols="12"><v-textarea v-model="form.siteDescription" label="Site description" variant="outlined" density="compact" maxlength="500" rows="2" hint="Optional, max 500 characters" persistent-hint /></v-col>
-          <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Public contact" hint="Optional phone, email, and address shown on the public Contact Us page. Internal tenant address is never exposed automatically." /></v-col>
+          <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Public contact" hint="Optional phone, email, and address shown on the public Contact Us page." /></v-col>
           <v-col cols="12" md="4"><v-text-field v-model="form.publicContactPhone" label="Public phone" variant="outlined" density="compact" maxlength="50" hide-details="auto" /></v-col>
           <v-col cols="12" md="4"><v-text-field v-model="form.publicContactEmail" label="Public email" variant="outlined" density="compact" maxlength="255" hide-details="auto" type="email" /></v-col>
           <v-col cols="12"><v-textarea v-model="form.publicContactAddress" label="Public address" variant="outlined" density="compact" maxlength="500" rows="2" hide-details="auto" /></v-col>
-          <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Brand assets" hint="Upload the tenant's public logo. Favicon sizes are generated from this image." /></v-col>
+          <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Brand assets" hint="Upload the tenant's square public logo and optional horizontal logo. Favicon sizes are generated from the square logo. Horizontal-logo sizes are generated from the horizontal logo." /></v-col>
           <v-col cols="12">
             <TenantBrandLogoField
               v-model="brandLogoFile"
@@ -410,6 +429,17 @@ onMounted(async () => {
               @remove="removeBrandLogoPending = true"
             />
             <div v-if="faviconRenditions.length && !removeBrandLogoPending" class="text-caption text-medium-emphasis mt-1">Generated favicon sizes: {{ faviconRenditions.map((item) => item.size).join(', ') }} px</div>
+          </v-col>
+          <v-col cols="12">
+            <TenantBrandLogoField
+              v-model="brandLogoHorizontalFile"
+              variant="horizontal"
+              :image-url="removeBrandLogoHorizontalPending ? '' : brandLogoHorizontalUrl || ''"
+              :disabled="isSaving"
+              @validation-error="brandLogoHorizontalFileError = $event"
+              @remove="removeBrandLogoHorizontalPending = true"
+            />
+            <div v-if="logoHorizontalRenditions.length && !removeBrandLogoHorizontalPending" class="text-caption text-medium-emphasis mt-1">Generated horizontal-logo sizes: {{ logoHorizontalRenditions.map((item) => `${item.width}×${item.height}`).join(', ') }} px</div>
           </v-col>
           <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Social media" hint="Enter a username for each tenant social profile. You may include or omit @." /></v-col>
           <v-col cols="12" md="6">
