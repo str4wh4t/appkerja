@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import type { Language } from "../../i18n";
+import RecentPostsWidget from "./RecentPostsWidget.vue";
 
 type BlogPost = {
   id: string;
@@ -61,7 +62,7 @@ const archive = computed(() => {
     const key = post.publishedAt.slice(0, 7);
     groups.set(key, (groups.get(key) ?? 0) + 1);
   }
-  return [...groups.entries()].map(([month, count]) => ({ month, count }));
+  return [...groups.keys()];
 });
 const tags = computed(() => {
   const counts = new Map<string, number>();
@@ -145,8 +146,8 @@ onMounted(async () => {
           <span class="icon-[lucide--sparkles]" aria-hidden="true"></span>
           {{ featuredPost.featured ? "Featured post" : "Latest post" }}
         </span>
-        <p class="hero-category">{{ featuredPost.categoryName || "Blog post" }}</p>
         <h2 id="featured-title">{{ featuredPost.title }}</h2>
+        <time v-if="featuredPost.publishedAt" class="hero-date" :datetime="featuredPost.publishedAt">{{ dateLabel(featuredPost.publishedAt) }}</time>
         <p v-if="featuredPost.excerpt" class="hero-description">{{ featuredPost.excerpt }}</p>
         <div class="hero-actions">
           <a class="hero-primary" :href="postPath(featuredPost.slug)">
@@ -163,11 +164,6 @@ onMounted(async () => {
           <img :src="featuredPost.imageUrl || featuredPost.thumbnailUrl || ''" :alt="featuredPost.imageAlt || featuredPost.title" width="1600" height="900" fetchpriority="high" />
         </picture>
         <span v-else class="icon-[lucide--image]" aria-hidden="true"></span>
-        <span class="hero-image-shade"></span>
-        <span class="hero-image-caption">
-          <span>{{ featuredPost.categoryName || "AppKerja" }}</span>
-          <time v-if="featuredPost.publishedAt" :datetime="featuredPost.publishedAt">{{ dateLabel(featuredPost.publishedAt) }}</time>
-        </span>
       </a>
     </section>
 
@@ -200,7 +196,7 @@ onMounted(async () => {
           <h2 class="home-panel-title"><span class="icon-[lucide--hash]" aria-hidden="true"></span>Tags</h2>
           <div v-if="tags.length" class="tag-cloud">
             <a v-for="tag in tags" :key="tag.name" class="tag-chip" :href="`${postsPath}?q=${encodeURIComponent(tag.name)}`">
-              {{ tag.name }} <span>{{ tag.count }}</span>
+              {{ tag.name }}
             </a>
           </div>
           <p v-else class="panel-empty">No tags yet.</p>
@@ -238,19 +234,17 @@ onMounted(async () => {
       <aside class="home-right-sidebar" aria-label="Recent posts and archive">
         <section class="card home-panel">
           <h2 class="home-panel-title"><span class="icon-[lucide--clock]" aria-hidden="true"></span>Recent</h2>
-          <ol class="recent-list">
-            <li v-for="post in recentPosts" :key="post.id">
-              <a :href="postPath(post.slug)"><strong>{{ post.title }}</strong><time v-if="post.publishedAt" :datetime="post.publishedAt">{{ dateLabel(post.publishedAt) }}</time></a>
-            </li>
-            <li v-if="!recentPosts.length && !loading" class="panel-empty">No recent posts.</li>
-          </ol>
+          <RecentPostsWidget
+            :posts="recentPosts"
+            :lang="lang"
+            empty-label="No recent posts."
+            :loading="loading"
+          />
         </section>
         <section class="card home-panel">
           <h2 class="home-panel-title"><span class="icon-[lucide--calendar-days]" aria-hidden="true"></span>Archive</h2>
           <ul class="archive-list">
-            <li v-for="item in archive" :key="item.month">
-              <span>{{ monthLabel(item.month) }}</span><span class="item-count">{{ item.count }} {{ item.count === 1 ? "post" : "posts" }}</span>
-            </li>
+            <li v-for="month in archive" :key="month">{{ monthLabel(month) }}</li>
             <li v-if="!archive.length && !loading" class="panel-empty">No archive yet.</li>
           </ul>
         </section>
@@ -271,9 +265,9 @@ onMounted(async () => {
 .hero-copy { padding: 10px 0; }
 .hero-eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 7px 15px; border-radius: 999px; color: var(--accent-strong); background: var(--accent-soft); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .hero-eyebrow span { font-size: 16px; }
-.hero-category { margin: 26px 0 8px; color: var(--accent); font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
-.hero-copy h2 { max-width: 680px; margin: 0; font-size: clamp(38px, 5.2vw, 76px); font-weight: 700; line-height: .98; letter-spacing: -.045em; }
-.hero-description { max-width: 620px; margin: 22px 0 0; color: var(--muted); font-size: clamp(16px, 1.6vw, 21px); line-height: 1.55; }
+.hero-copy h2 { max-width: 680px; margin: 22px 0 0; font-size: clamp(38px, 5.2vw, 76px); font-weight: 700; line-height: .98; letter-spacing: -.045em; }
+.hero-date { display: block; margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+.hero-description { max-width: 620px; margin: 16px 0 0; color: var(--muted); font-size: clamp(16px, 1.6vw, 21px); line-height: 1.55; }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
 .hero-primary, .hero-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 18px; border: 1px solid var(--accent); border-radius: 6px; font-weight: 600; }
 .hero-primary { color: var(--accent-contrast); background: var(--accent); }
@@ -284,8 +278,6 @@ onMounted(async () => {
 .hero-visual > picture, .hero-visual > picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-visual > picture img { object-fit: cover; }
 .hero-visual > .icon-\[lucide--image\] { color: var(--muted); font-size: 48px; }
-.hero-image-shade { position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, #101827b8); }
-.hero-image-caption { position: absolute; right: 22px; bottom: 18px; left: 22px; display: flex; justify-content: space-between; gap: 14px; color: #fff; font-size: 13px; font-weight: 600; }
 .hero-state { min-height: 290px; display: grid; place-items: center; padding: 30px; color: var(--muted); }
 .home-columns { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) minmax(190px, 230px); align-items: start; gap: 24px; padding-bottom: 42px; }
 .home-left-sidebar, .home-right-sidebar { display: flex; flex-direction: column; gap: 16px; }
@@ -293,15 +285,15 @@ onMounted(async () => {
 .home-panel { padding: 17px; }
 .home-panel-title { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 600; }
 .home-panel-title > span { color: var(--accent); }
-.category-list, .archive-list, .recent-list { margin: 0; padding: 0; list-style: none; }
+.category-list, .archive-list { margin: 0; padding: 0; list-style: none; }
 .category-list li + li, .archive-list li + li { margin-top: 8px; }
 .category-list a, .archive-list li { display: flex; justify-content: space-between; gap: 10px; color: var(--text); font-size: 14px; }
-.category-list a:hover, .recent-list a:hover strong { color: var(--accent); }
-.item-count, .recent-list time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.archive-list li { font-weight: 600; }
+.category-list a:hover { color: var(--accent); }
+.item-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tag-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font-size: 12px; }
+.tag-chip { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font-size: 12px; }
 .tag-chip:hover { border-color: var(--accent); color: var(--accent); }
-.tag-chip span { opacity: .7; font-size: 11px; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 13px; }
 .section-eyebrow { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .section-heading h2 { margin: 2px 0 0; font-size: 25px; line-height: 1.2; }
@@ -318,9 +310,6 @@ onMounted(async () => {
 .view-all { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--accent); font-weight: 600; }
 .view-all:hover { color: var(--accent-strong); }
 .result-count { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
-.recent-list li + li { margin-top: 12px; }
-.recent-list a { display: flex; flex-direction: column; gap: 2px; }
-.recent-list strong { font-size: 14px; line-height: 1.35; font-weight: 600; }
 .panel-empty { margin: 0; padding: 12px; color: var(--muted); font-size: 13px; }
 @media (max-width: 1050px) { .home-search-row { grid-template-columns: minmax(0, 1fr) minmax(210px, 260px); } .home-search { grid-column: 1; } .home-columns { grid-template-columns: minmax(0, 1fr) minmax(210px, 260px); } .home-left-sidebar { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; order: 2; } .home-posts { grid-row: 1; } .home-right-sidebar { grid-row: 1; } }
 @media (max-width: 760px) { .blog-home { gap: 18px; } .home-search-row { grid-template-columns: 1fr; } .home-search { grid-column: 1; } .home-search kbd { display: none; } .featured-hero { grid-template-columns: 1fr; gap: 22px; min-height: 0; padding: 22px 16px 24px; } .hero-copy h2 { font-size: clamp(38px, 11vw, 58px); } .hero-visual { min-height: 0; aspect-ratio: 1.4; border-radius: 12px; } .home-columns { display: flex; flex-direction: column; gap: 18px; padding-bottom: 28px; } .home-posts, .home-right-sidebar, .home-left-sidebar { width: 100%; } .home-right-sidebar { position: static; order: 2; } .home-left-sidebar { display: grid; grid-template-columns: 1fr; order: 3; } .latest-card { grid-template-columns: 105px minmax(0, 1fr); gap: 11px; } .latest-cover, .latest-cover img { min-height: 88px; } .latest-copy h3 { font-size: 15px; } .latest-excerpt { font-size: 12px; } }

@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { localizePath, type Language } from "../../i18n";
+import HomeRightWidgets from "../home/HomeRightWidgets.vue";
+import RecentPostsWidget, { type RecentPostItem } from "../home/RecentPostsWidget.vue";
+import BlogPostComments from "./BlogPostComments.vue";
 
 type PublicBlogPost = {
   id: string;
@@ -8,15 +12,11 @@ type PublicBlogPost = {
   seoDescription?: string | null;
   slug: string;
   featured: boolean;
+  commentsEnabled?: boolean;
   excerpt?: string | null;
   authorName?: string | null;
   authorDisplayName?: string | null;
-  authorProfileUrl?: string | null;
-  authorInstagramUrl?: string | null;
-  authorXUrl?: string | null;
-  authorFacebookUrl?: string | null;
-  authorYouTubeUrl?: string | null;
-  authorTikTokUrl?: string | null;
+  authorUsername?: string | null;
   publishedAt?: string | null;
   updatedAt?: string | null;
   imageAlt?: string | null;
@@ -33,7 +33,17 @@ type PublicBlogPost = {
   content?: string | null;
 };
 
-const props = defineProps<{ endpoint: string; tenantCode: string }>();
+const props = defineProps<{
+  endpoint: string;
+  tenantCode: string;
+  lang: Language;
+  labels: {
+    recent: string;
+    archive: string;
+    recentEmpty: string;
+    archiveEmpty: string;
+  };
+}>();
 const rows = ref<PublicBlogPost[]>([]);
 const archivePosts = ref<PublicBlogPost[]>([]);
 const relatedPosts = ref<PublicBlogPost[]>([]);
@@ -53,14 +63,11 @@ const blogPostPath = (slug: string) => `${blogPostsPath}${encodeURIComponent(slu
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 const recentPosts = computed(() => archivePosts.value.slice(0, 4));
 const archive = computed(() => {
-  const counts = new Map<string, number>();
+  const months = new Set<string>();
   for (const post of archivePosts.value) {
-    if (post.publishedAt) {
-      const month = post.publishedAt.slice(0, 7);
-      counts.set(month, (counts.get(month) ?? 0) + 1);
-    }
+    if (post.publishedAt) months.add(post.publishedAt.slice(0, 7));
   }
-  return [...counts.entries()].map(([month, count]) => ({ month, count }));
+  return [...months];
 });
 const popularTags = computed(() => {
   const counts = new Map<string, number>();
@@ -70,7 +77,7 @@ const popularTags = computed(() => {
   return [...counts.entries()]
     .sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b))
     .slice(0, 12)
-    .map(([name, count]) => ({ name, count }));
+    .map(([name]) => name);
 });
 const detailHtml = computed(() => renderBlogContent(detail.value?.content));
 const detailHeadings = computed(() => getBlogHeadings(detail.value?.content));
@@ -82,15 +89,10 @@ const adjacentPosts = computed(() => {
   };
 });
 const authorInitials = computed(() => (detail.value?.authorDisplayName || detail.value?.authorName || "Author").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join(""));
-const authorSocialLinks = computed<{ label: string; url: string }[]>(() => {
-  const candidates: [string, string | null | undefined][] = [
-    ["Instagram", detail.value?.authorInstagramUrl],
-    ["X", detail.value?.authorXUrl],
-    ["Facebook", detail.value?.authorFacebookUrl],
-    ["YouTube", detail.value?.authorYouTubeUrl],
-    ["TikTok", detail.value?.authorTikTokUrl],
-  ];
-  return candidates.flatMap(([label, url]) => (url ? [{ label, url }] : []));
+const authorPageHref = computed(() => {
+  const username = detail.value?.authorUsername?.trim();
+  if (!username) return "";
+  return localizePath(props.lang, `/author/${encodeURIComponent(username)}/`);
 });
 const metadataSelectors = [
   'meta[name="description"]',
@@ -235,7 +237,7 @@ async function loadPage(nextPage = 1) {
       body: JSON.stringify({
         query: `query PublicBlogPosts($tenantCode: String!, $page: Int!, $limit: Int!, $search: String, $categoryName: String) {
           blogPostsFindPublicPublishedPaginated(tenantCode: $tenantCode, page: $page, limit: $limit, search: $search, categoryName: $categoryName) {
-            data { id title seoTitle seoDescription slug featured excerpt authorName authorDisplayName authorProfileUrl authorInstagramUrl authorXUrl authorFacebookUrl authorYouTubeUrl authorTikTokUrl publishedAt updatedAt imageAlt thumbnailUrl imageUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url categoryName tags }
+            data { id title seoTitle seoDescription slug featured excerpt authorName authorDisplayName authorUsername publishedAt updatedAt imageAlt thumbnailUrl imageUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url categoryName tags }
             categories { name count }
             total page totalPages
           }
@@ -298,11 +300,6 @@ function monthLabel(month: string) {
   return new Intl.DateTimeFormat("en", { year: "numeric", month: "long" }).format(new Date(`${month}-01T00:00:00`));
 }
 
-function excerptPreview(value?: string | null) {
-  const words = value?.trim().split(/\s+/).filter(Boolean) ?? [];
-  return words.length > 50 ? `${words.slice(0, 50).join(" ")}…` : words.join(" ");
-}
-
 function selectTag(tag: string) {
   query.value = tag;
   const url = new URL(window.location.href);
@@ -324,7 +321,7 @@ async function loadDetail(slug: string) {
       body: JSON.stringify({
         query: `query PublicBlogPostDetail($tenantCode: String!, $slug: String!) {
           blogPostsFindPublicPublishedBySlug(tenantCode: $tenantCode, slug: $slug) {
-            id title seoTitle seoDescription slug featured excerpt content authorName authorDisplayName authorProfileUrl authorInstagramUrl authorXUrl authorFacebookUrl authorYouTubeUrl authorTikTokUrl publishedAt updatedAt imageAlt thumbnailUrl imageUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url categoryName tags
+            id title seoTitle seoDescription slug featured commentsEnabled excerpt content authorName authorDisplayName authorUsername publishedAt updatedAt imageAlt thumbnailUrl imageUrl seoImageUrl youtubeUrl squareUrl portraitUrl storyUrl landscape43Url categoryName tags
           }
         }`,
         variables: { tenantCode: props.tenantCode, slug },
@@ -361,7 +358,15 @@ async function loadDetail(slug: string) {
     error.value = true;
   } finally {
     loading.value = false;
+    await nextTick();
+    scrollToCurrentHash();
   }
+}
+
+function scrollToCurrentHash() {
+  const raw = window.location.hash.replace(/^#/, "");
+  if (!raw) return;
+  document.getElementById(decodeURIComponent(raw))?.scrollIntoView();
 }
 
 function selectCategory(value: string) {
@@ -389,6 +394,10 @@ function currentSlug() {
 
 function syncRoute() {
   const slug = currentSlug();
+  if (slug && slug === requestedSlug.value && detail.value) {
+    scrollToCurrentHash();
+    return;
+  }
   if (slug) void loadDetail(slug);
   else {
     document.body.classList.remove("blog-detail-active");
@@ -402,6 +411,11 @@ function syncRoute() {
 }
 
 function openDetail(post: PublicBlogPost) {
+  window.history.pushState({}, "", blogPostPath(post.slug));
+  void loadDetail(post.slug);
+}
+
+function openRecent(post: RecentPostItem) {
   window.history.pushState({}, "", blogPostPath(post.slug));
   void loadDetail(post.slug);
 }
@@ -454,7 +468,7 @@ onUnmounted(() => {
       <section class="blog-data-panel card">
         <h2><span class="icon-[lucide--hash]" aria-hidden="true"></span>Tags</h2>
         <div v-if="popularTags.length" class="sidebar-tags">
-          <button v-for="tag in popularTags" :key="tag.name" type="button" @click="selectTag(tag.name)">{{ tag.name }}</button>
+          <button v-for="tag in popularTags" :key="tag" type="button" @click="selectTag(tag)">{{ tag }}</button>
         </div>
         <p v-else class="sidebar-empty">{{ archiveLoading ? "Loading tags…" : "No tags yet." }}</p>
       </section>
@@ -489,18 +503,14 @@ onUnmounted(() => {
             <a href="/">Home</a>
             <span class="icon-[lucide--chevron-right]" aria-hidden="true"></span>
             <a :href="blogPostsPath">Blog</a>
-            <template v-if="detail.categoryName">
-              <span class="icon-[lucide--chevron-right]" aria-hidden="true"></span>
-              <span aria-current="page">{{ detail.categoryName }}</span>
-            </template>
+            <span class="icon-[lucide--chevron-right]" aria-hidden="true"></span>
+            <span aria-current="page">Posts</span>
           </nav>
-          <span v-if="detail.featured" class="pin detail-featured"><span class="icon-[lucide--star]"></span>Featured</span>
           <h1>{{ detail.title }}</h1>
           <div class="detail-meta">
             <span class="author-avatar" aria-hidden="true">{{ authorInitials }}</span>
             <div class="detail-author">
-            <a v-if="detail.authorProfileUrl" :href="detail.authorProfileUrl" target="_blank" rel="noopener noreferrer">{{ detail.authorDisplayName || detail.authorName || "Author" }}</a>
-            <span v-else>{{ detail.authorDisplayName || detail.authorName || "Author" }}</span>
+              <span>{{ detail.authorDisplayName || detail.authorName || "Author" }}</span>
               <time v-if="detail.publishedAt" :datetime="detail.publishedAt">{{ formatDate(detail.publishedAt) }}</time>
             </div>
           </div>
@@ -509,9 +519,13 @@ onUnmounted(() => {
             <source v-if="detail.landscape43Url" media="(max-width: 1100px)" :srcset="detail.landscape43Url" />
             <source v-if="detail.youtubeUrl || detail.seoImageUrl" :srcset="detail.youtubeUrl || detail.seoImageUrl || undefined" />
             <img class="detail-image" :src="detail.imageUrl || detail.thumbnailUrl || ''" :alt="detail.imageAlt || detail.title" />
+            <span v-if="detail.featured" class="detail-featured-badge"><span class="icon-[lucide--star]"></span>Featured</span>
           </picture>
-          <div v-else class="detail-image detail-image-placeholder" aria-hidden="true">
-            <span class="icon-[lucide--image]"></span>
+          <div v-else class="detail-image-frame">
+            <div class="detail-image detail-image-placeholder" aria-hidden="true">
+              <span class="icon-[lucide--image]"></span>
+            </div>
+            <span v-if="detail.featured" class="detail-featured-badge"><span class="icon-[lucide--star]"></span>Featured</span>
           </div>
         </header>
         <details v-if="detailHeadings.length" class="mobile-toc">
@@ -526,16 +540,25 @@ onUnmounted(() => {
             <span v-for="tag in detail.tags" :key="tag" class="chip"># {{ tag }}</span>
           </div>
         </div>
-        <div class="author-note">
+        <a v-if="authorPageHref" class="author-note" :href="authorPageHref">
           <span class="author-avatar large" aria-hidden="true">{{ authorInitials }}</span>
           <div>
             <strong>{{ detail.authorDisplayName || detail.authorName || "Author" }}</strong>
             <p>Author</p>
-            <div v-if="authorSocialLinks.length" class="author-social-links">
-              <a v-for="item in authorSocialLinks" :key="item.label" :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.label }}</a>
-            </div>
+          </div>
+        </a>
+        <div v-else class="author-note">
+          <span class="author-avatar large" aria-hidden="true">{{ authorInitials }}</span>
+          <div>
+            <strong>{{ detail.authorDisplayName || detail.authorName || "Author" }}</strong>
+            <p>Author</p>
           </div>
         </div>
+        <BlogPostComments
+          :endpoint="endpoint"
+          :tenant-code="tenantCode"
+          :post-slug="detail.slug"
+        />
         <nav v-if="adjacentPosts.newer || adjacentPosts.older" class="adjacent-blogs" aria-label="More posts">
           <a v-if="adjacentPosts.newer" :href="blogPostPath(adjacentPosts.newer.slug)">
             <span>Newer post →</span>
@@ -557,12 +580,12 @@ onUnmounted(() => {
             </li>
           </ol>
         </nav>
-        <section class="card panel detail-aside-card">
-          <h2 class="panel-title">About this blog</h2>
-          <p v-if="detail.categoryName"><strong>Category</strong><span>{{ detail.categoryName }}</span></p>
-          <p v-if="detail.publishedAt"><strong>Published</strong><time :datetime="detail.publishedAt">{{ formatDate(detail.publishedAt) }}</time></p>
-          <div v-if="detail.tags?.length" class="detail-aside-tags"><strong>Tags</strong><span v-for="tag in detail.tags" :key="tag"># {{ tag }}</span></div>
-        </section>
+        <HomeRightWidgets
+          :endpoint="endpoint"
+          :tenant-code="tenantCode"
+          :lang="lang"
+          :labels="labels"
+        />
       </aside>
     </div>
     <div v-else-if="!rows.length" class="state card">
@@ -605,28 +628,21 @@ onUnmounted(() => {
 
     <aside v-if="!requestedSlug" class="blog-data-sidebar">
       <section class="blog-data-panel card">
-        <h2><span class="icon-[lucide--clock]" aria-hidden="true"></span>Recent</h2>
-        <ol class="sidebar-recent">
-          <li v-for="post in recentPosts" :key="post.id">
-            <a :href="blogPostPath(post.slug)" @click.prevent="openDetail(post)">
-              <span class="recent-thumb">
-                <img v-if="post.squareUrl || post.thumbnailUrl || post.imageUrl" :src="post.squareUrl || post.thumbnailUrl || post.imageUrl || ''" :alt="post.imageAlt || post.title" width="64" height="64" loading="lazy" />
-                <span v-else class="icon-[lucide--image]" aria-hidden="true"></span>
-              </span>
-              <span class="recent-copy">
-                <strong>{{ post.title }}</strong>
-                <span v-if="post.excerpt" class="recent-excerpt">{{ excerptPreview(post.excerpt) }}</span>
-                <time v-if="post.publishedAt">{{ formatDate(post.publishedAt) }}</time>
-              </span>
-            </a>
-          </li>
-          <li v-if="!recentPosts.length" class="sidebar-empty">{{ archiveLoading ? "Loading recent posts…" : "No recent posts." }}</li>
-        </ol>
+        <h2><span class="icon-[lucide--clock]" aria-hidden="true"></span>{{ labels.recent }}</h2>
+        <RecentPostsWidget
+          :posts="recentPosts"
+          :lang="lang"
+          :empty-label="labels.recentEmpty"
+          :loading="archiveLoading"
+          loading-label="Loading recent posts…"
+          intercept-click
+          @select="openRecent"
+        />
       </section>
       <section class="blog-data-panel card">
         <h2><span class="icon-[lucide--calendar-days]" aria-hidden="true"></span>Archive</h2>
         <ul class="sidebar-archive">
-          <li v-for="item in archive" :key="item.month"><span>{{ monthLabel(item.month) }}</span></li>
+          <li v-for="month in archive" :key="month"><span>{{ monthLabel(month) }}</span></li>
           <li v-if="!archive.length" class="sidebar-empty">{{ archiveLoading ? "Loading archive…" : "No archive yet." }}</li>
         </ul>
       </section>
@@ -646,21 +662,13 @@ onUnmounted(() => {
 .blog-data-panel { padding: 18px; }
 .blog-data-panel h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 17px; }
 .blog-data-panel h2 > span { color: var(--accent); }
-.blog-data-panel ul, .blog-data-panel ol { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.blog-data-panel ul, .blog-data-panel .sidebar-archive { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .blog-data-panel li > button, .sidebar-archive li { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; }
 .sidebar-archive li { font-weight: 600; }
 .blog-data-panel li > button { cursor: pointer; }
 .blog-data-panel li > button span:last-child, .sidebar-archive li span:last-child { color: var(--muted); font-size: 13px; }
 .sidebar-tags { display: flex; flex-wrap: wrap; gap: 7px; }
 .sidebar-tags button { padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
-.sidebar-recent li a { display: flex; align-items: flex-start; gap: 10px; color: var(--text); text-decoration: none; }
-.recent-thumb { display: grid; width: 52px; height: 52px; flex: 0 0 52px; overflow: hidden; place-items: center; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-soft); color: var(--muted); }
-.recent-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.recent-thumb > span { font-size: 20px; }
-.recent-copy { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
-.sidebar-recent li a strong { font-size: 14px; line-height: 1.4; }
-.recent-excerpt { color: var(--muted); font-size: 12px; line-height: 1.45; }
-.sidebar-recent li a time { color: var(--muted); font-size: 12px; }
 .sidebar-empty { color: var(--muted); font-size: 13px; }
 .app-blog-feed { display: flex; flex-direction: column; gap: 0; }
 .state { padding: 22px; }
@@ -686,7 +694,7 @@ onUnmounted(() => {
 .post-info h3 { margin: 8px 0; font-size: 20px; line-height: 1.35; }
 .post-description { margin: 0 0 12px; color: var(--muted); }
 .post-tags { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 13px; }
-.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 28px; align-items: start; max-width: 1120px; margin: 0 auto; }
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 28px; align-items: start; }
 .blog-detail { min-width: 0; padding: 36px 44px; }
 .detail-back { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; }
 .detail-header { padding-top: 22px; }
@@ -695,16 +703,16 @@ onUnmounted(() => {
 .detail-breadcrumb a:hover { color: var(--accent); }
 .detail-breadcrumb > span[aria-current="page"] { color: var(--muted); }
 .detail-breadcrumb > .icon-\[lucide--chevron-right\] { font-size: 13px; }
-.detail-featured { margin-top: 14px; }
 .detail-header h1 { margin: 14px 0; font-size: 32px; line-height: 1.25; font-weight: 600; }
 .detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 22px 0 30px; color: var(--muted); font-size: 14px; }
 .detail-author { display: flex; flex-direction: column; gap: 2px; }
 .author-avatar { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: var(--text); color: var(--card); font-size: 12px; font-weight: 600; }
 .author-avatar.large { width: 52px; height: 52px; font-size: 18px; }
-.detail-image-frame { display: block; width: 100%; margin: 26px 0 0; }
+.detail-image-frame { display: block; position: relative; width: 100%; margin: 26px 0 0; }
 .detail-image { display: block; width: 100%; height: clamp(220px, 56.25vw, 396px); border-radius: 8px; object-fit: cover; }
-.detail-image-placeholder { display: flex; align-items: center; justify-content: center; height: clamp(220px, 56.25vw, 396px); border: 1px solid var(--line); box-sizing: border-box; background: var(--surface-soft); color: var(--muted); }
+.detail-image-placeholder { display: flex; align-items: center; justify-content: center; height: clamp(220px, 56.25vw, 396px); border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; background: var(--surface-soft); color: var(--muted); }
 .detail-image-placeholder span { font-size: 48px; }
+.detail-featured-badge { position: absolute; top: 12px; left: 12px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid var(--warning); border-radius: 999px; background: var(--warning-soft); color: var(--danger); font-size: 12px; font-weight: 600; line-height: 1.2; }
 .blog-detail-body { margin-top: 32px; color: var(--text); line-height: 1.8; }
 .blog-detail-body :deep(h2), .blog-detail-body :deep(h3) { margin: 1.5em 0 .5em; line-height: 1.3; }
 .blog-detail-body :deep(p), .blog-detail-body :deep(ul), .blog-detail-body :deep(ol), .blog-detail-body :deep(blockquote) { margin: 0 0 1.1em; }
@@ -714,10 +722,10 @@ onUnmounted(() => {
 .blog-detail-body :deep(a) { color: var(--accent); text-decoration: underline; }
 .article-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 40px; padding: 18px 0; border-top: 1px solid var(--line); }
 .article-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.author-note { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.author-note { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+a.author-note:hover strong { color: var(--accent); }
 .author-note strong { font-size: 15px; font-weight: 600; }
 .author-note p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
-.author-social-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 13px; }
 .adjacent-blogs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 20px; }
 .adjacent-blogs a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); text-decoration: none; }
 .adjacent-blogs a:last-child { text-align: right; }
@@ -732,15 +740,13 @@ onUnmounted(() => {
 .detail-toc a:hover { color: var(--text); }
 .detail-toc a span { display: none; }
 .detail-toc .nested a { padding-left: 22px; }
-.detail-aside-card p { display: flex; flex-direction: column; gap: 3px; margin: 0 0 12px; font-size: 14px; }
-.detail-aside-card p strong, .detail-aside-tags strong { font-size: 12px; color: var(--muted); font-weight: 500; }
-.detail-aside-tags { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; color: var(--muted); }
 .mobile-toc { display: none; }
-:global(body.blog-detail-active .blog-grid) { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 1120px; }
+:global(body.blog-detail-active .blog-grid) { display: grid; grid-template-columns: minmax(0, 1fr); }
 :global(body.blog-detail-active .blog-grid > .left-sidebar), :global(body.blog-detail-active .blog-grid > .right-sidebar) { display: none; }
 @media (max-width: 900px) {
-  .detail-layout { grid-template-columns: minmax(0, 1fr); max-width: 800px; }
-  .detail-sidebar { display: none; }
+  .detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .detail-sidebar { position: static; }
+  .detail-toc { display: none; }
   .mobile-toc { display: block; border: 1px solid var(--line); padding: 12px 16px; border-radius: 6px; margin: 24px 0; font-size: 15px; }
   .mobile-toc summary { cursor: pointer; font-weight: 500; }
   .mobile-toc ol { padding-left: 18px; margin: 10px 0 0; color: var(--muted); }

@@ -1,0 +1,36 @@
+---
+import { getLanguage, languagePaths, localizePath, useTranslations } from "../../../i18n";
+import BlogLayout from "../../../layouts/BlogLayout.astro";
+import PublicAuthorPageView from "../../../components/authors/PublicAuthorPageView.vue";
+
+export const getStaticPaths = languagePaths;
+const lang = getLanguage(Astro.params.lang);
+const t = useTranslations(lang);
+const endpoint = import.meta.env.PUBLIC_GRAPHQL_ENDPOINT || "http://localhost:3000/graphql";
+const tenantCode = import.meta.env.PUBLIC_BLOG_TENANT_CODE || "default";
+---
+
+<BlogLayout title={t("authorPage.title")} description={t("authorPage.description")} heroTitle={t("authorPage.title")} pageType="ProfilePage">
+  <PublicAuthorPageView
+    client:load
+    endpoint={endpoint}
+    tenantCode={tenantCode}
+    homeHref={localizePath(lang, "/")}
+    lang={lang}
+    labels={{
+      loading: t("authorPage.loading"),
+      error: t("authorPage.error"),
+      notFound: t("authorPage.notFound"),
+      home: t("nav.home"),
+      author: t("authorPage.title"),
+      role: t("authorPage.title"),
+      posts: t("authorPage.posts"),
+      postsEmpty: t("authorPage.postsEmpty"),
+      website: t("authorPage.website"),
+      recent: t("sidebar.recent"),
+      archive: t("sidebar.archive"),
+      recentEmpty: t("contact.recentEmpty"),
+      archiveEmpty: t("contact.archiveEmpty"),
+    }}
+  />
+</BlogLayout>

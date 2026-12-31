@@ -28,24 +28,7 @@
     "handle": "Grimorio",
     "github": "https://github.com/sud0pls/Grimorio-astro"
   },
-  "navigation": [
-    {
-      "label": "nav.home",
-      "url": "/"
-    },
-    {
-      "label": "nav.blogs",
-      "url": "/blog/posts/"
-    },
-    {
-      "label": "nav.projects",
-      "url": "/projects/"
-    },
-    {
-      "label": "nav.about",
-      "url": "/about/"
-    }
-  ],
+  "navigation": [],
   "socialLinks": [
     {
       "name": "GitHub",

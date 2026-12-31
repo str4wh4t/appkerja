@@ -1,0 +1,17 @@
+---
+import { getLanguage, languagePaths, useTranslations } from "../../i18n";
+import BlogLayout from "../../layouts/BlogLayout.astro";
+import ContactPage from "../../components/contact/ContactPage.astro";
+
+export const getStaticPaths = languagePaths;
+const lang = getLanguage(Astro.params.lang);
+const t = useTranslations(lang);
+---
+
+<BlogLayout
+  title={t("contact.title")}
+  description={t("contact.description")}
+  heroTitle={t("contact.title")}
+>
+  <ContactPage />
+</BlogLayout>

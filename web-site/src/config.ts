@@ -7,6 +7,7 @@ import {
   type Language,
   type TranslationKey,
 } from "./i18n";
+import { cmsPagePublicPath, type PublicCmsNavItem } from "./lib/public-cms-nav";
 
 // Configure identity in site.config.json; edit copy in i18n/*.json.
 export function getSiteInfo(lang: Language) {
@@ -24,14 +25,34 @@ export function getSiteInfo(lang: Language) {
   };
 }
 
-export function getHeaderConfig(lang: Language) {
+export function buildHeaderNavLinks(lang: Language, cmsPages: PublicCmsNavItem[] = []) {
+  const localized = (path: string) =>
+    path === "/blog/posts/" ? path : localizePath(lang, path);
+  const home = {
+    name: translate(lang, "nav.home"),
+    url: localized("/"),
+  };
+  const cms = [...cmsPages]
+    .sort((a, b) => a.navigationOrder - b.navigationOrder || a.title.localeCompare(b.title))
+    .map((item) => ({
+      name: item.title,
+      url: localized(cmsPagePublicPath(item.path)),
+    }));
+  const blog = {
+    name: translate(lang, "nav.blogs"),
+    url: "/blog/posts/",
+  };
+  const contact = {
+    name: translate(lang, "nav.contact"),
+    url: localized("/contact/"),
+  };
+  return [home, ...cms, blog, contact];
+}
+
+export function getHeaderConfig(lang: Language, cmsPages: PublicCmsNavItem[] = []) {
   return {
     title: settings.site.logoText,
-    navLinks: settings.navigation.map(({ label, url }) => ({
-      name: translate(lang, label as TranslationKey),
-      // AppKerja blog posts are currently published in their default language only.
-      url: url === "/blog/posts/" ? url : localizePath(lang, url),
-    })),
+    navLinks: buildHeaderNavLinks(lang, cmsPages),
   };
 }
 

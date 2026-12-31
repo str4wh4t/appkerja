@@ -3,7 +3,7 @@ import BaseLayout from "./BaseLayout.astro";
 import LeftSidebar from "../components/home/LeftSidebar.astro";
 import RightSidebar from "../components/home/RightSidebar.astro";
 import { getPosts, summarize } from "../lib/posts";
-import { getLanguageFromPath } from "../i18n";
+import { getLanguageFromPath, stripLanguage } from "../i18n";
 interface Props {
   title?: string;
   description?: string;
@@ -12,18 +12,27 @@ interface Props {
   pageType?: "WebPage" | "CollectionPage" | "ProfilePage";
 }
 const home = Astro.props.home ?? false;
-const publicBlog = Astro.url.pathname.startsWith("/blog/posts/");
-const posts = home || publicBlog
+const basePath = stripLanguage(Astro.url.pathname);
+const publicBlog = basePath.startsWith("/blog/posts/");
+const publicDetailPage =
+  publicBlog ||
+  basePath === "/page/" ||
+  basePath.startsWith("/page/") ||
+  basePath === "/contact/" ||
+  basePath.startsWith("/contact/") ||
+  basePath === "/author/" ||
+  basePath.startsWith("/author/");
+const posts = home || publicDetailPage
   ? []
   : (await getPosts(getLanguageFromPath(Astro.url.pathname))).map(summarize);
 ---
 
 <BaseLayout {...Astro.props}>
-  <div class:list={['shell', home ? 'home-shell' : 'blog-grid', publicBlog && 'cms-blog-grid']}>
-    {!home && !publicBlog && <LeftSidebar posts={posts} />}
+  <div class:list={['shell', home ? 'home-shell' : 'blog-grid', publicDetailPage && 'cms-blog-grid']}>
+    {!home && !publicDetailPage && <LeftSidebar posts={posts} />}
     <div class={home ? 'home-content' : 'page-content'}>
       <slot />
     </div>
-    {!home && !publicBlog && <RightSidebar posts={posts} />}
+    {!home && !publicDetailPage && <RightSidebar posts={posts} />}
   </div>
 </BaseLayout>

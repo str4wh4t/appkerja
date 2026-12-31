@@ -1,15 +1,22 @@
+import { getGraphqlEndpoint, getPublicTenantCode } from "./graphql-endpoint";
+
 export type PublicTenantBranding = {
   tenantCode: string;
   siteName: string;
   siteDescription: string | null;
   logoUrl: string | null;
   faviconRenditions: { size: number; url: string }[];
+  logoHorizontalUrl: string | null;
+  logoHorizontalRenditions: { width: number; height: number; url: string }[];
   socialProfiles: { platform: string; url: string }[];
+  publicContactPhone: string | null;
+  publicContactEmail: string | null;
+  publicContactAddress: string | null;
 };
 
 export async function getPublicBranding(): Promise<PublicTenantBranding | null> {
-  const endpoint = process.env.GRAPHQL_INTERNAL_ENDPOINT || import.meta.env.PUBLIC_GRAPHQL_ENDPOINT;
-  const tenantCode = import.meta.env.PUBLIC_BLOG_TENANT_CODE || "default";
+  const endpoint = getGraphqlEndpoint();
+  const tenantCode = getPublicTenantCode();
   if (!endpoint) return null;
 
   const response = await fetch(endpoint, {
@@ -20,7 +27,10 @@ export async function getPublicBranding(): Promise<PublicTenantBranding | null> 
         tenantsFindPublicBranding(tenantCode: $tenantCode) {
           tenantCode siteName siteDescription logoUrl
           faviconRenditions { size url }
+          logoHorizontalUrl
+          logoHorizontalRenditions { width height url }
           socialProfiles { platform url }
+          publicContactPhone publicContactEmail publicContactAddress
         }
       }`,
       variables: { tenantCode },

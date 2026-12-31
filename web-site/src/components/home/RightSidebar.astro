@@ -14,6 +14,10 @@ const lang = getLanguageFromPath(Astro.url.pathname);
 const t = useTranslations(lang);
 const postsPath = localizePath(lang, "/posts/");
 const months = [...new Set(posts.map((p) => p.date.slice(0, 7)))];
+const excerptPreview = (value: string) => {
+  const words = value.trim().split(/\s+/).filter(Boolean);
+  return words.length > 50 ? `${words.slice(0, 50).join(" ")}…` : words.join(" ");
+};
 ---
 
 <aside class="right-sidebar" aria-label={t("sidebar.activity")}>
@@ -26,7 +30,17 @@ const months = [...new Set(posts.map((p) => p.date.slice(0, 7)))];
       {posts.slice(0, 4).map((post) => (
         <li>
           <a href={`${postsPath}${post.id}/`}>
-            <h3>{post.title}</h3>
+            <span class="recent-head">
+              <span class="recent-thumb">
+                {post.cover ? (
+                  <img src={post.cover} alt={post.title} width="64" height="64" loading="lazy" />
+                ) : (
+                  <span class="icon-[lucide--image]" aria-hidden="true"></span>
+                )}
+              </span>
+              <strong>{post.title}</strong>
+            </span>
+            {post.description && <span class="recent-excerpt">{excerptPreview(post.description)}</span>}
             <time datetime={post.date}>{formatDate(lang, post.date)}</time>
           </a>
         </li>
@@ -43,49 +57,81 @@ const months = [...new Set(posts.map((p) => p.date.slice(0, 7)))];
         <span>
           {formatDate(lang, `${month}-01`, { year: "numeric", month: "long" })}
         </span>
-        <span>
-          {t("post.records", {
-            count: posts.filter((p) => p.date.startsWith(month)).length,
-          })}
-        </span>
       </a>
     ))}
   </section>
 </aside>
 <style>
   .recent-panel ol {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     list-style: none;
     padding: 0;
     margin: 0;
   }
-  .recent-panel li + li {
-    margin-top: 12px;
+  .recent-panel a {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    color: var(--text);
+    text-decoration: none;
   }
-  .recent-panel h3 {
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.45;
-    font-weight: 500;
+  .recent-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
   }
-  .recent-panel a:hover h3 {
+  .recent-thumb {
+    display: grid;
+    width: 52px;
+    height: 52px;
+    flex: 0 0 52px;
+    overflow: hidden;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--surface-soft);
+    color: var(--muted);
+  }
+  .recent-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .recent-thumb > span {
+    font-size: 20px;
+  }
+  .recent-panel strong {
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  .recent-panel a:hover strong {
     color: var(--accent);
   }
-  .recent-panel time {
+  .recent-excerpt {
+    display: block;
+    width: 100%;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .recent-panel time {
+    display: block;
+    width: 100%;
+    color: var(--muted);
+    font-size: 12px;
   }
   .archive-panel > a {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
+    display: block;
     padding: 5px 0;
     font-size: 15px;
-  }
-  .archive-panel > a span:last-child {
-    white-space: nowrap;
-    color: var(--muted);
-    font-size: 13px;
+    font-weight: 600;
   }
   .archive-panel > a:hover {
     color: var(--accent);

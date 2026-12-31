@@ -7,8 +7,9 @@ import {
   stripLanguage,
   useTranslations,
 } from "../i18n";
-import { getSiteInfo } from "../config";
+import { buildHeaderNavLinks, getSiteInfo } from "../config";
 import { getPublicBranding } from "../lib/public-branding";
+import { cmsPagePublicPath, getPublicCmsNavigation } from "../lib/public-cms-nav";
 import { OG_HEIGHT, OG_WIDTH, ogImagePath } from "../lib/og";
 import "../styles/global.css";
 import "@fontsource-variable/ibm-plex-sans";
@@ -41,8 +42,22 @@ const lang = getLanguageFromPath(Astro.url.pathname);
 const t = useTranslations(lang);
 const siteInfo = getSiteInfo(lang);
 const tenantBranding = await getPublicBranding();
+let cmsNav: Awaited<ReturnType<typeof getPublicCmsNavigation>> = [];
+try {
+  cmsNav = await getPublicCmsNavigation();
+} catch {
+  cmsNav = [];
+}
+const headerNavLinks = buildHeaderNavLinks(lang, cmsNav);
+const cmsFooterLinks = [...cmsNav]
+  .sort((a, b) => a.navigationOrder - b.navigationOrder || a.title.localeCompare(b.title))
+  .map((item) => ({
+    name: item.title,
+    url: localizePath(lang, cmsPagePublicPath(item.path)),
+  }));
 const siteName = tenantBranding?.siteName || import.meta.env.PUBLIC_BLOG_TENANT_CODE || "AppKerja";
 const siteDescription = tenantBranding?.siteDescription || siteInfo.description;
+const squareLogoUrl = tenantBranding?.logoUrl ?? null;
 const publicSocialProfiles = tenantBranding?.socialProfiles ?? [];
 const socialIcon: Record<string, string> = {
   instagram: "icon-[simple-icons--instagram]",
@@ -284,11 +299,11 @@ const jsonLd = JSON.stringify({
     <a class="skip-link" href="#main-content">
       {t("common.skip")}
     </a>
-    <Navigation pathname={Astro.url.pathname} lang={lang} brandName={siteName} logoUrl={tenantBranding?.logoUrl ?? null} client:load />
+    <Navigation pathname={Astro.originPathname} lang={lang} brandName={siteName} logoUrl={tenantBranding?.logoUrl ?? null} logoHorizontalUrl={tenantBranding?.logoHorizontalUrl ?? null} logoHorizontalRenditions={tenantBranding?.logoHorizontalRenditions ?? []} navLinks={headerNavLinks} client:load />
     <Search
       posts={posts}
       lang={lang}
-      pathname={Astro.url.pathname}
+      pathname={Astro.originPathname}
       blogEndpoint={import.meta.env.PUBLIC_GRAPHQL_ENDPOINT || "http://localhost:3000/graphql"}
       blogTenantCode={import.meta.env.PUBLIC_BLOG_TENANT_CODE || "default"}
       client:idle
@@ -306,8 +321,7 @@ const jsonLd = JSON.stringify({
             <h2 id="footer-cta-title">{t("footer.ctaTitle")}</h2>
             <p>{t("footer.ctaDescription", { name: siteName })}</p>
             <div class="footer-cta-actions">
-              <a class="footer-cta-primary" href={localizePath(lang, "/blog/posts/")}>{t("footer.ctaPrimary")}</a>
-              <a class="footer-cta-secondary" href={localizePath(lang, "/about/")}>{t("footer.ctaSecondary")}</a>
+              <a class="footer-cta-primary" href="/blog/posts/">{t("footer.ctaPrimary")}</a>
             </div>
           </div>
         </section>
@@ -327,9 +341,11 @@ const jsonLd = JSON.stringify({
           </section>
           <nav class="footer-column" aria-label={t("footer.explore")}>
             <h2>{t("footer.explore")}</h2>
-            <a href={localizePath(lang, "/about/")}>{t("nav.about")}</a>
+            {cmsFooterLinks.map((item) => (
+              <a href={item.url}>{item.name}</a>
+            ))}
             <a href={localizePath(lang, "/projects/")}>{t("nav.projects")}</a>
-            <a href={localizePath(lang, "/blog/posts/")}>{t("nav.posts")}</a>
+            <a href="/blog/posts/">{t("nav.posts")}</a>
           </nav>
           <nav class="footer-column" aria-label={t("footer.resources")}>
             <h2>{t("footer.resources")}</h2>
@@ -338,11 +354,14 @@ const jsonLd = JSON.stringify({
               <a href={profile.url} target="_blank" rel="noopener noreferrer">{profile.platform}</a>
             ))}
           </nav>
-          <section class="footer-column footer-contact">
-            <h2>{t("footer.about")}</h2>
-            <p>{siteName}</p>
-            {siteDescription && <p>{siteDescription}</p>}
-            <a href={localizePath(lang, "/about/")}>{t("common.aboutSite")}</a>
+          <section class="footer-column footer-contact" aria-label={siteName}>
+            {squareLogoUrl ? (
+              <a class="footer-logo-link" href={localizePath(lang, "/")}>
+                <img class="footer-logo" src={squareLogoUrl} alt={siteName} width="120" height="120" />
+              </a>
+            ) : (
+              <a class="footer-brand-name" href={localizePath(lang, "/")}>{siteName}</a>
+            )}
           </section>
           <div class="footer-bottom">
             <span>© {new Date().getFullYear()} {siteName}</span>

@@ -1,0 +1,32 @@
+---
+import { getLanguage, languagePaths, localizePath, useTranslations } from "../../../i18n";
+import BlogLayout from "../../../layouts/BlogLayout.astro";
+import PublicCmsPageView from "../../../components/cms/PublicCmsPageView.vue";
+
+export const getStaticPaths = languagePaths;
+const lang = getLanguage(Astro.params.lang);
+const t = useTranslations(lang);
+const endpoint = import.meta.env.PUBLIC_GRAPHQL_ENDPOINT || "http://localhost:3000/graphql";
+const tenantCode = import.meta.env.PUBLIC_BLOG_TENANT_CODE || "default";
+---
+
+<BlogLayout title={t("cms.title")} description={t("cms.description")} heroTitle={t("cms.title")}>
+  <PublicCmsPageView
+    client:load
+    endpoint={endpoint}
+    tenantCode={tenantCode}
+    homeHref={localizePath(lang, "/")}
+    lang={lang}
+    labels={{
+      loading: t("cms.loading"),
+      error: t("cms.error"),
+      notFound: t("cms.notFound"),
+      toc: t("cms.toc"),
+      home: t("nav.home"),
+      recent: t("sidebar.recent"),
+      archive: t("sidebar.archive"),
+      recentEmpty: t("contact.recentEmpty"),
+      archiveEmpty: t("contact.archiveEmpty"),
+    }}
+  />
+</BlogLayout>

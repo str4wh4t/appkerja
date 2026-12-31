@@ -13,7 +13,7 @@ const postsPath = localizePath(props.lang, "/posts/");
 </script>
 <template>
   <section class="card profile-card">
-    <a :href="localizePath(lang, '/about/')" class="avatar-link"
+    <a :href="localizePath(lang, '/')" class="avatar-link"
       ><img
         :src="avatar.src"
         :srcset="avatar.srcset"
