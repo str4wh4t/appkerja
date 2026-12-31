@@ -4,13 +4,13 @@ Astro blog theme based on [Grimorio](https://github.com/qavryxx/Grimorio-astro),
 
 ## Development
 
-The development container runs `bun install` on every start and installs into the bind-mounted project directory, following the backend and `web-fe` development behavior. When site and BE run in Docker together, `GRAPHQL_INTERNAL_ENDPOINT` is used for server-side tenant-branding reads; it defaults to `http://appkerja-be-app-dev:3000/graphql`. Browser blog requests continue to use `PUBLIC_GRAPHQL_ENDPOINT` (normally `http://localhost:3000/graphql`).
+The development container runs `bun install` on every start and installs into the bind-mounted project directory, following the backend and `web-fe` development behavior. Compose reads `APP_SLUG` from `.env`; this project uses `APP_SLUG=appkerja`. The Compose project name is `${APP_SLUG}-site`, and the containers are `${APP_SLUG}-site-dev` and `${APP_SLUG}-site-prod`. When site and BE run in Docker together, `GRAPHQL_INTERNAL_ENDPOINT` is used for server-side tenant-branding reads; it defaults to `http://${APP_SLUG}-be-app-dev:3000/graphql`. Browser blog requests continue to use `PUBLIC_GRAPHQL_ENDPOINT` (normally `http://localhost:3000/graphql`).
 
 ```sh
 docker compose --profile dev up --build app-dev
 ```
 
-Open `http://localhost:8090`. Set `SITE_URL` in `.env` using `.env.example` as a starting point. Navigation destinations and translated interface copy remain website configuration; public tenant identity and social profiles come from the backend branding query.
+Open `http://localhost:8090`. Set `SITE_URL` and `APP_SLUG` in `.env` using `.env.example` as a starting point. Navigation destinations and translated interface copy remain website configuration; public tenant identity and social profiles come from the backend branding query.
 
 ## Production build
 

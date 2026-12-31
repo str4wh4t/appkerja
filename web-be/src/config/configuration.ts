@@ -55,7 +55,9 @@ export default registerAs('app', () => ({
     host: process.env.REDIS_HOST || 'localhost',
     port: parseInt(process.env.REDIS_PORT || '6379', 10),
     password: process.env.REDIS_PASSWORD || undefined,
-    keyPrefix: process.env.REDIS_KEY_PREFIX || 'nestapi:',
+    keyPrefix:
+      process.env.REDIS_KEY_PREFIX ||
+      `${(process.env.APP_SLUG || 'appkerja').trim() || 'appkerja'}:`,
     cacheTtl: parseInt(process.env.REDIS_CACHE_TTL_MS || '300000', 10), // 5 min default
   },
 }));

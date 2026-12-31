@@ -44,6 +44,7 @@ Validasi input dan aturan bisnis ditegakkan di backend untuk setiap jalur API, t
    ```env
    DB_HOST=localhost
    DB_PORT=5432
+   APP_SLUG=appkerja
    DB_USERNAME=appkerja_user
    DB_PASSWORD=your_password
    DB_NAME=appkerja
@@ -184,14 +185,14 @@ Format: `[timestamp]-[MigrationName].ts` — contoh: `1738569600000-CreateUsersT
 ### Migration di Docker
 
 ```bash
-docker exec -it nestapi-app sh
+docker exec -it appkerja-be-app sh
 npm run migration:run
 ```
 
 Atau:
 
 ```bash
-docker exec -it nestapi-app npm run migration:run
+docker exec -it appkerja-be-app npm run migration:run
 ```
 
 ### Troubleshooting
@@ -260,7 +261,7 @@ Urutan: user statuses harus ada sebelum users (foreign key / referensi status).
 ### Seeder di Docker
 
 ```bash
-docker exec -it nestapi-app npm run seed -- user-statuses
+docker exec -it appkerja-be-app npm run seed -- user-statuses
 ```
 
 ### Troubleshooting
@@ -289,11 +290,13 @@ await seedUserStatuses();
 - Object storage berjalan (container bersama `minio-container` di network `app-bridge`, port API `9000`, konsol `9001`)
 - Dari container aplikasi, `S3_ENDPOINT=http://minio-container:9000`. Dari proses backend di Mac, `S3_ENDPOINT=http://localhost:9000`
 - `S3_PUBLIC_ENDPOINT=http://localhost:9000` karena URL itu dibuka browser
-- Bucket AppKerja: `appkerja-documents` (privat) dan `appkerja-public-documents` (publik)
+- `APP_SLUG` mengatur nama Compose `${APP_SLUG}-be` dan container `${APP_SLUG}-be-redis`, `${APP_SLUG}-be-app`, `${APP_SLUG}-be-app-dev`. Jika kosong, Compose memakai `appkerja`
+- Bucket mengikuti slug project: `${APP_SLUG}-documents` (privat) dan `${APP_SLUG}-public-documents` (publik). Starter ini memakai `appkerja-documents` dan `appkerja-public-documents`
 
 ### Environment (contoh)
 
 ```env
+APP_SLUG=appkerja
 DB_HOST=postgres-container
 DB_PORT=5432
 DB_USERNAME=appkerja_user
@@ -350,18 +353,18 @@ docker compose --profile dev --profile prod up -d
 ### Verifikasi koneksi
 
 ```bash
-docker ps | grep nestapi
+docker ps | grep appkerja-be
 docker compose --profile dev ps
 docker compose --profile prod ps
 docker compose --profile prod logs | grep -i "database\|postgres\|connection"
 docker compose --profile dev logs | grep -i "database\|postgres\|connection"
-docker exec -it nestapi-app ping postgres-container
-docker exec -it nestapi-app-dev ping postgres-container
+docker exec -it appkerja-be-app ping postgres-container
+docker exec -it appkerja-be-app-dev ping postgres-container
 ```
 
 ### Troubleshooting
 
-- **Tidak connect ke PostgreSQL**: pastikan `postgres-container` hidup, keduanya di network yang sama (`docker network inspect app-bridge`), `DB_HOST=postgres-container`, port `5432`, database `appkerja`
+- **Tidak connect ke PostgreSQL**: pastikan `postgres-container` hidup, keduanya di network yang sama (`docker network inspect app-bridge`), `DB_HOST=postgres-container`, port `5432`, database sesuai `DB_NAME`
 - **Tidak connect ke object storage**: pastikan `minio-container` hidup di `app-bridge`. `S3_ENDPOINT` memakai `minio-container` dari container aplikasi, atau `localhost` jika backend dijalankan di Mac. `S3_ACCESS_KEY` dan `S3_SECRET_KEY` sama dengan user root container itu
 - **Gambar/logo blog tidak tampil di website**: pastikan `UPLOAD_DISK=s3`, `S3_PUBLIC_ASSET_BASE_URL` menunjuk root bucket publik (termasuk nama bucket), dan object di `S3_PUBLIC_BUCKET` dapat dibaca tanpa presigned URL. Development mengonfigurasi kebijakan baca publik otomatis; production perlu CDN/bucket policy yang setara
 - **Port bentrok**: set `PORT` di `.env` atau override environment saat `docker compose up`
@@ -388,8 +391,8 @@ docker compose --profile dev --profile prod down -v
 ### Health check
 
 ```bash
-docker inspect nestapi-app --format='{{.State.Health.Status}}'
-docker inspect nestapi-app-dev --format='{{.State.Health.Status}}'
+docker inspect appkerja-be-app --format='{{.State.Health.Status}}'
+docker inspect appkerja-be-app-dev --format='{{.State.Health.Status}}'
 ```
 
 ---
@@ -464,7 +467,7 @@ docker compose --profile dev up -d app-dev -e RUN_SEEDERS=false
 ### Troubleshooting entrypoint
 
 - **Timeout DB**: naikkan `DB_MAX_RETRIES` / `DB_RETRY_INTERVAL`
-- **Migration gagal**: cek koneksi, file migration, `docker compose logs app`, manual: `docker exec -it nestapi-app npm run migration:run`
+- **Migration gagal**: cek koneksi, file migration, `docker compose logs app`, manual: `docker exec -it appkerja-be-app npm run migration:run`
 - **Seeder gagal**: `docker compose logs app | grep -i seeder`
 - **Debug tanpa entrypoint**: `docker run --entrypoint /bin/sh …`
 

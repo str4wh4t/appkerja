@@ -11,7 +11,7 @@ Dokumen ini menjelaskan aturan implementasi tenancy dengan model shared database
 ## PostgreSQL
 
 - Database yang dipakai hanya PostgreSQL (`pg`). Tidak ada jalur MySQL.
-- Satu database `appkerja`, schema `public` (`SHARED_DB_SCHEMA`).
+- Satu database per project, schema `public` (`SHARED_DB_SCHEMA`). Nama database mengikuti `DB_NAME`; starter ini memakai `appkerja`.
 - Semua tabel produk ada di `public`. Schema kostum `t_<tenants.code>` tidak dibuat sampai ada objek yang hanya milik satu tenant.
 - Isolasi tenant adalah kolom `tenantId` ditambah claim JWT `activeTenantId`. Bukan schema terpisah per tenant, dan bukan Row Level Security.
 - Instalasi baru memakai `database/migrations/1765000000000-CreatePublicSchema.ts`, lalu migrasi berikutnya. Surat internal dan notifikasi ada di `database/migrations/1766300000000-CreateMessagesAndNotifications.ts`. Blog domain ada di `database/migrations/1766400000000-CreateBlogCms.ts`, termasuk kolom `blog_posts.imageUrl`, tabel `blog_post_images`, kolom `sizeBytes`, dan status generate gambar. Komentar post ada di `database/migrations/1800000000000-BlogPostComments.ts`, termasuk `blog_posts.commentsEnabled` dan tabel `blog_post_comments`. `synchronize` tetap `false`.
@@ -22,7 +22,7 @@ Dokumen ini menjelaskan aturan implementasi tenancy dengan model shared database
 - `blog_posts.content` bertipe `jsonb` dan menyimpan dokumen TipTap. GraphQL tetap memakai `String`.
 - URL gambar master disimpan di `blog_posts.imageUrl`. Kolom itu nullable, varchar(500), dan tidak menyimpan lebar, tinggi, atau ukuran file. Nama kolom dan field GraphQL adalah `imageUrl`. Label UI tetap **Blog image**. Mutation simpan dan hapus gambar post adalah `blogPostsImageUpdate` dan `blogPostsImageDelete`. `blog_post_images` tidak menyimpan gambar master. URL ukuran turunan disimpan di `blog_post_images`: satu baris per `blogPostId` dan `kind`, dengan `url`, `width`, `height`, dan `sizeBytes`. `sizeBytes` menyimpan ukuran file dalam byte. Jenis yang dipakai sekarang adalah `thumbnail`, `seo`, `youtube`, `square`, `portrait`, dan `story`. Tabel ini tidak menambah kolom baru di `blog_posts` saat jenis turunan lain dibutuhkan. GraphQL `BlogPost` mengembalikan `imageUrl` dan URL turunan, serta daftar `images`. Gambar post boleh kosong. Jika diisi, file harus JPEG atau JPG tepat 3840×2160. Menyimpan gambar post tidak membuat ukuran turunan. `blogPostsImagesGenerate` mengantrekan job yang menulis baris ukuran turunan. Mengganti atau menghapus gambar post menghapus baris ukuran turunan. Status generate tetap di `blog_posts.imageGenerateStatus`.
 - Dari container di network `app-bridge`, `DB_HOST=postgres-container`. Dari mesin host, nama itu tidak resolve; pakai `127.0.0.1` atau `localhost` pada port `5432`.
-- Object storage terpisah dari database: container bersama `minio-container`, bucket `appkerja-documents` dan `appkerja-public-documents`.
+- Object storage terpisah dari database: container bersama `minio-container`, bucket `${APP_SLUG}-documents` dan `${APP_SLUG}-public-documents`. Starter ini memakai `appkerja-documents` dan `appkerja-public-documents`.
 
 ## Model Data
 

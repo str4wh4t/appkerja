@@ -94,12 +94,15 @@ export function createAppWinstonLogger() {
     format: winston.format.combine(
       winston.format.timestamp(),
       winston.format.ms(),
-      nestWinstonModuleUtilities.format.nestLike('appkerja', {
-        colors: !isProduction,
-        prettyPrint: true,
-        processId: false,
-        appName: true,
-      }),
+      nestWinstonModuleUtilities.format.nestLike(
+        (process.env.APP_SLUG || 'appkerja').trim() || 'appkerja',
+        {
+          colors: !isProduction,
+          prettyPrint: true,
+          processId: false,
+          appName: true,
+        },
+      ),
     ),
   });
 
