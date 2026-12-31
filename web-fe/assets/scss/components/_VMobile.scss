@@ -75,6 +75,21 @@
     max-width: none;
   }
 
+  .list-toolbar:has(.users-filter-btn, .blog-filter-btn, .comment-filter-btn) .list-search-field {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .logs-table-toolbar .logs-table-filter--level,
+  .logs-table-toolbar .list-search-field {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
   .messages-toolbar-actions {
     width: 100%;
     justify-content: flex-end;

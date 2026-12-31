@@ -65,6 +65,7 @@ Untuk error **setelah** variabel masuk resolver (validasi MIME, DB, dll.), drain
 |----------|--------|
 | `GRAPHQL_PATH` | Path endpoint GraphQL (dinormalisasi di `configuration.ts`) |
 | `DOCUMENT_UPLOAD_MAX_MB` | Batas ukuran file bisnis (avatar, dokumen achievement, …) |
+| `IMAGE_JPEG_QUALITY` | Kualitas JPEG gambar turunan post dan page. Bilangan bulat 1–100; kosong atau tidak valid memakai 85 |
 | `UPLOAD_DISK` | `local` atau penyimpanan lain (mis. S3 lewat service) |
 | `S3_BUCKET` | Bucket privat (default upload) |
 | `S3_PUBLIC_BUCKET` | Bucket publik (hanya jika `isPublicUpload` true pada alur yang mendukung) |

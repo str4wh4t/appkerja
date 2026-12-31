@@ -14,6 +14,7 @@ import { User } from '../../users/entities/user.entity.js';
 import type { UserTenant } from './user-tenant.entity.js';
 import { SHARED_DB_SCHEMA } from '../../../common/tenancy/schema-name.js';
 import { TenantFaviconRendition } from '../dto/tenant-favicon-rendition.type.js';
+import { TenantLogoHorizontalRendition } from '../dto/tenant-logo-horizontal-rendition.type.js';
 
 @ObjectType()
 @Entity({ name: 'tenants', schema: SHARED_DB_SCHEMA })
@@ -30,10 +31,6 @@ export class Tenant {
   @Field()
   @Column({ type: 'varchar', length: 255, nullable: false })
   name: string;
-
-  @Field(() => String, { nullable: true })
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  address: string | null;
 
   @Field(() => String, { nullable: true })
   @Column({ type: 'varchar', length: 50, nullable: true })
@@ -66,6 +63,14 @@ export class Tenant {
   @Field(() => [TenantFaviconRendition])
   @Column({ type: 'jsonb', nullable: false, default: () => "'[]'::jsonb" })
   faviconRenditions: TenantFaviconRendition[];
+
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 2048, nullable: true })
+  logoHorizontalUrl: string | null;
+
+  @Field(() => [TenantLogoHorizontalRendition])
+  @Column({ type: 'jsonb', nullable: false, default: () => "'[]'::jsonb" })
+  logoHorizontalRenditions: TenantLogoHorizontalRendition[];
 
   @Field(() => String, { nullable: true })
   @Column({ type: 'varchar', length: 31, nullable: true })

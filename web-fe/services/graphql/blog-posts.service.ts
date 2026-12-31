@@ -46,6 +46,7 @@ export type BlogPostRow = {
   imageGeneratedAt?: string | null;
   status: BlogPostStatus;
   featured: boolean;
+  commentsEnabled: boolean;
   publishedAt?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
@@ -79,6 +80,7 @@ const BLOG_FIELDS = `
   imageGeneratedAt
   status
   featured
+  commentsEnabled
   publishedAt
   seoTitle
   seoDescription
@@ -256,6 +258,7 @@ export type BlogPostWriteInput = {
   blogTagIds?: string[];
   status?: BlogPostStatus;
   featured?: boolean;
+  commentsEnabled?: boolean;
   publishedAt?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;

@@ -5,6 +5,9 @@ export type InfoListItem = {
   label: string;
   value: string;
   success?: boolean;
+  cols?: number;
+  sm?: number;
+  md?: number;
 };
 
 export type InfoListSection = {
@@ -28,6 +31,9 @@ const groups = computed<InfoListSection[]>(() => {
 });
 
 const itemCols = computed(() => (props.columns === 1 ? 12 : 6));
+
+const hasCustomWidth = (item: InfoListItem) =>
+  item.cols != null || item.sm != null || item.md != null;
 </script>
 
 <template>
@@ -61,8 +67,9 @@ const itemCols = computed(() => (props.columns === 1 ? 12 : 6));
         <v-col
           v-for="item in section.items || []"
           :key="`${section.title || 'section'}-${item.label}`"
-          cols="12"
-          :sm="itemCols"
+          :cols="item.cols ?? 12"
+          :sm="item.sm ?? (hasCustomWidth(item) ? 12 : itemCols)"
+          :md="item.md"
         >
           <div class="info-list__item">
             <div class="info-list__label">{{ item.label }}</div>

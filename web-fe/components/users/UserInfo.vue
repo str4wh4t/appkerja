@@ -27,6 +27,7 @@ type UserDetail = {
   fullname?: string | null;
   phone?: string | null;
   authorProfileUrl?: string | null;
+  authorBio?: string | null;
   authorInstagramHandle?: string | null;
   authorXHandle?: string | null;
   authorFacebookHandle?: string | null;
@@ -99,6 +100,7 @@ const sections = computed<InfoListSection[]>(() => {
   const roles = (user?.roles || []).map((role) => role.name?.trim() || "").filter(Boolean);
   const authorProfile: InfoListItem[] = [
     { label: "Profile URL", value: user?.authorProfileUrl?.trim() || "—" },
+    { label: "Author bio", value: user?.authorBio?.trim() || "—" },
     { label: "Instagram", value: user?.authorInstagramHandle?.trim() || "—" },
     { label: "X", value: user?.authorXHandle?.trim() || "—" },
     { label: "Facebook", value: user?.authorFacebookHandle?.trim() || "—" },

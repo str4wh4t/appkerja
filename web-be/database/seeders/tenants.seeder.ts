@@ -3,18 +3,16 @@ import { Tenant } from '../../src/resources/tenants/entities/tenant.entity.js';
 
 const defaultTenant = {
   code: process.env.DEFAULT_TENANT_CODE || 'default',
-  name: process.env.DEFAULT_TENANT_NAME || 'Default Tenant',
-  address: process.env.DEFAULT_TENANT_ADDRESS || null,
-  description: process.env.DEFAULT_TENANT_DESCRIPTION || null,
-  siteName: process.env.DEFAULT_TENANT_SITE_NAME || 'Grimorio',
-  siteDescription:
-    process.env.DEFAULT_TENANT_SITE_DESCRIPTION ||
-    'Explore practical guides, notes, and stories from Grimorio.',
-  siteInstagramHandle: process.env.DEFAULT_TENANT_INSTAGRAM_HANDLE || '@grimorio',
-  siteXHandle: process.env.DEFAULT_TENANT_X_HANDLE || '@grimorio',
-  siteFacebookHandle: process.env.DEFAULT_TENANT_FACEBOOK_HANDLE || 'grimorio',
-  siteYouTubeHandle: process.env.DEFAULT_TENANT_YOUTUBE_HANDLE || '@grimorio',
-  siteTikTokHandle: process.env.DEFAULT_TENANT_TIKTOK_HANDLE || '@grimorio',
+  name: 'Default Tenant',
+  description:
+    'Default tenant for the public site. It holds published posts, pages, author profiles, and contact details used by the website. The tenant code stays fixed, while the name and description can be edited in the admin form. This fills the 255 character limit.',
+  siteName: 'Grimorio',
+  siteDescription: 'Explore practical guides, notes, and stories from Grimorio.',
+  siteInstagramHandle: '@grimorio',
+  siteXHandle: '@grimorio',
+  siteFacebookHandle: 'grimorio',
+  siteYouTubeHandle: '@grimorio',
+  siteTikTokHandle: '@grimorio',
 };
 
 export async function seedTenants(): Promise<void> {
@@ -26,6 +24,12 @@ export async function seedTenants(): Promise<void> {
       console.log('✓ Database connection initialized');
     }
 
+    const description = defaultTenant.description.trim();
+    if (description.length > 255) {
+      throw new Error('Default tenant description must be at most 255 characters.');
+    }
+    defaultTenant.description = description;
+
     const tenantRepository = dataSource.getRepository(Tenant);
     const existing = await tenantRepository.findOne({
       where: { code: defaultTenant.code },
@@ -33,7 +37,6 @@ export async function seedTenants(): Promise<void> {
 
     if (existing) {
       existing.name = defaultTenant.name;
-      existing.address = defaultTenant.address;
       existing.description = defaultTenant.description;
       existing.siteName ||= defaultTenant.siteName;
       existing.siteDescription ||= defaultTenant.siteDescription;

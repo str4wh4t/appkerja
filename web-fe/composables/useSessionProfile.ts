@@ -22,7 +22,6 @@ const activeUnitId = ref<string | null>(null);
 const activeUnitLabel = ref("");
 const roles = ref<SessionRoleOption[]>([]);
 const tenantName = ref("-");
-const tenantAddress = ref("-");
 const isImpersonating = ref(false);
 
 const activeRoleLabel = computed(() => {
@@ -117,7 +116,6 @@ const refreshSessionProfile = async () => {
     activeUnitId.value = null;
     activeUnitLabel.value = "";
     tenantName.value = "-";
-    tenantAddress.value = "-";
     isImpersonating.value = false;
     return;
   }
@@ -163,7 +161,6 @@ const refreshSessionProfile = async () => {
 
     const tenant = tenantResponse.data?.authActiveTenant;
     tenantName.value = tenant?.name?.trim() || "-";
-    tenantAddress.value = tenant?.address?.trim() || "-";
   } catch {
     applyRoleLabel();
   }
@@ -212,7 +209,6 @@ export const useSessionProfile = () => {
     activeUnitLabel,
     roles,
     tenantName,
-    tenantAddress,
     isImpersonating,
     canSwitchRole,
     refresh,

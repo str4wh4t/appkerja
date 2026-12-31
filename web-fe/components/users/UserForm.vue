@@ -66,6 +66,7 @@ type UserFormState = {
   lastName: string;
   phone: string;
   authorProfileUrl: string;
+  authorBio: string;
   authorInstagramHandle: string;
   authorXHandle: string;
   authorFacebookHandle: string;
@@ -82,6 +83,7 @@ const cloneForm = (source: UserFormState): UserFormState => ({
   lastName: source.lastName,
   phone: source.phone,
   authorProfileUrl: source.authorProfileUrl,
+  authorBio: source.authorBio,
   authorInstagramHandle: source.authorInstagramHandle,
   authorXHandle: source.authorXHandle,
   authorFacebookHandle: source.authorFacebookHandle,
@@ -98,6 +100,7 @@ const form = ref<UserFormState>({
   lastName: "",
   phone: "",
   authorProfileUrl: "",
+  authorBio: "",
   authorInstagramHandle: "",
   authorXHandle: "",
   authorFacebookHandle: "",
@@ -143,6 +146,9 @@ const authorUrlRules = (label: string) => [(value: string) => {
   try { return ['http:', 'https:'].includes(new URL(url).protocol) || `${label} must use HTTP or HTTPS`; }
   catch { return `${label} must be a valid URL`; }
 }];
+const authorBioRules = [
+  (value: string) => String(value || "").trim().length <= 500 || "Author bio must be at most 500 characters",
+];
 const authorHandleRules = (label: string, maxLength: number, pattern: RegExp) => [(value: string) => {
   const handle = String(value || '').trim();
   if (!handle) return true;
@@ -237,6 +243,7 @@ const loadRecord = async () => {
     lastName: detail.lastName || "",
     phone: detail.phone || "",
     authorProfileUrl: detail.authorProfileUrl || "",
+    authorBio: detail.authorBio || "",
     authorInstagramHandle: detail.authorInstagramHandle || "",
     authorXHandle: detail.authorXHandle || "",
     authorFacebookHandle: detail.authorFacebookHandle || "",
@@ -271,6 +278,7 @@ const submit = async () => {
         lastName: form.value.lastName.trim() || undefined,
         phone: form.value.phone.trim(),
         authorProfileUrl: form.value.authorProfileUrl.trim() || null,
+        authorBio: form.value.authorBio.trim() || null,
         authorInstagramHandle: form.value.authorInstagramHandle.trim() || null,
         authorXHandle: form.value.authorXHandle.trim() || null,
         authorFacebookHandle: form.value.authorFacebookHandle.trim() || null,
@@ -289,6 +297,7 @@ const submit = async () => {
       lastName: form.value.lastName.trim() || undefined,
       phone: form.value.phone.trim(),
       authorProfileUrl: form.value.authorProfileUrl.trim() || null,
+      authorBio: form.value.authorBio.trim() || null,
       authorInstagramHandle: form.value.authorInstagramHandle.trim() || null,
       authorXHandle: form.value.authorXHandle.trim() || null,
       authorFacebookHandle: form.value.authorFacebookHandle.trim() || null,
@@ -507,7 +516,11 @@ onMounted(async () => {
             </p>
           </v-col>
           <v-col cols="12" class="mt-3"><EntityFormSectionHeader title="Public author profile" hint="These fields are stored on the user and can be used by the public website for author information." /></v-col>
-          <v-col cols="12" md="6"><v-text-field v-model="form.authorProfileUrl" label="Author profile URL" variant="outlined" density="compact" maxlength="2048" :rules="authorUrlRules('Profile URL')" /></v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="form.authorProfileUrl" label="Author profile URL" variant="outlined" density="compact" maxlength="2048" :rules="authorUrlRules('Profile URL')">
+              <template #prepend-inner><span class="social-prefix-icon"><v-icon size="16" aria-hidden="true">mdi-web</v-icon></span></template>
+            </v-text-field>
+          </v-col>
           <v-col cols="12" md="6">
             <v-text-field v-model="form.authorInstagramHandle" label="Instagram username" hint="Example: @creativejournal" persistent-hint variant="outlined" density="compact" maxlength="31" placeholder="@creativejournal" :rules="authorHandleRules('Instagram', 31, /^@?[A-Za-z0-9._]{1,30}$/)">
               <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faInstagram" aria-hidden="true" /></span></template>
@@ -532,6 +545,9 @@ onMounted(async () => {
             <v-text-field v-model="form.authorTikTokHandle" label="TikTok username" hint="Example: @brightideas" persistent-hint variant="outlined" density="compact" maxlength="25" placeholder="@brightideas" :rules="authorHandleRules('TikTok', 25, /^@?[A-Za-z0-9._]{2,24}$/)">
               <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faTiktok" aria-hidden="true" /></span></template>
             </v-text-field>
+          </v-col>
+          <v-col cols="12">
+            <v-textarea v-model="form.authorBio" label="Author bio" variant="outlined" density="compact" maxlength="500" rows="3" hint="Optional, max 500 characters" persistent-hint :rules="authorBioRules" />
           </v-col>
         </v-row>
       </v-form>
@@ -631,8 +647,10 @@ onMounted(async () => {
   border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
-.social-prefix-icon :deep(svg) {
+.social-prefix-icon :deep(svg),
+.social-prefix-icon :deep(.v-icon) {
   width: 1rem;
   height: 1rem;
+  font-size: 1rem;
 }
 </style>

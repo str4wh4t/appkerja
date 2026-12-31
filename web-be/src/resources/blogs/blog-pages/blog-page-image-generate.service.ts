@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
@@ -10,6 +11,7 @@ import { BlogPageImage } from './entities/blog-page-image.entity.js';
 import { BlogAccessService } from '../shared/blog-access.service.js';
 import { BlogPageImagesService } from './blog-page-images.service.js';
 import { UploadService } from '../../../storage/upload.service.js';
+import { getImageJpegQualityFromConfig } from '../../../storage/image-encode.config.js';
 import {
   BLOG_DERIVED_IMAGE_KINDS,
   BLOG_IMAGE_KIND_SIZE,
@@ -38,6 +40,7 @@ export class BlogPageImageGenerateService {
     private readonly blogAccess: BlogAccessService,
     private readonly blogPageImages: BlogPageImagesService,
     private readonly uploadService: UploadService,
+    private readonly configService: ConfigService,
   ) {}
 
   async deleteDerivedFiles(urls: string[]): Promise<void> {
@@ -99,7 +102,7 @@ export class BlogPageImageGenerateService {
       }
       const nextImages: Array<{ kind: BlogImageKind; url: string; width: number; height: number; sizeBytes: number }> = [];
       for (const target of TARGETS) {
-        const buffer = await sharp(source).resize(target.width, target.height, { fit: 'cover', position: 'centre' }).jpeg({ quality: 85 }).toBuffer();
+        const buffer = await sharp(source).resize(target.width, target.height, { fit: 'cover', position: 'centre' }).jpeg({ quality: getImageJpegQualityFromConfig(this.configService) }).toBuffer();
         const stored = await this.uploadService.savePageDerivedImage(page.id, target.kind, buffer);
         written.push(stored.url);
         nextImages.push({ kind: target.kind, url: stored.url, width: target.width, height: target.height, sizeBytes: stored.sizeBytes });

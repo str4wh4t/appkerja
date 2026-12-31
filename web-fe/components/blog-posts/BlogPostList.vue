@@ -527,19 +527,6 @@ onBeforeUnmount(() => {
                   density="compact"
                   @update:model-value="toggleSelectPage"
                 />
-                <v-text-field
-                  v-model="tableSearch"
-                  prepend-inner-icon="mdi-magnify"
-                  label="Search"
-                  single-line
-                  hide-details
-                  density="compact"
-                  variant="outlined"
-                  class="list-search-field"
-                  clearable
-                  @update:model-value="triggerServerSearch"
-                />
-                <v-select v-if="mode === 'grid'" :model-value="gridSort" :items="sortOptions" label="Sort by" density="compact" variant="outlined" hide-details class="blog-grid-sort" @update:model-value="changeGridSort" />
                 <v-menu v-model="filterOpen" :close-on-content-click="false" location="bottom end" offset="8">
                   <template #activator="{ props: menuProps, isActive }">
                     <v-btn v-bind="menuProps" icon variant="outlined" density="comfortable" aria-label="Filter posts" class="blog-filter-btn" :class="{ 'blog-filter-btn--active': isActive || activeFilterCount > 0 }">
@@ -562,6 +549,19 @@ onBeforeUnmount(() => {
                     </div>
                   </v-card>
                 </v-menu>
+                <v-text-field
+                  v-model="tableSearch"
+                  prepend-inner-icon="mdi-magnify"
+                  label="Search"
+                  single-line
+                  hide-details
+                  density="compact"
+                  variant="outlined"
+                  class="list-search-field"
+                  clearable
+                  @update:model-value="triggerServerSearch"
+                />
+                <v-select v-if="mode === 'grid'" :model-value="gridSort" :items="sortOptions" label="Sort by" density="compact" variant="outlined" hide-details class="blog-grid-sort" @update:model-value="changeGridSort" />
                 <v-btn
                   v-if="!isDeletedBlogList && canUpdate"
                   color="info"
@@ -851,6 +851,7 @@ onBeforeUnmount(() => {
 .blog-grid-heading { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .blog-grid-select-all { flex: 0 0 auto; }
 .blog-grid-image { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: rgba(var(--v-theme-on-surface), 0.04); }
+
 .blog-grid-card-select { position: absolute; top: 6px; left: 10px; z-index: 1; width: 28px; height: 28px; min-height: 28px; border-radius: 4px; background: transparent; }
 .blog-grid-card-select :deep(.v-selection-control) { width: 28px; min-height: 28px; }
 .blog-grid-card-select :deep(.v-selection-control__wrapper) { width: 20px; height: 20px; }

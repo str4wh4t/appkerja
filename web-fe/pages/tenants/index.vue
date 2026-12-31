@@ -50,7 +50,7 @@ const headers = ref([
   { title: "Actions", key: "actions", sortable: false, align: "center" as const, width: 72 },
   { title: "Code", key: "code", sortable: false },
   { title: "Name", key: "name", sortable: false },
-  { title: "Address", key: "address", sortable: false },
+  { title: "Public address", key: "publicContactAddress", sortable: false },
   { title: "Description", key: "description", sortable: false },
   { title: "Created", key: "createdAt", sortable: false },
 ]);
@@ -289,8 +289,8 @@ onMounted(async () => {
               <span v-else>{{ item.code || "—" }}</span>
             </template>
 
-            <template #item.address="{ item }">
-              {{ item.address || "—" }}
+            <template #item.publicContactAddress="{ item }">
+              {{ item.publicContactAddress || "—" }}
             </template>
             <template #item.description="{ item }">
               {{ item.description || "—" }}
@@ -304,7 +304,7 @@ onMounted(async () => {
                 <v-menu
                   v-if="
                     (isDeletedTenantList && (hasPermission(permissionCodes, 'tenants.read') || canRestore || (canForceDelete && !isProtectedDefaultTenant(item)))) ||
-                    (!isDeletedTenantList && (hasPermission(permissionCodes, 'tenants.read') || (canUpdate && !isProtectedDefaultTenant(item)) || (canDelete && !isProtectedDefaultTenant(item))))
+                    (!isDeletedTenantList && (hasPermission(permissionCodes, 'tenants.read') || canUpdate || (canDelete && !isProtectedDefaultTenant(item))))
                   "
                   location="bottom end"
                 >
@@ -343,7 +343,7 @@ onMounted(async () => {
                         <template #prepend><v-icon size="16" color="info">mdi-eye</v-icon></template>
                         <v-list-item-title>View</v-list-item-title>
                       </v-list-item>
-                      <v-list-item v-if="canUpdate && !isProtectedDefaultTenant(item)" density="compact" min-height="30" @click="handleEdit(String(item.id || ''))">
+                      <v-list-item v-if="canUpdate" density="compact" min-height="30" @click="handleEdit(String(item.id || ''))">
                         <template #prepend><v-icon size="16" color="warning">mdi-pencil</v-icon></template>
                         <v-list-item-title>Update</v-list-item-title>
                       </v-list-item>

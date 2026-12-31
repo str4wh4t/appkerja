@@ -6,12 +6,13 @@ export type TenantRow = {
   id: string;
   code: string;
   name: string;
-  address?: string | null;
   description?: string | null;
   siteName?: string | null;
   siteDescription?: string | null;
   logoUrl?: string | null;
   faviconRenditions: Array<{ size: number; url: string }>;
+  logoHorizontalUrl?: string | null;
+  logoHorizontalRenditions: Array<{ width: number; height: number; url: string }>;
   siteInstagramHandle?: string | null;
   siteXHandle?: string | null;
   siteFacebookHandle?: string | null;
@@ -39,9 +40,9 @@ const TENANTS_FIND_ALL = gql`
       id
       code
       name
-      address
       description
       siteName siteDescription logoUrl faviconRenditions { size url }
+      logoHorizontalUrl logoHorizontalRenditions { width height url }
       siteInstagramHandle siteXHandle siteFacebookHandle siteYouTubeHandle siteTikTokHandle
       publicContactPhone publicContactEmail publicContactAddress
       createdAt
@@ -66,9 +67,9 @@ const TENANT_ONE_QUERY = gql`
       id
       code
       name
-      address
       description
       siteName siteDescription logoUrl faviconRenditions { size url }
+      logoHorizontalUrl logoHorizontalRenditions { width height url }
       siteInstagramHandle siteXHandle siteFacebookHandle siteYouTubeHandle siteTikTokHandle
       publicContactPhone publicContactEmail publicContactAddress
       createdAt
@@ -89,7 +90,6 @@ type TenantCreateVariables = {
   tenantCreateInput: {
     code: string;
     name: string;
-    address?: string | null;
     description?: string | null;
     siteName?: string | null;
     siteDescription?: string | null;
@@ -119,7 +119,6 @@ type TenantUpdateVariables = {
   id: string;
   tenantUpdateInput: {
     name?: string;
-    address?: string | null;
     description?: string | null;
     siteName?: string | null;
     siteDescription?: string | null;
@@ -202,13 +201,17 @@ export type PublicTenantBranding = {
   siteDescription?: string | null;
   logoUrl?: string | null;
   faviconRenditions: Array<{ size: number; url: string }>;
+  logoHorizontalUrl?: string | null;
+  logoHorizontalRenditions: Array<{ width: number; height: number; url: string }>;
   socialProfiles: Array<{ platform: "Instagram" | "X" | "Facebook" | "YouTube" | "TikTok"; url: string }>;
 };
 
 const TENANT_PUBLIC_BRANDING = gql`
   query TenantsFindPublicBranding($tenantCode: String!) {
     tenantsFindPublicBranding(tenantCode: $tenantCode) {
-      tenantCode siteName siteDescription logoUrl faviconRenditions { size url } socialProfiles { platform url }
+      tenantCode siteName siteDescription logoUrl faviconRenditions { size url }
+      logoHorizontalUrl logoHorizontalRenditions { width height url }
+      socialProfiles { platform url }
     }
   }
 `;
@@ -277,6 +280,45 @@ export const deleteTenantBrandLogo = (id: string) =>
       faviconRenditions: Array<{ size: number; url: string }>;
     } | null;
   }>(TENANT_BRAND_LOGO_DELETE, { id });
+
+const TENANT_BRAND_LOGO_HORIZONTAL_UPLOAD = gql`
+  mutation TenantsBrandLogoHorizontalUpload($id: ID!, $file: Upload!) {
+    tenantsBrandLogoHorizontalUpload(id: $id, file: $file) {
+      id
+      logoHorizontalUrl
+      logoHorizontalRenditions { width height url }
+    }
+  }
+`;
+
+export const uploadTenantBrandLogoHorizontal = (endpoint: string, accessToken: string | null, id: string, file: File) =>
+  gqlMultipartMutate<{ tenantsBrandLogoHorizontalUpload: { id: string; logoHorizontalUrl: string | null; logoHorizontalRenditions: Array<{ width: number; height: number; url: string }> } | null }>({
+    endpoint,
+    accessToken,
+    query: TENANT_BRAND_LOGO_HORIZONTAL_UPLOAD,
+    variables: { id, file: null },
+    file,
+    fileMapPath: "variables.file",
+  });
+
+const TENANT_BRAND_LOGO_HORIZONTAL_DELETE = gql`
+  mutation TenantsBrandLogoHorizontalDelete($id: ID!) {
+    tenantsBrandLogoHorizontalDelete(id: $id) {
+      id
+      logoHorizontalUrl
+      logoHorizontalRenditions { width height url }
+    }
+  }
+`;
+
+export const deleteTenantBrandLogoHorizontal = (id: string) =>
+  gqlMutation<{
+    tenantsBrandLogoHorizontalDelete: {
+      id: string;
+      logoHorizontalUrl: string | null;
+      logoHorizontalRenditions: Array<{ width: number; height: number; url: string }>;
+    } | null;
+  }>(TENANT_BRAND_LOGO_HORIZONTAL_DELETE, { id });
 
 export const deleteTenantById = async (id: string) => {
   return gqlMutation<TenantDeleteResponse, TenantDeleteVariables>(TENANT_DELETE_MUTATION, {

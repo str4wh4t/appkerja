@@ -24,12 +24,6 @@ export class TenantCreateInput {
   @IsOptional()
   @IsString()
   @MaxLength(255)
-  address?: string;
-
-  @Field({ nullable: true })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
   description?: string;
 
   @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(120)

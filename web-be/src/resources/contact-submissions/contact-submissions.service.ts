@@ -30,6 +30,11 @@ import {
 } from './contact-reply.constants.js';
 import { UploadService } from '../../storage/upload.service.js';
 import { EmailService } from '../email/email.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import {
+  NOTIFICATION_SOURCE_CONTACT_SUBMISSION,
+  NOTIFICATION_TYPE_CONTACT_RECEIVED,
+} from '../notifications/notifications.constants.js';
 import {
   activeRolePermissionCodes,
   isActiveSuperadmin,
@@ -45,6 +50,7 @@ export class ContactSubmissionsService {
     private readonly uploadService: UploadService,
     @InjectQueue(CONTACT_REPLY_QUEUE)
     private readonly replyQueue: Queue<ContactReplyJobData>,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   private assertPermission(user: User, code: string): void {
@@ -147,7 +153,29 @@ export class ContactSubmissionsService {
       attachmentMimeType,
       attachmentSizeBytes,
     });
-    return this.submissionRepository.save(row);
+    try {
+      return await this.submissionRepository.manager.transaction(
+        async (manager) => {
+          const saved = await manager.save(row);
+          await this.notificationsService.createForPermissionRecipients(manager, {
+            tenantId,
+            permissionCode: 'contact_submissions.read',
+            type: NOTIFICATION_TYPE_CONTACT_RECEIVED,
+            title: submitterName,
+            body: subject,
+            sourceType: NOTIFICATION_SOURCE_CONTACT_SUBMISSION,
+            sourceId: saved.id,
+            actionPath: `/contact-submissions/${saved.id}`,
+          });
+          return saved;
+        },
+      );
+    } catch (error) {
+      if (attachmentStoredValue) {
+        await this.uploadService.deleteStoredUploadByUrl(attachmentStoredValue);
+      }
+      throw error;
+    }
   }
 
   async findAllPaginated(
@@ -205,6 +233,11 @@ export class ContactSubmissionsService {
     row.attachmentDownloadUrl = row.attachmentStoredValue
       ? await this.uploadService.resolveStoredUploadUrl(row.attachmentStoredValue)
       : null;
+    await this.notificationsService.markReadBySource(
+      user.id,
+      NOTIFICATION_SOURCE_CONTACT_SUBMISSION,
+      row.id,
+    );
     return row;
   }
 
@@ -219,7 +252,14 @@ export class ContactSubmissionsService {
     if (row.attachmentStoredValue) {
       await this.uploadService.deleteStoredUploadByUrl(row.attachmentStoredValue);
     }
-    await this.submissionRepository.delete({ id, tenantId });
+    await this.submissionRepository.manager.transaction(async (manager) => {
+      await manager.delete(ContactSubmission, { id, tenantId });
+      await this.notificationsService.deleteBySource(
+        NOTIFICATION_SOURCE_CONTACT_SUBMISSION,
+        id,
+        manager,
+      );
+    });
     return true;
   }
 

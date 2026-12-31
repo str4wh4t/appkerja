@@ -19,12 +19,16 @@ const TENANTS_LIST_PENDING_KEY = "appkerja:tenants-list-pending";
 type TenantDetail = {
   code?: string;
   name?: string;
-  address?: string | null;
   description?: string | null;
+  publicContactPhone?: string | null;
+  publicContactEmail?: string | null;
+  publicContactAddress?: string | null;
   siteName?: string | null;
   siteDescription?: string | null;
   logoUrl?: string | null;
   faviconRenditions?: Array<{ size: number; url: string }>;
+  logoHorizontalUrl?: string | null;
+  logoHorizontalRenditions?: Array<{ width: number; height: number; url: string }>;
   siteInstagramHandle?: string | null;
   siteXHandle?: string | null;
   siteFacebookHandle?: string | null;
@@ -37,7 +41,7 @@ const isLoading = ref(true);
 const formError = ref("");
 const canUpdate = ref(false);
 const record = ref<TenantDetail | null>(null);
-const previewAsset = ref<{ url: string; label: string; size: number } | null>(null);
+const previewAsset = ref<{ url: string; label: string; width: number; height: number; kind: "logo" | "favicon" | "horizontal" } | null>(null);
 const isPreviewDetailsOpen = ref(false);
 const isAssetPreviewOpen = computed({
   get: () => previewAsset.value !== null,
@@ -46,9 +50,15 @@ const isAssetPreviewOpen = computed({
   },
 });
 
-const openAssetPreview = (url: string | null | undefined, label: string, size: number) => {
+const openAssetPreview = (
+  url: string | null | undefined,
+  label: string,
+  width: number,
+  height: number,
+  kind: "logo" | "favicon" | "horizontal" = "logo",
+) => {
   if (!url) return;
-  previewAsset.value = { url, label, size };
+  previewAsset.value = { url, label, width, height, kind };
   isPreviewDetailsOpen.value = false;
 };
 
@@ -79,11 +89,10 @@ const formatWhen = (value?: string | null) => {
 };
 
 const coreItems = computed<InfoListItem[]>(() => [
-  { label: "Code", value: record.value?.code?.trim() || "—" },
-  { label: "Name", value: record.value?.name?.trim() || "—" },
-  { label: "Address", value: record.value?.address?.trim() || "—" },
-  { label: "Description", value: record.value?.description?.trim() || "—" },
-  { label: "Created", value: formatWhen(record.value?.createdAt) },
+  { label: "Code", value: record.value?.code?.trim() || "—", md: 6 },
+  { label: "Name", value: record.value?.name?.trim() || "—", md: 6 },
+  { label: "Description", value: record.value?.description?.trim() || "—", md: 12 },
+  { label: "Created", value: formatWhen(record.value?.createdAt), md: 6 },
 ]);
 
 const sections = computed<Array<{ title: string; hint: string; items: InfoListItem[] }>>(() => [
@@ -91,24 +100,33 @@ const sections = computed<Array<{ title: string; hint: string; items: InfoListIt
     title: "Public site identity",
     hint: "Public fields used by the tenant website. Site name falls back to the tenant name; a blank site description stays unset.",
     items: [
-      { label: "Site name", value: record.value?.siteName?.trim() || "Uses tenant name" },
-      { label: "Site description", value: record.value?.siteDescription?.trim() || "—" },
+      { label: "Site name", value: record.value?.siteName?.trim() || "Uses tenant name", md: 6 },
+      { label: "Site description", value: record.value?.siteDescription?.trim() || "—", md: 12 },
+    ],
+  },
+  {
+    title: "Public contact",
+    hint: "Optional phone, email, and address shown on the public Contact Us page.",
+    items: [
+      { label: "Public phone", value: record.value?.publicContactPhone?.trim() || "—", md: 4 },
+      { label: "Public email", value: record.value?.publicContactEmail?.trim() || "—", md: 4 },
+      { label: "Public address", value: record.value?.publicContactAddress?.trim() || "—", md: 12 },
     ],
   },
   {
     title: "Brand assets",
-    hint: "Public logo and generated favicon sizes.",
+    hint: "Public square logo, optional horizontal logo, and generated sizes.",
     items: [],
   },
   {
     title: "Social media",
     hint: "Tenant social profiles.",
     items: [
-      { label: "Instagram", value: record.value?.siteInstagramHandle?.trim() || "—" },
-      { label: "X", value: record.value?.siteXHandle?.trim() || "—" },
-      { label: "Facebook", value: record.value?.siteFacebookHandle?.trim() || "—" },
-      { label: "YouTube", value: record.value?.siteYouTubeHandle?.trim() || "—" },
-      { label: "TikTok", value: record.value?.siteTikTokHandle?.trim() || "—" },
+      { label: "Instagram", value: record.value?.siteInstagramHandle?.trim() || "—", md: 6 },
+      { label: "X", value: record.value?.siteXHandle?.trim() || "—", md: 6 },
+      { label: "Facebook", value: record.value?.siteFacebookHandle?.trim() || "—", md: 6 },
+      { label: "YouTube", value: record.value?.siteYouTubeHandle?.trim() || "—", md: 6 },
+      { label: "TikTok", value: record.value?.siteTikTokHandle?.trim() || "—", md: 6 },
     ],
   },
 ]);
@@ -187,13 +205,37 @@ onMounted(async () => {
                   alt="Tenant site logo"
                   role="button"
                   tabindex="0"
-                  @click="openAssetPreview(record.logoUrl, 'Site logo', 512)"
-                  @keydown.enter.prevent="openAssetPreview(record.logoUrl, 'Site logo', 512)"
-                  @keydown.space.prevent="openAssetPreview(record.logoUrl, 'Site logo', 512)"
+                  @click="openAssetPreview(record.logoUrl, 'Site logo', 512, 512)"
+                  @keydown.enter.prevent="openAssetPreview(record.logoUrl, 'Site logo', 512, 512)"
+                  @keydown.space.prevent="openAssetPreview(record.logoUrl, 'Site logo', 512, 512)"
                 />
                 <div v-else class="tenant-brand-image-placeholder">
                   <v-icon icon="mdi-image-outline" size="24" />
                   <span>No site logo yet</span>
+                </div>
+              </div>
+            </div>
+            <div class="tenant-brand-image-card mb-4">
+              <div class="d-flex align-center justify-space-between ga-3 mb-2">
+                <div>
+                  <div class="text-body-2 font-weight-medium">Site logo horizontal</div>
+                  <div class="text-caption text-medium-emphasis">1200×300</div>
+                </div>
+              </div>
+              <div class="tenant-brand-image-stage tenant-brand-image-stage--horizontal">
+                <img
+                  v-if="record.logoHorizontalUrl"
+                  :src="record.logoHorizontalUrl"
+                  alt="Tenant site logo horizontal"
+                  role="button"
+                  tabindex="0"
+                  @click="openAssetPreview(record.logoHorizontalUrl, 'Site logo horizontal', 1200, 300)"
+                  @keydown.enter.prevent="openAssetPreview(record.logoHorizontalUrl, 'Site logo horizontal', 1200, 300)"
+                  @keydown.space.prevent="openAssetPreview(record.logoHorizontalUrl, 'Site logo horizontal', 1200, 300)"
+                />
+                <div v-else class="tenant-brand-image-placeholder">
+                  <v-icon icon="mdi-image-outline" size="24" />
+                  <span>No horizontal logo yet</span>
                 </div>
               </div>
             </div>
@@ -219,7 +261,12 @@ onMounted(async () => {
                     <img
                       :src="favicon.url"
                       :alt="`${favicon.size} pixel favicon`"
+                      role="button"
+                      tabindex="0"
                       :style="{ width: `${faviconPreviewSize(favicon.size)}px`, height: `${faviconPreviewSize(favicon.size)}px` }"
+                      @click="openAssetPreview(favicon.url, 'Favicon', favicon.size, favicon.size, 'favicon')"
+                      @keydown.enter.prevent="openAssetPreview(favicon.url, 'Favicon', favicon.size, favicon.size, 'favicon')"
+                      @keydown.space.prevent="openAssetPreview(favicon.url, 'Favicon', favicon.size, favicon.size, 'favicon')"
                     />
                   </div>
                 </div>
@@ -228,6 +275,43 @@ onMounted(async () => {
                 <div class="tenant-brand-image-placeholder tenant-brand-image-placeholder--empty">
                   <v-icon icon="mdi-image-multiple-outline" size="24" />
                   <span>No favicon variants generated yet</span>
+                </div>
+              </v-col>
+            </v-row>
+            <EntityFormSectionHeader
+              title="Generated horizontal logos"
+              hint="Horizontal-logo sizes are generated automatically from the horizontal logo when it is saved."
+            />
+            <v-row>
+              <v-col
+                v-for="rendition in record.logoHorizontalRenditions || []"
+                :key="`${rendition.width}x${rendition.height}`"
+                cols="12"
+                sm="6"
+                md="3"
+              >
+                <div class="tenant-brand-image-card">
+                  <div class="mb-2">
+                    <div class="text-body-2 font-weight-medium">Horizontal logo</div>
+                    <div class="text-caption text-medium-emphasis">{{ rendition.width }}×{{ rendition.height }}</div>
+                  </div>
+                  <div class="tenant-brand-image-stage tenant-brand-image-stage--horizontal-rendition">
+                    <img
+                      :src="rendition.url"
+                      :alt="`${rendition.width} by ${rendition.height} horizontal logo`"
+                      role="button"
+                      tabindex="0"
+                      @click="openAssetPreview(rendition.url, 'Horizontal logo', rendition.width, rendition.height, 'horizontal')"
+                      @keydown.enter.prevent="openAssetPreview(rendition.url, 'Horizontal logo', rendition.width, rendition.height, 'horizontal')"
+                      @keydown.space.prevent="openAssetPreview(rendition.url, 'Horizontal logo', rendition.width, rendition.height, 'horizontal')"
+                    />
+                  </div>
+                </div>
+              </v-col>
+              <v-col v-if="!record.logoHorizontalRenditions?.length" cols="12">
+                <div class="tenant-brand-image-placeholder tenant-brand-image-placeholder--empty">
+                  <v-icon icon="mdi-image-multiple-outline" size="24" />
+                  <span>No horizontal-logo variants generated yet</span>
                 </div>
               </v-col>
             </v-row>
@@ -281,7 +365,7 @@ onMounted(async () => {
         <div class="text-caption text-medium-emphasis">Asset</div>
         <div class="text-body-2 mb-3">{{ previewAsset.label }}</div>
         <div class="text-caption text-medium-emphasis">Dimensions</div>
-        <div class="text-body-2">{{ previewAsset.size }} × {{ previewAsset.size }}</div>
+        <div class="text-body-2">{{ previewAsset.width }} × {{ previewAsset.height }}</div>
       </v-card-text>
     </v-card>
     <img
@@ -289,6 +373,10 @@ onMounted(async () => {
       :src="previewAsset.url"
       :alt="previewAsset.label"
       class="tenant-brand-preview-full"
+      :class="{
+        'tenant-brand-preview-full--favicon': previewAsset.kind === 'favicon',
+        'tenant-brand-preview-full--horizontal': previewAsset.kind === 'horizontal',
+      }"
       @click.stop
     />
   </v-overlay>
@@ -304,7 +392,7 @@ onMounted(async () => {
   padding: 0 6px;
 }
 
-.tenant-info-section + .tenant-info-section {
+.tenant-info-section {
   margin-top: 24px;
 }
 
@@ -325,18 +413,22 @@ onMounted(async () => {
   background: rgba(var(--v-theme-on-surface), 0.04);
 }
 
-.tenant-brand-image-stage--master {
+.tenant-brand-image-stage--master,
+.tenant-brand-image-stage--horizontal {
   width: 100%;
   padding: 20px;
 }
 
-.tenant-brand-image-stage--favicon {
+.tenant-brand-image-stage--favicon,
+.tenant-brand-image-stage--horizontal-rendition {
   height: 96px;
   padding: 8px;
 }
 
 .tenant-brand-image-stage--master,
-.tenant-brand-image-stage--favicon {
+.tenant-brand-image-stage--horizontal,
+.tenant-brand-image-stage--favicon,
+.tenant-brand-image-stage--horizontal-rendition {
   background-color: rgba(var(--v-theme-on-surface), 0.04);
 }
 
@@ -344,9 +436,7 @@ onMounted(async () => {
   display: block;
   flex: 0 0 auto;
   object-fit: contain;
-  border: thin solid rgba(var(--v-theme-on-surface), 0.08);
-  border-radius: 8px;
-  background: rgb(var(--v-theme-surface));
+  background: transparent;
 }
 
 .tenant-brand-image-stage--master img {
@@ -356,8 +446,22 @@ onMounted(async () => {
   cursor: zoom-in;
 }
 
-.tenant-brand-image-stage--favicon img {
-  cursor: default;
+.tenant-brand-image-stage--horizontal img {
+  width: min(100%, 480px);
+  aspect-ratio: 4 / 1;
+  height: auto;
+  cursor: zoom-in;
+}
+
+.tenant-brand-image-stage--favicon img,
+.tenant-brand-image-stage--horizontal-rendition img {
+  cursor: zoom-in;
+}
+
+.tenant-brand-image-stage--horizontal-rendition img {
+  width: min(100%, 240px);
+  height: auto;
+  aspect-ratio: 4 / 1;
 }
 
 .tenant-brand-image-placeholder {
@@ -379,7 +483,8 @@ onMounted(async () => {
   background: rgba(var(--v-theme-on-surface), 0.04);
 }
 
-.tenant-brand-image-stage--master .tenant-brand-image-placeholder {
+.tenant-brand-image-stage--master .tenant-brand-image-placeholder,
+.tenant-brand-image-stage--horizontal .tenant-brand-image-placeholder {
   width: 100%;
   min-height: 160px;
 }
@@ -410,6 +515,17 @@ onMounted(async () => {
   width: auto;
   height: auto;
   object-fit: contain;
+}
+
+.tenant-brand-preview-full--favicon {
+  width: min(90vw, 90vh, 512px);
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.tenant-brand-preview-full--horizontal {
+  width: min(90vw, 960px);
+  height: auto;
 }
 
 .tenant-brand-preview-details {

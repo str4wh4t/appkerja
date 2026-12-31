@@ -13,11 +13,11 @@ export class NotificationsMutation {
     @CurrentUser() currentUser: User,
     @Args('id', { type: () => ID }) id: string,
   ): Promise<Notification> {
-    return this.notificationsService.markAsRead(currentUser.id, id);
+    return this.notificationsService.markAsRead(currentUser, id);
   }
 
   @Mutation(() => Boolean, { name: 'notificationsMarkAllAsRead' })
   async markAllAsRead(@CurrentUser() currentUser: User): Promise<boolean> {
-    return this.notificationsService.markAllAsRead(currentUser.id);
+    return this.notificationsService.markAllAsRead(currentUser);
   }
 }

@@ -5,15 +5,37 @@ import {
   ID,
   ResolveField,
   Parent,
+  ArgsType,
+  Field,
 } from '@nestjs/graphql';
+import { IsString, Length, Matches } from 'class-validator';
 import { UseGuards } from '@nestjs/common';
 import { UsersService } from '../users.service.js';
 import { User } from '../entities/user.entity.js';
 import { UserStatus } from '../entities/user-status.entity.js';
 import { PermissionsGuard } from '../../auth/guards/index.js';
 import { Permissions, CurrentUser } from '../../auth/decorators/index.js';
-import { UserPaginationInput, UserPaginationResponse } from '../dto/index.js';
+import { Public } from '../../auth/decorators/public.decorator.js';
+import {
+  PublicAuthor,
+  UserPaginationInput,
+  UserPaginationResponse,
+} from '../dto/index.js';
 import { UploadService } from '../../../storage/upload.service.js';
+
+@ArgsType()
+class PublicAuthorByUsernameArgs {
+  @Field()
+  @IsString()
+  @Length(3, 100)
+  @Matches(/^[a-zA-Z0-9._-]+$/)
+  username: string;
+
+  @Field()
+  @IsString()
+  @Length(1, 100)
+  tenantCode: string;
+}
 
 @Resolver(() => User)
 export class UsersQuery {
@@ -92,6 +114,20 @@ export class UsersQuery {
   async getCurrentUser(@CurrentUser() user: User): Promise<User | null> {
     // Mengembalikan user yang sedang login (tidak perlu permission check karena sudah authenticated)
     return user;
+  }
+
+  @Query(() => PublicAuthor, {
+    name: 'usersFindPublicAuthorByUsername',
+    nullable: true,
+  })
+  @Public()
+  findPublicAuthorByUsername(
+    @Args() args: PublicAuthorByUsernameArgs,
+  ): Promise<PublicAuthor | null> {
+    return this.usersService.findPublicAuthorByUsername(
+      args.username,
+      args.tenantCode,
+    );
   }
 
   @Query(() => [UserStatus], { name: 'usersStatusesFindAll' })

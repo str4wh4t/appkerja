@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
@@ -10,6 +11,7 @@ import { BlogPostImage } from './entities/blog-post-image.entity.js';
 import { BlogAccessService } from '../shared/blog-access.service.js';
 import { BlogPostImagesService } from './blog-post-images.service.js';
 import { UploadService } from '../../../storage/upload.service.js';
+import { getImageJpegQualityFromConfig } from '../../../storage/image-encode.config.js';
 import {
   BLOG_POST_IMAGE_GENERATE_BATCH_MAX,
   BLOG_POST_IMAGE_GENERATE_QUEUE,
@@ -61,6 +63,7 @@ export class BlogPostImageGenerateService {
     private readonly blogAccess: BlogAccessService,
     private readonly blogPostImages: BlogPostImagesService,
     private readonly uploadService: UploadService,
+    private readonly configService: ConfigService,
   ) {}
 
   derivedUrls(blog: BlogPost): string[] {
@@ -217,7 +220,7 @@ export class BlogPostImageGenerateService {
             fit: 'cover',
             position: 'centre',
           })
-          .jpeg({ quality: 85 })
+          .jpeg({ quality: getImageJpegQualityFromConfig(this.configService) })
           .toBuffer();
         const stored = await this.uploadService.saveBlogDerivedImage(
           blog.id,

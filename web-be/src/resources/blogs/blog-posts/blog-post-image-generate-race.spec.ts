@@ -20,10 +20,10 @@ describe('image generation when master changes', () => {
       saveBlogDerivedImage: mock(async () => ({ url: `derived-${++count}`, sizeBytes: 100 })),
       deleteStoredUploadByUrl: mock(async (url: string) => { deleted.push(url); }),
     };
-    const service = new BlogPostImageGenerateService(repository as any, {} as any, {} as any, {} as any, storage as any);
+    const service = new BlogPostImageGenerateService(repository as any, {} as any, {} as any, {} as any, storage as any, { get: () => undefined } as any);
     await service.processJob('job', { blogPostId: 'blog', tenantId: 'tenant', imageUrl: 'old-master' });
     expect(lockedFind).toHaveBeenCalled();
-    expect(count).toBe(6);
-    expect(deleted).toHaveLength(6);
+    expect(count).toBe(7);
+    expect(deleted).toHaveLength(7);
   });
 });

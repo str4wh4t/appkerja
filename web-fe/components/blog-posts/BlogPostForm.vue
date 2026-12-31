@@ -70,6 +70,7 @@ type BlogPostFormState = {
   blogTagIds: string[];
   status: BlogPostStatus;
   featured: boolean;
+  commentsEnabled: boolean;
   publishedAt: string;
   seoTitle: string;
   seoDescription: string;
@@ -86,6 +87,7 @@ const emptyForm = (): BlogPostFormState => ({
   blogTagIds: [],
   status: "draft",
   featured: false,
+  commentsEnabled: true,
   publishedAt: "",
   seoTitle: "",
   seoDescription: "",
@@ -236,6 +238,7 @@ const loadRecord = async () => {
     blogTagIds: (detail.tags || []).map((tag) => tag.id),
     status: detail.status || "draft",
     featured: detail.featured === true,
+    commentsEnabled: detail.commentsEnabled !== false,
     publishedAt: toLocalInput(detail.publishedAt),
     seoTitle: detail.seoTitle || "",
     seoDescription: detail.seoDescription || "",
@@ -261,6 +264,7 @@ const payloadFromForm = (includePublicationFields = true) => ({
       }
     : {}),
   featured: form.value.featured,
+  commentsEnabled: form.value.commentsEnabled,
   seoTitle: form.value.seoTitle.trim() || null,
   seoDescription: form.value.seoDescription.trim() || null,
   imageAlt: form.value.imageAlt.trim() || null,
@@ -506,6 +510,23 @@ onMounted(async () => {
                   class="form-switch-fieldset__switch"
                 />
                 <span class="form-switch-fieldset__state">{{ form.featured ? "Yes" : "No" }}</span>
+              </div>
+            </fieldset>
+          </v-col>
+          <v-col cols="12" md="4">
+            <fieldset class="form-switch-fieldset form-switch-fieldset--compact">
+              <legend>Comments</legend>
+              <div class="form-switch-fieldset__row">
+                <v-switch
+                  v-model="form.commentsEnabled"
+                  color="primary"
+                  density="compact"
+                  hide-details
+                  inset
+                  :ripple="false"
+                  class="form-switch-fieldset__switch"
+                />
+                <span class="form-switch-fieldset__state">{{ form.commentsEnabled ? "Yes" : "No" }}</span>
               </div>
             </fieldset>
           </v-col>

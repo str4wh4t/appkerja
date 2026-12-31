@@ -520,18 +520,6 @@ onBeforeUnmount(() => {
           >
             <template #top>
               <v-toolbar flat elevation="0" class="border-bottom px-2 list-toolbar">
-                <v-text-field
-                  v-model="tableSearch"
-                  prepend-inner-icon="mdi-magnify"
-                  label="Search"
-                  single-line
-                  hide-details
-                  density="compact"
-                  variant="outlined"
-                  class="list-search-field"
-                  clearable
-                  @update:model-value="triggerServerSearch"
-                />
                 <v-menu :close-on-content-click="false" location="bottom end" offset="8">
                   <template #activator="{ props: menuProps, isActive }">
                     <v-btn
@@ -597,6 +585,18 @@ onBeforeUnmount(() => {
                     </div>
                   </v-card>
                 </v-menu>
+                <v-text-field
+                  v-model="tableSearch"
+                  prepend-inner-icon="mdi-magnify"
+                  label="Search"
+                  single-line
+                  hide-details
+                  density="compact"
+                  variant="outlined"
+                  class="list-search-field"
+                  clearable
+                  @update:model-value="triggerServerSearch"
+                />
                 <v-btn
                   v-if="!isDeletedUserList && canCreate"
                   color="success"

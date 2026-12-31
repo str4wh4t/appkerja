@@ -1,7 +1,7 @@
 # Pola Pagination untuk GraphQL Resolvers
 
 ## Overview
-Dokumen ini menjelaskan pola standar untuk mengimplementasikan pagination pada GraphQL resolvers di aplikasi NestJS ini. Pola ini telah diterapkan pada modul `users`, `units`, `blogPosts`, `blogCategories`, dan `blogTags`.
+Dokumen ini menjelaskan pola standar untuk mengimplementasikan pagination pada GraphQL resolvers di aplikasi NestJS ini. Pola ini telah diterapkan pada modul `users`, `units`, `blogPosts`, `blogCategories`, `blogTags`, dan `blogPostComments`.
 
 ## Struktur File yang Dibutuhkan
 
@@ -308,7 +308,8 @@ Saat menambahkan pagination ke modul baru, pastikan:
 - ✅ `units` - Implementasi lengkap dengan search dan sorting
 - ✅ `messages` - `messagesFindAllPaginated` (`limit` 1–250, default 10, folder inbox/sent/draft/all). Halaman `/messages` memakai folder `all` dan `draft`, memuat 25 thread per permintaan, dan menambah halaman berikutnya saat daftar digulir. `limit` backend tetap 1–250.
 - ✅ `messageRecipients` - `messageRecipientsFindAllPaginated` (`limit` 1–250, default 100). Daftar penerima Compose memakai query ini.
-- ✅ `notifications` - `notificationsFindAllPaginated` (`limit` 1–250, default 10, `unreadOnly` opsional) untuk riwayat dan lonceng. Lonceng meminta halaman 1, `limit` 20, dan `unreadOnly: true`. Jumlah belum dibaca memakai `notificationsCountUnread`, terpisah dari daftar.
+- ✅ `notifications` - `notificationsFindAllPaginated` (`limit` 1–250, default 10, `unreadOnly` opsional) untuk riwayat dan lonceng. Daftar dan `notificationsCountUnread` hanya tenant aktif. Notifikasi Contact Us atau komentar tampil bila role aktif punya izin baca terkait, atau sesi adalah superadmin. Lonceng meminta halaman 1, `limit` 20, dan `unreadOnly: true`. Jumlah belum dibaca memakai `notificationsCountUnread`, terpisah dari daftar.
+- ✅ `blogPostComments` - `blogPostCommentsFindAllPaginated` (`limit` 1–250, default 10). Search matches author name, email, body, and post title. Allowed sort fields: `createdAt`, `authorName`, `status`, `depth`. Optional `status` filters `pending` or `approved`. `isDeleted: true` lists trash only.
 
 ## Modul yang Belum Memerlukan Pagination
 

@@ -89,6 +89,7 @@ type UserDetailResponse = {
     lastName?: string | null;
     phone?: string | null;
       authorProfileUrl?: string | null;
+    authorBio?: string | null;
     authorInstagramHandle?: string | null;
     authorXHandle?: string | null;
     authorFacebookHandle?: string | null;
@@ -140,6 +141,7 @@ type UpdateUserVariables = {
     lastName?: string | null;
     phone?: string;
       authorProfileUrl?: string | null;
+    authorBio?: string | null;
     authorInstagramHandle?: string | null;
     authorXHandle?: string | null;
     authorFacebookHandle?: string | null;
@@ -179,6 +181,7 @@ type CreateUserVariables = {
     lastName?: string;
     phone: string;
       authorProfileUrl?: string | null;
+    authorBio?: string | null;
     authorInstagramHandle?: string | null;
     authorXHandle?: string | null;
     authorFacebookHandle?: string | null;
@@ -228,6 +231,7 @@ const USER_DETAIL_QUERY = gql`
       lastName
       phone
       authorProfileUrl
+      authorBio
       authorInstagramHandle
       authorXHandle
       authorFacebookHandle
@@ -268,6 +272,7 @@ type UsersOwnUpdateProfileResponse = {
     lastName?: string | null;
     phone?: string | null;
       authorProfileUrl?: string | null;
+    authorBio?: string | null;
     authorInstagramHandle?: string | null;
     authorXHandle?: string | null;
     authorFacebookHandle?: string | null;
@@ -284,6 +289,7 @@ export type UsersOwnUpdateProfileInput = {
   lastName?: string | null;
   phone: string;
   authorProfileUrl?: string | null;
+  authorBio?: string | null;
   authorInstagramHandle?: string | null;
   authorXHandle?: string | null;
   authorFacebookHandle?: string | null;
@@ -303,6 +309,7 @@ const USERS_OWN_UPDATE_PROFILE_MUTATION = gql`
       lastName
       phone
       authorProfileUrl
+      authorBio
       authorInstagramHandle
       authorXHandle
       authorFacebookHandle

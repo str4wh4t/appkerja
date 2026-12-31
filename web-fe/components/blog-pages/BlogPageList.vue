@@ -198,18 +198,6 @@ onBeforeUnmount(() => { if (debounceTimer) clearTimeout(debounceTimer); });
           >
             <template #top>
               <v-toolbar flat elevation="0" class="border-bottom px-2 list-toolbar">
-                <v-text-field
-                  v-model="search"
-                  prepend-inner-icon="mdi-magnify"
-                  label="Search"
-                  single-line
-                  hide-details
-                  density="compact"
-                  variant="outlined"
-                  class="list-search-field"
-                  clearable
-                  @update:model-value="onSearch"
-                />
                 <v-menu v-model="filterOpen" :close-on-content-click="false" location="bottom end" offset="8">
                   <template #activator="{ props: menuProps, isActive }">
                     <v-btn v-bind="menuProps" icon variant="outlined" density="comfortable" aria-label="Filter pages" class="blog-filter-btn" :class="{ 'blog-filter-btn--active': isActive || activeFilterCount > 0 }">
@@ -230,6 +218,18 @@ onBeforeUnmount(() => { if (debounceTimer) clearTimeout(debounceTimer); });
                     </div>
                   </v-card>
                 </v-menu>
+                <v-text-field
+                  v-model="search"
+                  prepend-inner-icon="mdi-magnify"
+                  label="Search"
+                  single-line
+                  hide-details
+                  density="compact"
+                  variant="outlined"
+                  class="list-search-field"
+                  clearable
+                  @update:model-value="onSearch"
+                />
                 <v-btn
                   v-if="!deleted && canCreate"
                   color="success"
@@ -291,5 +291,6 @@ onBeforeUnmount(() => { if (debounceTimer) clearTimeout(debounceTimer); });
 .blog-filter-btn { border-color: rgba(var(--v-theme-on-surface), 0.22) !important; color: rgba(var(--v-theme-on-surface), 0.7); }
 .blog-filter-btn--active { border-color: rgb(var(--v-theme-primary)) !important; color: rgb(var(--v-theme-primary)); }
 .blog-filter-panel { border: 1px solid rgba(var(--v-theme-on-surface), 0.08); }
-.blog-filter-reset { border: 0; background: transparent; color: rgb(var(--v-theme-error)); cursor: pointer; }
+.blog-filter-reset { border: 0; background: transparent; color: rgb(var(--v-theme-error)); font-size: 0.875rem; font-weight: 600; cursor: pointer; padding: 0; }
+.blog-filter-reset:hover { text-decoration: underline; }
 </style>

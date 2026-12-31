@@ -7,6 +7,7 @@ import {
   type ContactSubmissionRow,
 } from '@/services/graphql/contact-submissions.service';
 import { getCurrentUserPermissionCodes, hasPermission } from '@/services/graphql/user-permissions.service';
+import { refreshNotificationBell } from '@/components/lc/Full/vertical-header/NotificationDD.vue';
 
 definePageMeta({ middleware: ['auth'] });
 
@@ -68,6 +69,7 @@ const load = async () => {
     const response = await getContactSubmissionById(id.value);
     record.value = response.data?.contactSubmissionsFindOne ?? null;
     if (!record.value) error.value = 'Submission not found.';
+    else await refreshNotificationBell();
   } catch (e: unknown) {
     error.value = e instanceof Error ? e.message : 'Failed to load submission.';
   } finally {

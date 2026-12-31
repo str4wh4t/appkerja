@@ -77,6 +77,10 @@ export class BlogPost {
   @Column({ type: 'boolean', default: false })
   featured: boolean;
 
+  @Field()
+  @Column({ type: 'boolean', default: true })
+  commentsEnabled: boolean;
+
   @Field(() => Date, { nullable: true })
   @Column({ type: 'timestamptz', nullable: true })
   publishedAt: Date | null;
@@ -146,6 +150,7 @@ export class BlogPost {
   authorName?: string | null;
 
   authorDisplayName?: string | null;
+  authorUsername?: string | null;
   authorProfileUrl?: string | null;
   authorInstagramUrl?: string | null;
   authorXUrl?: string | null;

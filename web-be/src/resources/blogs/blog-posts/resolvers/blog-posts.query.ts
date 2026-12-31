@@ -9,7 +9,7 @@ import {
   Field,
   Int,
 } from '@nestjs/graphql';
-import { IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { UseGuards } from '@nestjs/common';
 import { BlogPostsService } from '../blog-posts.service.js';
 import { BlogAccessService } from '../../shared/blog-access.service.js';
@@ -52,6 +52,13 @@ class PublicBlogPostsPaginationArgs {
   @IsString()
   @MaxLength(100)
   categoryName?: string;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @Length(3, 100)
+  @Matches(/^[a-zA-Z0-9._-]+$/)
+  authorUsername?: string;
 }
 
 @ArgsType()
@@ -133,6 +140,7 @@ export class BlogPostsQuery {
       args.limit,
       args.search,
       args.categoryName,
+      args.authorUsername,
     );
     return {
       ...result,
@@ -141,9 +149,11 @@ export class BlogPostsQuery {
         title: blog.title,
         slug: blog.slug,
         featured: blog.featured,
+        commentsEnabled: blog.commentsEnabled !== false,
         excerpt: blog.excerpt,
         authorName: blog.authorName?.includes('@') ? 'AppKerja' : blog.authorName ?? 'AppKerja',
         authorDisplayName: blog.authorDisplayName,
+        authorUsername: blog.authorUsername,
         authorProfileUrl: blog.authorProfileUrl,
         authorInstagramUrl: blog.authorInstagramUrl,
         authorXUrl: blog.authorXUrl,
@@ -184,10 +194,12 @@ export class BlogPostsQuery {
       title: blog.title,
       slug: blog.slug,
       featured: blog.featured,
+      commentsEnabled: blog.commentsEnabled !== false,
       excerpt: blog.excerpt,
       content: blog.content,
       authorName: blog.authorName?.includes('@') ? 'AppKerja' : blog.authorName ?? 'AppKerja',
       authorDisplayName: blog.authorDisplayName,
+      authorUsername: blog.authorUsername,
       authorProfileUrl: blog.authorProfileUrl,
       authorInstagramUrl: blog.authorInstagramUrl,
       authorXUrl: blog.authorXUrl,

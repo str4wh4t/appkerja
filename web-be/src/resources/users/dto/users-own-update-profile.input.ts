@@ -37,6 +37,9 @@ export class UsersOwnUpdateProfileInput {
   @Field(() => String, { nullable: true }) @IsOptional() @IsString() @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false }) @MaxLength(2048)
   authorProfileUrl?: string | null;
 
+  @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(500)
+  authorBio?: string | null;
+
   @Field(() => String, { nullable: true }) @IsOptional() @IsString() @MaxLength(31) @Matches(/^@?[A-Za-z0-9._]{1,30}$/)
   authorInstagramHandle?: string | null;
 

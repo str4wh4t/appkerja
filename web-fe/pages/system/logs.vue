@@ -291,6 +291,17 @@ onMounted(async () => {
           >
             <template #top>
               <v-toolbar flat elevation="0" class="border-bottom px-2 logs-table-toolbar list-toolbar">
+                <v-select
+                  v-model="selectedLevel"
+                  label="Level"
+                  :items="levelOptions"
+                  hide-details
+                  density="compact"
+                  variant="outlined"
+                  color="primary"
+                  class="logs-table-filter logs-table-filter--level"
+                  @update:model-value="onLevelChange"
+                />
                 <v-text-field
                   v-model="search"
                   prepend-inner-icon="mdi-magnify"
@@ -302,17 +313,6 @@ onMounted(async () => {
                   class="list-search-field"
                   clearable
                   @update:model-value="onSearchChange"
-                />
-                <v-select
-                  v-model="selectedLevel"
-                  label="Level"
-                  :items="levelOptions"
-                  hide-details
-                  density="compact"
-                  variant="outlined"
-                  color="primary"
-                  class="logs-table-filter logs-table-filter--level"
-                  @update:model-value="onLevelChange"
                 />
                 <v-btn
                   color="primary"
@@ -376,7 +376,8 @@ onMounted(async () => {
   .logs-table-filter--level {
     min-width: 0;
     max-width: none;
-    flex: 1 1 140px;
+    flex: 1 1 100%;
+    width: 100%;
   }
 }
 

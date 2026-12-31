@@ -7,7 +7,11 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, In, Not, SelectQueryBuilder } from 'typeorm';
 import { assertNoForeignKeyViolation } from '../../common/assert-no-foreign-key-violation.js';
-import { normalizeSocialHandle, type SocialPlatform } from '../../common/social-profile.js';
+import {
+  normalizeSocialHandle,
+  socialHandleUrl,
+  type SocialPlatform,
+} from '../../common/social-profile.js';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'node:crypto';
@@ -27,6 +31,8 @@ import { RolePermission } from '../permissions/entities/role-permission.entity.j
 import { Permission } from '../permissions/entities/permission.entity.js';
 import { Unit } from '../units/entities/unit.entity.js';
 import { UserMoveTenantInput } from './dto/user-move-tenant.input.js';
+import { BlogPost } from '../blogs/blog-posts/entities/blog-post.entity.js';
+import { PublicAuthor } from './dto/public-author.type.js';
 import {
   activeRolePermissionCodes,
   isActiveSuperadmin,
@@ -68,6 +74,8 @@ export class UsersService {
     private readonly rolePermissionRepository: Repository<RolePermission>,
     @InjectRepository(Unit)
     private readonly unitRepository: Repository<Unit>,
+    @InjectRepository(BlogPost)
+    private readonly blogPostRepository: Repository<BlogPost>,
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
     private readonly uploadService: UploadService,
@@ -479,6 +487,60 @@ export class UsersService {
     });
   }
 
+  async findPublicAuthorByUsername(
+    username: string,
+    tenantCode: string,
+  ): Promise<PublicAuthor | null> {
+    const normalizedUsername = String(username || '').trim();
+    const normalizedTenantCode = String(tenantCode || '').trim();
+    if (
+      !normalizedTenantCode ||
+      normalizedUsername.length < 3 ||
+      normalizedUsername.length > 100 ||
+      !/^[a-zA-Z0-9._-]+$/.test(normalizedUsername)
+    ) {
+      return null;
+    }
+    const tenant = await this.tenantRepository.findOne({
+      where: { code: normalizedTenantCode, deletedAt: IsNull() },
+      select: { id: true },
+    });
+    if (!tenant) return null;
+    const user = await this.userRepository.findOne({
+      where: { username: normalizedUsername, deletedAt: IsNull() },
+    });
+    if (!user) return null;
+    const publishedCount = await this.blogPostRepository
+      .createQueryBuilder('blog')
+      .where('blog.tenantId = :tenantId', { tenantId: tenant.id })
+      .andWhere('blog.authorUserId = :authorUserId', { authorUserId: user.id })
+      .andWhere('blog.deletedAt IS NULL')
+      .andWhere('blog.status = :status', { status: 'published' })
+      .andWhere('(blog.publishedAt IS NULL OR blog.publishedAt <= :now)', {
+        now: new Date(),
+      })
+      .getCount();
+    if (publishedCount < 1) return null;
+    const fullName = [user.firstName, user.lastName]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    return {
+      username: user.username,
+      displayName: fullName || user.username || null,
+      profileUrl: user.authorProfileUrl ?? null,
+      bio: user.authorBio?.trim() || null,
+      instagramUrl: socialHandleUrl('instagram', user.authorInstagramHandle),
+      xUrl: socialHandleUrl('x', user.authorXHandle),
+      facebookUrl: socialHandleUrl('facebook', user.authorFacebookHandle),
+      youtubeUrl: socialHandleUrl('youtube', user.authorYouTubeHandle),
+      tiktokUrl: socialHandleUrl('tiktok', user.authorTikTokHandle),
+      avatarUrl: await this.uploadService.resolvePublicStableUploadUrl(
+        user.avatarUrl,
+      ),
+    };
+  }
+
   async findByUsernameOrEmail(usernameOrEmail: string): Promise<User | null> {
     return this.userRepository.findOne({
       where: [
@@ -724,6 +786,7 @@ export class UsersService {
       lastName?: string | null;
       phone?: string | null;
       authorProfileUrl?: string | null;
+      authorBio?: string | null;
       authorInstagramHandle?: string | null;
       authorXHandle?: string | null;
       authorFacebookHandle?: string | null;
@@ -749,7 +812,7 @@ export class UsersService {
       phone: phoneTrimmed,
       firstName: firstTrimmed,
     };
-    for (const key of ['authorProfileUrl', 'authorInstagramHandle', 'authorXHandle', 'authorFacebookHandle', 'authorYouTubeHandle', 'authorTikTokHandle'] as const) {
+    for (const key of ['authorProfileUrl', 'authorBio', 'authorInstagramHandle', 'authorXHandle', 'authorFacebookHandle', 'authorYouTubeHandle', 'authorTikTokHandle'] as const) {
       if (input[key] !== undefined) (payload as any)[key] = input[key];
     }
     if (input.lastName !== undefined) {
@@ -768,8 +831,11 @@ export class UsersService {
   }
 
   private normalizeAuthorProfile(user: User): void {
-    for (const key of ['authorProfileUrl'] as const) {
+    for (const key of ['authorProfileUrl', 'authorBio'] as const) {
       if (user[key] !== undefined) (user as any)[key] = String(user[key] ?? '').trim() || null;
+    }
+    if (user.authorBio && user.authorBio.length > 500) {
+      throw new BadRequestException('Author bio must be at most 500 characters.');
     }
     const socialFields: Array<{ field: keyof User; platform: SocialPlatform }> = [
       { field: 'authorInstagramHandle', platform: 'instagram' },

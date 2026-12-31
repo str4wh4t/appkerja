@@ -64,6 +64,10 @@ export class User {
   @Column({ type: 'varchar', length: 2048, nullable: true })
   authorProfileUrl: string | null;
 
+  @Field(() => String, { nullable: true })
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  authorBio: string | null;
+
   /** Normalized platform usernames; the public API derives canonical URLs. */
   @Field(() => String, { nullable: true })
   @Column({ type: 'varchar', length: 31, nullable: true })

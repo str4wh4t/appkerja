@@ -54,6 +54,25 @@ export class TenantsMutation {
     return this.tenantsService.removeBrandLogo(id);
   }
 
+  @Mutation(() => Tenant, { name: 'tenantsBrandLogoHorizontalUpload', nullable: true })
+  @UseGuards(PermissionsGuard)
+  @Permissions('tenants.update')
+  async tenantsBrandLogoHorizontalUpload(
+    @Args('id', { type: () => ID }) id: string,
+    @Args('file', { type: () => GraphQLUpload }) file: unknown,
+  ): Promise<Tenant | null> {
+    return this.tenantsService.replaceBrandLogoHorizontal(id, await (file as Promise<FileUpload>));
+  }
+
+  @Mutation(() => Tenant, { name: 'tenantsBrandLogoHorizontalDelete', nullable: true })
+  @UseGuards(PermissionsGuard)
+  @Permissions('tenants.update')
+  async tenantsBrandLogoHorizontalDelete(
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<Tenant | null> {
+    return this.tenantsService.removeBrandLogoHorizontal(id);
+  }
+
   @Mutation(() => Boolean, { name: 'tenantsDelete' })
   @UseGuards(PermissionsGuard)
   @Permissions('tenants.delete')

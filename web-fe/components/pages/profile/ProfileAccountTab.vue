@@ -17,6 +17,7 @@ const firstName = ref("");
 const lastName = ref("");
 const phone = ref("");
 const authorProfileUrl = ref("");
+const authorBio = ref("");
 const authorInstagramHandle = ref("");
 const authorXHandle = ref("");
 const authorFacebookHandle = ref("");
@@ -96,6 +97,7 @@ const applyMe = (me: {
   lastName?: string | null;
   phone?: string | null;
   authorProfileUrl?: string | null;
+  authorBio?: string | null;
   authorInstagramHandle?: string | null;
   authorXHandle?: string | null;
   authorFacebookHandle?: string | null;
@@ -110,6 +112,7 @@ const applyMe = (me: {
   lastName.value = me.lastName ?? "";
   phone.value = me.phone ?? "";
   authorProfileUrl.value = me.authorProfileUrl ?? "";
+  authorBio.value = me.authorBio ?? "";
   authorInstagramHandle.value = me.authorInstagramHandle ?? "";
   authorXHandle.value = me.authorXHandle ?? "";
   authorFacebookHandle.value = me.authorFacebookHandle ?? "";
@@ -169,6 +172,9 @@ const authorUrlRules = (label: string) => [(value: string) => {
   try { return ['http:', 'https:'].includes(new URL(url).protocol) || `${label} must use HTTP or HTTPS`; }
   catch { return `${label} must be a valid URL`; }
 }];
+const authorBioRules = [
+  (value: string) => String(value || "").trim().length <= 500 || "Author bio must be at most 500 characters",
+];
 const authorHandleRules = (label: string, maxLength: number, pattern: RegExp) => [(value: string) => {
   const handle = String(value || '').trim();
   if (!handle) return true;
@@ -203,6 +209,7 @@ const saveProfile = async () => {
       lastName: lastName.value.trim() || null,
       phone: phoneTrim,
       authorProfileUrl: authorProfileUrl.value.trim() || null,
+      authorBio: authorBio.value.trim() || null,
       authorInstagramHandle: authorInstagramHandle.value.trim() || null,
       authorXHandle: authorXHandle.value.trim() || null,
       authorFacebookHandle: authorFacebookHandle.value.trim() || null,
@@ -575,7 +582,11 @@ onMounted(() => {
                         hint="Used by the public website when this account is the author of a post."
                       />
                     </v-col>
-                    <v-col cols="12" md="6"><v-text-field v-model="authorProfileUrl" label="Author profile URL" color="primary" variant="outlined" density="compact" maxlength="2048" hide-details="auto" :rules="authorUrlRules('Profile URL')" /></v-col>
+                    <v-col cols="12" md="6">
+                      <v-text-field v-model="authorProfileUrl" label="Author profile URL" color="primary" variant="outlined" density="compact" maxlength="2048" hide-details="auto" :rules="authorUrlRules('Profile URL')">
+                        <template #prepend-inner><span class="social-prefix-icon"><v-icon size="16" aria-hidden="true">mdi-web</v-icon></span></template>
+                      </v-text-field>
+                    </v-col>
                     <v-col cols="12" md="6">
                       <v-text-field v-model="authorInstagramHandle" label="Instagram username" hint="Example: @creativejournal" persistent-hint color="primary" variant="outlined" density="compact" maxlength="31" placeholder="@creativejournal" hide-details="auto" :rules="authorHandleRules('Instagram', 31, /^@?[A-Za-z0-9._]{1,30}$/)">
                         <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faInstagram" aria-hidden="true" /></span></template>
@@ -600,6 +611,9 @@ onMounted(() => {
                       <v-text-field v-model="authorTikTokHandle" label="TikTok username" hint="Example: @brightideas" persistent-hint color="primary" variant="outlined" density="compact" maxlength="25" placeholder="@brightideas" hide-details="auto" :rules="authorHandleRules('TikTok', 25, /^@?[A-Za-z0-9._]{2,24}$/)">
                         <template #prepend-inner><span class="social-prefix-icon"><FontAwesomeIcon :icon="faTiktok" aria-hidden="true" /></span></template>
                       </v-text-field>
+                    </v-col>
+                    <v-col cols="12">
+                      <v-textarea v-model="authorBio" label="Author bio" color="primary" variant="outlined" density="compact" maxlength="500" rows="3" hint="Optional, max 500 characters" persistent-hint :rules="authorBioRules" />
                     </v-col>
                   </v-row>
                 </v-form>
@@ -659,8 +673,10 @@ onMounted(() => {
   border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
-.social-prefix-icon :deep(svg) {
+.social-prefix-icon :deep(svg),
+.social-prefix-icon :deep(.v-icon) {
   width: 1rem;
   height: 1rem;
+  font-size: 1rem;
 }
 </style>

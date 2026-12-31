@@ -14,7 +14,7 @@ export class NotificationsQuery {
 
   @Query(() => Int, { name: 'notificationsCountUnread' })
   async countUnread(@CurrentUser() currentUser: User): Promise<number> {
-    return this.notificationsService.countUnread(currentUser.id);
+    return this.notificationsService.countUnread(currentUser);
   }
 
   @Query(() => NotificationPaginationResponse, {
@@ -26,7 +26,7 @@ export class NotificationsQuery {
     paginationInput?: NotificationFindAllPaginationInput,
   ): Promise<NotificationPaginationResponse> {
     return this.notificationsService.findAllPaginated(
-      currentUser.id,
+      currentUser,
       paginationInput?.page || 1,
       paginationInput?.limit || 10,
       paginationInput?.unreadOnly ?? false,

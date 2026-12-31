@@ -107,6 +107,13 @@ const sidebarItem: menu[] = [
     requiredPermission: "blog_tags.read",
   },
   {
+    title: "Comments",
+    icon: "chat-round-dots-linear",
+    BgColor: "warning",
+    to: "/blog-post-comments",
+    requiredPermission: "blog_post_comments.read",
+  },
+  {
     title: "Contact submissions",
     icon: "letter-linear",
     BgColor: "secondary",

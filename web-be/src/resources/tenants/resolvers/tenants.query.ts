@@ -8,6 +8,7 @@ import { Permissions } from '../../auth/decorators/index.js';
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { PublicTenantBranding } from '../dto/public-tenant-branding.type.js';
 import { TenantFaviconRendition } from '../dto/tenant-favicon-rendition.type.js';
+import { TenantLogoHorizontalRendition } from '../dto/tenant-logo-horizontal-rendition.type.js';
 import { UploadService } from '../../../storage/upload.service.js';
 
 @ArgsType()
@@ -63,6 +64,11 @@ export class TenantsQuery {
   logoUrl(@Parent() row: Tenant | PublicTenantBranding): Promise<string | null> {
     return this.uploadService.resolveStoredUploadUrl(row.logoUrl);
   }
+
+  @ResolveField(() => String, { nullable: true })
+  logoHorizontalUrl(@Parent() row: Tenant): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.logoHorizontalUrl);
+  }
 }
 
 @Resolver(() => TenantFaviconRendition)
@@ -82,5 +88,20 @@ export class PublicTenantBrandingResolver {
   @ResolveField(() => String, { nullable: true })
   logoUrl(@Parent() row: PublicTenantBranding): Promise<string | null> {
     return this.uploadService.resolveStoredUploadUrl(row.logoUrl);
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  logoHorizontalUrl(@Parent() row: PublicTenantBranding): Promise<string | null> {
+    return this.uploadService.resolveStoredUploadUrl(row.logoHorizontalUrl);
+  }
+}
+
+@Resolver(() => TenantLogoHorizontalRendition)
+export class TenantLogoHorizontalRenditionResolver {
+  constructor(private readonly uploadService: UploadService) {}
+
+  @ResolveField(() => String)
+  async url(@Parent() row: TenantLogoHorizontalRendition): Promise<string> {
+    return (await this.uploadService.resolveStoredUploadUrl(row.url)) ?? row.url;
   }
 }
