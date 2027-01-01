@@ -18,7 +18,7 @@ Validasi input dan aturan bisnis ditegakkan di backend untuk setiap jalur API, t
 - [Validasi tanggal & waktu (date-fns)](#validasi-tanggal--waktu-date-fns)
 - [Application file logs](#application-file-logs)
 - [Kompleksitas query GraphQL](#kompleksitas-query-graphql)
-- [Rate limit auth](#rate-limit-auth)
+- [Rate limit](#rate-limit)
 - [Surat internal dan notifikasi](#surat-internal-dan-notifikasi)
 - [Blog domain](#blog-domain)
 - [Transactional email](EMAIL.md)
@@ -617,6 +617,8 @@ NestJS menulis log ke folder **`logs/`** (volume Docker production: `./logs` →
 
 Keduanya bisa dioverride lewat env (format `Nd`, contoh `30d`). Jika tidak di-set, production dan development sama-sama menyimpan 30 hari. Nilai yang tidak valid menggagalkan startup.
 
+Git mengabaikan output runtime di `web-be/logs/`, bukan source modul log viewer di `web-be/src/logs/`. Source tersebut harus ikut dalam clone karena `AppModule` mengimpor `LogsModule`.
+
 Logger Winston dibuat sebelum `ConfigModule`, jadi `createAppWinstonLogger` memuat `.env.local` lalu `.env` ke `process.env` sendiri (variabel yang sudah di-inject container tidak ditimpa), lalu meneruskan `LOG_APP_MAX_FILES` dan `LOG_ERROR_MAX_FILES` ke opsi `maxFiles` transport file.
 
 Stdout tetap ada (untuk `docker compose logs`).
@@ -651,13 +653,13 @@ Import yang dipakai adalah `graphql-query-complexity/cjs`. Build ESM pustaka itu
 
 ## Rate limit
 
-Tidak ada rate limit global untuk seluruh aplikasi. `RATE_LIMIT_MAX` dan `RATE_LIMIT_WINDOW_MS` tidak digunakan. Limit diterapkan hanya pada mutation yang tercantum di bawah.
+Tidak ada rate limit global untuk seluruh aplikasi. `RATE_LIMIT_MAX` dan `RATE_LIMIT_WINDOW_MS` tidak digunakan. Limit diterapkan pada operasi yang tercantum di bawah.
 
 | Env key | Default | Dampak |
 |---------|---------|--------|
-| `AUTH_LOGIN_RATE_LIMIT_MAX` | 10 | Jumlah `authLogin` per IP dalam satu window. |
+| `AUTH_LOGIN_RATE_LIMIT_MAX` | 10 | Jumlah `authLogin` dan [`POST /auth/google/native`](./GOOGLE-SSO-TENANT-LOGIN.md#kontrak-native-androidios) per IP dalam satu window, dengan bucket terpisah. |
 | `AUTH_REFRESH_RATE_LIMIT_MAX` | 10 | Jumlah `authRefreshToken` per IP dalam satu window. |
-| `AUTH_RATE_LIMIT_WINDOW_MS` | 60000 ms | Window untuk login, refresh token, perubahan password, dan mutation publik yang memvalidasi token. `authChangePassword` memiliki limit tetap 10; `authResetPassword`, `authActivateAccount`, dan `authVerifyEmail` masing-masing limit tetap 5. |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | 60000 ms | Window untuk login (termasuk Google native), refresh token, perubahan password, dan mutation publik yang memvalidasi token. `authChangePassword` memiliki limit tetap 10; `authResetPassword`, `authActivateAccount`, dan `authVerifyEmail` masing-masing limit tetap 5. |
 | `EMAIL_PUBLIC_REQUEST_RATE_LIMIT_MAX` | 5 | Jumlah request publik `authRequestPasswordReset` per IP dalam window email. Respons tetap generik. |
 | `EMAIL_AUTHENTICATED_REQUEST_RATE_LIMIT_MAX` | 5 | Jumlah request email oleh satu user terautentikasi dalam window email: resend verifikasi, reset password sendiri/oleh admin, dan kirim/resend aktivasi. |
 | `EMAIL_RATE_LIMIT_WINDOW_MS` | 60000 ms | Window untuk dua limit email di atas. |

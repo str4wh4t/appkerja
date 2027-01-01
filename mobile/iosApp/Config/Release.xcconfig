@@ -1,0 +1,7 @@
+APPKERJA_API_SCHEME = https
+APPKERJA_API_HOST =
+GOOGLE_IOS_CLIENT_ID =
+GOOGLE_SERVER_CLIENT_ID =
+GOOGLE_REVERSED_CLIENT_ID = id.appkerja.mobile.unconfigured-google
+
+#include? "Local.xcconfig"

@@ -37,6 +37,7 @@ export default registerAs('app', () => ({
   // Google OAuth2 Configuration
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID || '',
+    nativeClientIds: process.env.GOOGLE_NATIVE_CLIENT_IDS || '',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
     redirectUri:
       process.env.GOOGLE_REDIRECT_URI || 'http://localhost:3000/auth/google/callback',

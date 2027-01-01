@@ -1506,10 +1506,29 @@ export class UsersService {
     const existingByEmail = existingByGoogleId
       ? null
       : await this.findByEmail(profile.email);
-    if (existingByEmail && !profile.isEmailVerified) {
-      throw new ForbiddenException(
-        'Verify this email address before linking it to an existing account.',
+    if (existingByEmail) {
+      if (!profile.isEmailVerified) {
+        throw new ForbiddenException(
+          'Verify this email address before linking it to an existing account.',
+        );
+      }
+      if (existingByEmail.googleId) {
+        throw new ForbiddenException('Unable to link this Google account.');
+      }
+      // Claim only an unlinked, unchanged account. Concurrent first-time
+      // sign-ins must not replace another Google subject's binding.
+      const link = await this.userRepository.update(
+        {
+          id: existingByEmail.id,
+          email: profile.email,
+          googleId: IsNull(),
+          deletedAt: IsNull(),
+        },
+        { googleId: profile.googleId },
       );
+      if (link.affected !== 1) {
+        throw new ForbiddenException('Unable to link this Google account.');
+      }
     }
     let user = existingByGoogleId || existingByEmail;
 
@@ -1563,7 +1582,6 @@ export class UsersService {
     await this.userRepository.update(user.id, {
       firstName: profile.firstName || user.firstName || null,
       lastName: profile.lastName || user.lastName || null,
-      googleId: profile.googleId,
       // Never downgrade verification performed through the application's email link.
       isEmailVerified: profile.isEmailVerified === true || user.isEmailVerified,
       lastLoginAt: new Date(),
