@@ -312,8 +312,8 @@ onBeforeUnmount(() => {
                       variant="outlined"
                       density="comfortable"
                       aria-label="Filter comments"
-                      class="comment-filter-btn"
-                      :class="{ 'comment-filter-btn--active': isActive || activeFilterCount > 0 }"
+                      class="list-filter-btn"
+                      :class="{ 'list-filter-btn--active': isActive || activeFilterCount > 0 }"
                     >
                       <v-badge v-if="activeFilterCount" :content="String(activeFilterCount)" color="warning" floating>
                         <v-icon size="20">mdi-filter-outline</v-icon>
@@ -321,10 +321,10 @@ onBeforeUnmount(() => {
                       <v-icon v-else size="20">mdi-filter-outline</v-icon>
                     </v-btn>
                   </template>
-                  <v-card rounded="lg" elevation="8" min-width="280" class="comment-filter-panel">
+                  <v-card rounded="lg" elevation="8" min-width="280" class="list-filter-panel">
                     <div class="d-flex align-center justify-space-between px-4 pt-4 pb-2">
                       <span class="text-subtitle-1 font-weight-bold">Filters</span>
-                      <button type="button" class="comment-filter-reset" @click="resetFilters">Reset</button>
+                      <button type="button" class="list-filter-reset" @click="resetFilters">Reset</button>
                     </div>
                     <div class="px-4 pb-4">
                       <div class="text-body-2 font-weight-medium mb-1">Status</div>
@@ -441,11 +441,3 @@ onBeforeUnmount(() => {
     </div>
   </v-snackbar>
 </template>
-
-<style scoped>
-.comment-filter-btn { border-color: rgba(var(--v-theme-on-surface), 0.22) !important; color: rgba(var(--v-theme-on-surface), 0.7); }
-.comment-filter-btn--active { border-color: rgb(var(--v-theme-primary)) !important; color: rgb(var(--v-theme-primary)); }
-.comment-filter-panel { border: 1px solid rgba(var(--v-theme-on-surface), 0.08); }
-.comment-filter-reset { border: 0; background: transparent; color: rgb(var(--v-theme-error)); font-size: 0.875rem; font-weight: 600; cursor: pointer; padding: 0; }
-.comment-filter-reset:hover { text-decoration: underline; }
-</style>
