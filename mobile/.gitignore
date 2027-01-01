@@ -1,1 +1,16 @@
 .DS_Store
+# Gradle, Kotlin, and Android local state
+.gradle/
+.kotlin/
+.konan/
+build/
+local.properties
+.cxx/
+.externalNativeBuild/
+*.jks
+*.keystore
+
+# Xcode local state
+/iosApp/Config/Local.xcconfig
+DerivedData/
+xcuserdata/
