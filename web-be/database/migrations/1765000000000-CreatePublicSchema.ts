@@ -45,6 +45,9 @@ export class CreatePublicSchema1765000000000 implements MigrationInterface {
         "siteFacebookHandle" varchar(51),
         "siteYouTubeHandle" varchar(31),
         "siteTikTokHandle" varchar(25),
+        "publicContactPhone" varchar(50),
+        "publicContactEmail" varchar(255),
+        "publicContactAddress" varchar(500),
         "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "deletedAt" TIMESTAMPTZ
