@@ -617,6 +617,8 @@ NestJS menulis log ke folder **`logs/`** (volume Docker production: `./logs` →
 
 Keduanya bisa dioverride lewat env (format `Nd`, contoh `30d`). Jika tidak di-set, production dan development sama-sama menyimpan 30 hari. Nilai yang tidak valid menggagalkan startup.
 
+Git mengabaikan output runtime di `web-be/logs/`, bukan source modul log viewer di `web-be/src/logs/`. Source tersebut harus ikut dalam clone karena `AppModule` mengimpor `LogsModule`.
+
 Logger Winston dibuat sebelum `ConfigModule`, jadi `createAppWinstonLogger` memuat `.env.local` lalu `.env` ke `process.env` sendiri (variabel yang sudah di-inject container tidak ditimpa), lalu meneruskan `LOG_APP_MAX_FILES` dan `LOG_ERROR_MAX_FILES` ke opsi `maxFiles` transport file.
 
 Stdout tetap ada (untuk `docker compose logs`).

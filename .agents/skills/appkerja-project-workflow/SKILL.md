@@ -75,6 +75,8 @@ Read `web-site/README.md` before changing the Astro website. It is the current s
 
 The monorepo also contains `mobile` and `desktop`. Inspect their README, manifests, and current implementation before assuming their stack or maturity. Apply a shared-contract change there only if the channel actually consumes that contract or the user asks for parity; do not invent unfinished channel architecture.
 
+Read `mobile/README.md` for the agreed Kotlin Multiplatform direction: shared Compose UI for Android and iOS, feature-oriented MVVM, native Google Sign-In, and the existing backend onboarding and password-reset flows. Keep the distinction between the planned mobile app and currently available backend contracts.
+
 ## Development and verification
 
 - Use the affected service's Docker Compose development profile for builds and runtime verification. Do not run frontend or backend build/test commands directly on the host. The root README says not to run Docker builds as routine validation; run them when explicitly requested or when the task's verification requirement calls for them, and use the `dev` profile.

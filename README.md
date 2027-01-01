@@ -14,7 +14,7 @@ Monorepo untuk layanan utama AppKerja.
 
 - **Web app**: channel utama operasional saat ini (`web-fe` + `web-be`).
 - **Public website**: theme blog Astro tersedia di `web-site`; route `/blogs/` membaca blog published tenant AppKerja dari API publik, sedangkan `/posts/` masih menyediakan konten demo Grimorio.
-- **Mobile**: channel berjalan untuk kebutuhan mobile user (`mobile`).
+- **Mobile (Incoming)**: lihat [arah pengembangan mobile](mobile/README.md).
 - **Desktop (Incoming)**: folder inisialisasi sudah tersedia (`desktop`) dan dipersiapkan sebagai channel tambahan.
 - **Object storage**: container bersama `minio-container` di network `app-bridge`. Backend memakai bucket `${APP_SLUG}-documents` dan `${APP_SLUG}-public-documents`; starter ini memakai `appkerja-documents` dan `appkerja-public-documents`.
 
@@ -23,7 +23,7 @@ Monorepo untuk layanan utama AppKerja.
 - **Web Frontend (`web-fe`)**: Nuxt 3, Vue 3, TypeScript, Vuetify 3, Apollo Client (GraphQL), SCSS.
 - **Public Website (`web-site`)**: Astro, Bun, static output.
 - **Backend API (`web-be`)**: NestJS, TypeScript, GraphQL, TypeORM.
-- **Mobile (`mobile`)**: Flutter (Dart).
+- **Mobile (`mobile`)**: Kotlin Multiplatform + Compose Multiplatform (direncanakan untuk Android dan iOS).
 - **Desktop (`desktop`)**: Incoming (stack akan ditetapkan pada fase implementasi).
 - **Object storage**: S3-compatible lewat `minio-container` (bukan folder di repo ini).
 
