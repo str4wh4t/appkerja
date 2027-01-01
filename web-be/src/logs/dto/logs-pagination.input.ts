@@ -14,7 +14,7 @@ import { LOG_LEVELS } from '../log-files.js';
 export class LogsPaginationInput {
   @Field(() => String)
   @IsString()
-  filename: string;
+  filename!: string;
 
   @Field(() => Int, { nullable: true, defaultValue: 1 })
   @IsOptional()

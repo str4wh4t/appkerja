@@ -3,20 +3,20 @@ import { Field, ObjectType } from '@nestjs/graphql';
 @ObjectType()
 export class LogEntryType {
   @Field(() => String)
-  id: string;
+  id!: string;
 
   @Field(() => String)
-  timestamp: string;
+  timestamp!: string;
 
   @Field(() => String)
-  level: string;
+  level!: string;
 
   @Field(() => String, { nullable: true })
-  context: string | null;
+  context!: string | null;
 
   @Field(() => String)
-  message: string;
+  message!: string;
 
   @Field(() => String, { nullable: true })
-  stack: string | null;
+  stack!: string | null;
 }

@@ -4,26 +4,26 @@ import { LogEntryType } from './log-entry.type.js';
 @ObjectType()
 export class LogsPaginationResponse {
   @Field(() => String)
-  filename: string;
+  filename!: string;
 
   @Field(() => [LogEntryType])
-  data: LogEntryType[];
+  data!: LogEntryType[];
 
   @Field(() => Int)
-  total: number;
+  total!: number;
 
   @Field(() => Int)
-  page: number;
+  page!: number;
 
   @Field(() => Int)
-  limit: number;
+  limit!: number;
 
   @Field(() => Int)
-  totalPages: number;
+  totalPages!: number;
 
   @Field(() => Boolean)
-  hasNextPage: boolean;
+  hasNextPage!: boolean;
 
   @Field(() => Boolean)
-  hasPreviousPage: boolean;
+  hasPreviousPage!: boolean;
 }

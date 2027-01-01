@@ -3,17 +3,17 @@ import { Field, Int, ObjectType } from '@nestjs/graphql';
 @ObjectType()
 export class LogFileType {
   @Field(() => String)
-  filename: string;
+  filename!: string;
 
   @Field(() => String)
-  kind: string;
+  kind!: string;
 
   @Field(() => String)
-  date: string;
+  date!: string;
 
   @Field(() => Int)
-  sizeBytes: number;
+  sizeBytes!: number;
 
   @Field(() => Date)
-  modifiedAt: Date;
+  modifiedAt!: Date;
 }
