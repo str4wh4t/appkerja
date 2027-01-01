@@ -124,7 +124,7 @@ The Users list (`pages/users/index.vue`) is the reference for list-filter placem
 
 ### Filter button
 
-- The control is an icon button: **`icon`**, **`variant="outlined"`**, **`density="comfortable"`**, icon **`mdi-filter-outline`** at size **20**. It is not a labeled **Filter** button.
+- The control is an icon button with global classes **`list-filter-btn`** (and **`list-filter-btn--active`** when open or active) defined in `assets/scss/components/_VMobile.scss`: **`icon`**, **`variant="outlined"`**, **`density="comfortable"`**, icon **`mdi-filter-outline`** at size **20**. It is not a labeled **Filter** button.
 - Idle border is `rgba(var(--v-theme-on-surface), 0.22)` and the icon is `rgba(var(--v-theme-on-surface), 0.7)`.
 - While the menu is open, or while any filter group is active, the border and icon use the primary color.
 - A floating **warning** badge shows how many filter groups are active. On Users that count is Status and/or Roles, at most 2. The badge is hidden when no group is active.
@@ -132,8 +132,8 @@ The Users list (`pages/users/index.vue`) is the reference for list-filter placem
 
 ### Filters panel
 
-- The panel is a **`v-card`** with **`rounded="lg"`**, **`elevation="8"`**, and **`min-width="280"`**. It has a 1px border `rgba(var(--v-theme-on-surface), 0.08)`. The outer card has no padding utility.
-- The header row uses **`px-4 pt-4 pb-2`**: title **Filters** (`text-subtitle-1 font-weight-bold`) on the left, **Reset** on the right. There is no primary title bar and no **Apply** footer.
+- The panel is a **`v-card`** with global class **`list-filter-panel`**, **`rounded="lg"`**, **`elevation="8"`**, and **`min-width="280"`**. It has a 1px border `rgba(var(--v-theme-on-surface), 0.08)`. The outer card has no padding utility.
+- The header row uses **`px-4 pt-4 pb-2`**: title **Filters** (`text-subtitle-1 font-weight-bold`) on the left, **Reset** (`list-filter-reset`) on the right. There is no primary title bar and no **Apply** footer.
 - **Reset** is a native text button: no border, transparent background, error color, `0.875rem`, weight **600**, padding **0**. Hover underlines the label. **Reset** clears every filter group, returns to page 1, and reloads the list.
 - Field content uses **`px-4 pb-4`**. Each field label sits above its select (`text-body-2 font-weight-medium mb-1`). This label-above-select layout is only for the filter panel; create and update forms keep the outlined floating label.
 - Each select is outlined, compact, **`rounded="lg"`**, **`hide-details`**, **`clearable`**, and uses placeholder **All**. A change applies immediately, returns to page 1, and reloads the list. Do not keep draft filter values behind an Apply button.
