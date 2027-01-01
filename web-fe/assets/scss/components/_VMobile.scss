@@ -75,7 +75,7 @@
     max-width: none;
   }
 
-  .list-toolbar:has(.users-filter-btn, .blog-filter-btn, .comment-filter-btn) .list-search-field {
+  .list-toolbar:has(.list-filter-btn) .list-search-field {
     flex: 1 1 auto;
     width: auto;
     max-width: none;
@@ -168,4 +168,32 @@
     max-width: 100% !important;
     margin-top: 0 !important;
   }
+}
+
+.list-filter-btn {
+  border-color: rgba(var(--v-theme-on-surface), 0.22) !important;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.list-filter-btn--active {
+  border-color: rgb(var(--v-theme-primary)) !important;
+  color: rgb(var(--v-theme-primary));
+}
+
+.list-filter-panel {
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+
+.list-filter-reset {
+  border: 0;
+  background: transparent;
+  color: rgb(var(--v-theme-error));
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.list-filter-reset:hover {
+  text-decoration: underline;
 }
