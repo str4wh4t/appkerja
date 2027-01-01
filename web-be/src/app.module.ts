@@ -46,7 +46,7 @@ import { BullModule } from '@nestjs/bullmq';
       expandVariables: true, // Support variable expansion di .env
       cache: true, // Cache config untuk performa lebih baik
     }),
-    // Throttler hanya dipakai mutation auth (login, refresh, ganti password).
+    // Default untuk route/mutation dengan guard, termasuk Google native.
     ThrottlerModule.forRootAsync({
       useFactory: () => {
         const limits = readAuthRateLimits();

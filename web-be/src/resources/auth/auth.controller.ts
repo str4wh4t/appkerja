@@ -2,16 +2,22 @@ import {
   Body,
   Controller,
   Get,
+  Header,
+  HttpCode,
   Logger,
   Param,
   Post,
   Query,
+  Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ConfigService } from '@nestjs/config';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { Public } from './decorators/index.js';
+import { AuthGoogleNativeBody } from './dto/auth-google-native.body.js';
 
 @Controller('auth')
 export class AuthController {
@@ -94,6 +100,38 @@ export class AuthController {
         error: err.message,
       });
     }
+  }
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Post('google/native')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async googleNative(
+    @Body() body: AuthGoogleNativeBody,
+    @Req() req: FastifyRequest,
+  ) {
+    const { user, ...session } = await this.authService.loginWithNativeGoogle(
+      body.idToken,
+      {
+        deviceType: 'mobile',
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      },
+    );
+    // Do not serialize the ORM entity: it contains the password hash and relations.
+    return {
+      ...session,
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        fullname: user.fullname,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
+      },
+    };
   }
 
   @Public()

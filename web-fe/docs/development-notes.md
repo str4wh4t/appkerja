@@ -40,6 +40,7 @@ Keputusan yang mengubah perilaku frontend dicatat di dokumen yang sesuai pada sa
   - `appName`
   - `appUrl`
 - Nilai berasal dari environment variable agar mudah beda antar environment.
+- Di Nuxt dev, `DEV_LOGIN_USERNAME` (username atau email) dan `DEV_LOGIN_PASSWORD` di `web-fe/.env` dapat mengisi awal form login. Ubah nilai lalu restart frontend dev agar konfigurasi terbaca kembali. Field tetap bisa diedit dan login tetap memerlukan klik **Sign In** atau Enter. Nilai ini terlihat oleh browser melalui config dev; gunakan hanya kredensial akun tes lokal. Prefill tidak tersedia di build production.
 
 ### D. UI/UX Pattern
 

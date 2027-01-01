@@ -1,5 +1,10 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { OAuth2Client } from 'google-auth-library';
 
 type GoogleTokenResponse = {
   access_token: string;
@@ -9,7 +14,7 @@ type GoogleTokenResponse = {
   scope?: string;
 };
 
-type GoogleUserInfo = {
+export type GoogleUserInfo = {
   sub: string;
   email: string;
   email_verified: boolean;
@@ -23,7 +28,63 @@ type GoogleUserInfo = {
 
 @Injectable()
 export class GoogleOauthService {
+  private readonly nativeClient = new OAuth2Client();
+
   constructor(private readonly configService: ConfigService) {}
+
+  async verifyNativeIdToken(idToken: string): Promise<GoogleUserInfo> {
+    const rawAudiences = this.configService.get<string>('app.google.nativeClientIds');
+    const audiences = (rawAudiences ?? '')
+      .split(',')
+      .map((clientId) => clientId.trim());
+    if (
+      audiences.some(
+        (clientId) => !/^[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(clientId),
+      )
+    ) {
+      throw new ServiceUnavailableException(
+        'Native Google sign-in is unavailable.',
+      );
+    }
+
+    try {
+      // The Google library checks the signature, issuer, audience and token times.
+      const ticket = await this.nativeClient.verifyIdToken({
+        idToken,
+        audience: audiences,
+      });
+      const claims = ticket.getPayload();
+      if (
+        !claims ||
+        typeof claims.sub !== 'string' ||
+        !claims.sub.trim() ||
+        claims.sub.length > 255 ||
+        typeof claims.email !== 'string' ||
+        claims.email.length > 255 ||
+        claims.email !== claims.email.trim() ||
+        !/^[^\s@]+@[^\s@]+$/.test(claims.email) ||
+        claims.email_verified !== true ||
+        // Do not accept an expired token even within the library's clock skew.
+        !Number.isFinite(claims.exp) ||
+        claims.exp <= Date.now() / 1000
+      ) {
+        throw new UnauthorizedException();
+      }
+
+      return {
+        sub: claims.sub,
+        email: claims.email,
+        email_verified: true,
+        hd: claims.hd,
+        given_name: claims.given_name,
+        family_name: claims.family_name,
+        picture: claims.picture,
+      };
+    } catch {
+      // Google library errors can contain the token or decoded claims.
+      throw new UnauthorizedException('Invalid Google ID token.');
+    }
+  }
 
   getAuthUrl(state?: string): string {
     const clientId = this.configService.get<string>('app.google.clientId');

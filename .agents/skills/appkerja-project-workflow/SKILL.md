@@ -75,7 +75,7 @@ Read `web-site/README.md` before changing the Astro website. It is the current s
 
 The monorepo also contains `mobile` and `desktop`. Inspect their README, manifests, and current implementation before assuming their stack or maturity. Apply a shared-contract change there only if the channel actually consumes that contract or the user asks for parity; do not invent unfinished channel architecture.
 
-Read `mobile/README.md` for the agreed Kotlin Multiplatform direction: shared Compose UI for Android and iOS, feature-oriented MVVM, native Google Sign-In, and the existing backend onboarding and password-reset flows. Keep the distinction between the planned mobile app and currently available backend contracts.
+Read `mobile/README.md` before changing the Kotlin Multiplatform app. Keep Compose UI and feature-oriented MVVM in `shared`, Google Sign-In and secure session storage in platform entry points, and tenant/role decisions in `web-be`. Reuse backend onboarding and password-reset flows. Validate mobile GraphQL operations against the backend schema when changing their contract.
 
 ## Development and verification
 

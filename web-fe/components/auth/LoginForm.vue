@@ -12,8 +12,12 @@ const route = useRoute();
 const runtimeConfig = useRuntimeConfig();
 const loginFormRef = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
 const show1 = ref(false);
-const password = ref('');
-const username = ref('');
+const devLoginConfig = runtimeConfig.public as {
+  devLoginUsername?: string;
+  devLoginPassword?: string;
+};
+const password = ref(import.meta.dev ? (devLoginConfig.devLoginPassword ?? '') : '');
+const username = ref(import.meta.dev ? (devLoginConfig.devLoginUsername ?? '').trim() : '');
 const loginError = ref('');
 const isSsoProcessing = ref(false);
 const signingIn = ref(false);
@@ -167,10 +171,6 @@ const handleSsoCallback = async () => {
 };
 
 onMounted(async () => {
-  if (import.meta.dev) {
-    username.value = 'superadmin@local.com';
-    password.value = 'superadmin123';
-  }
   await handleSsoCallback();
 });
 </script>

@@ -26,6 +26,15 @@ export default defineNuxtConfig({
   // Modules
   modules: ["@pinia/nuxt"],
 
+  $development: {
+    runtimeConfig: {
+      public: {
+        devLoginUsername: process.env.DEV_LOGIN_USERNAME || "",
+        devLoginPassword: process.env.DEV_LOGIN_PASSWORD || "",
+      },
+    },
+  },
+
   runtimeConfig: {
     public: {
       graphqlEndpoint: "",
