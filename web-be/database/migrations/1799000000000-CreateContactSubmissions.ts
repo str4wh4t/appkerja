@@ -1,24 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class ContactSubmissionsPublicContactBlogPageNav1799000000000
-  implements MigrationInterface
-{
-  name = 'ContactSubmissionsPublicContactBlogPageNav1799000000000';
+export class CreateContactSubmissions1799000000000 implements MigrationInterface {
+  name = 'CreateContactSubmissions1799000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`
-      ALTER TABLE "public"."tenants"
-        ADD COLUMN IF NOT EXISTS "publicContactPhone" varchar(50),
-        ADD COLUMN IF NOT EXISTS "publicContactEmail" varchar(255),
-        ADD COLUMN IF NOT EXISTS "publicContactAddress" varchar(500)
-    `);
-
-    await queryRunner.query(`
-      ALTER TABLE "public"."blog_pages"
-        ADD COLUMN IF NOT EXISTS "showInNavigation" boolean NOT NULL DEFAULT false,
-        ADD COLUMN IF NOT EXISTS "navigationOrder" int NOT NULL DEFAULT 0
-    `);
-
     await queryRunner.query(`
       CREATE TABLE "public"."contact_submissions" (
         "id" uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -48,16 +33,5 @@ export class ContactSubmissionsPublicContactBlogPageNav1799000000000
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP TABLE IF EXISTS "public"."contact_submissions"`);
-    await queryRunner.query(`
-      ALTER TABLE "public"."blog_pages"
-        DROP COLUMN IF EXISTS "navigationOrder",
-        DROP COLUMN IF EXISTS "showInNavigation"
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "public"."tenants"
-        DROP COLUMN IF EXISTS "publicContactAddress",
-        DROP COLUMN IF EXISTS "publicContactEmail",
-        DROP COLUMN IF EXISTS "publicContactPhone"
-    `);
   }
 }
