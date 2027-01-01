@@ -15,6 +15,7 @@ import { User } from '../users/entities/user.entity.js';
 import { SUPERADMIN_ROLE_CODE } from '../roles/entities/role.entity.js';
 import * as bcrypt from 'bcrypt';
 import { GoogleOauthService } from './services/index.js';
+import type { GoogleUserInfo } from './services/google-oauth.service.js';
 import { Tenant } from '../tenants/entities/tenant.entity.js';
 import { UserTenant } from '../tenants/entities/user-tenant.entity.js';
 import { UserRole } from '../user-roles/entities/user-role.entity.js';
@@ -815,6 +816,35 @@ export class AuthService {
     const userInfo = await this.googleOauthService.getUserInfo(
       token.access_token,
     );
+    return this.syncGoogleLogin(userInfo, tenant);
+  }
+
+  async loginWithNativeGoogle(idToken: string, clientMeta?: AuthClientMeta) {
+    const userInfo = await this.googleOauthService.verifyNativeIdToken(idToken);
+    const tenant = await this.resolveTenantForGoogleFlow();
+    const { user, sessionTenantId } = await this.syncGoogleLogin(
+      userInfo,
+      tenant,
+    );
+    return this.issueGoogleSession(user, sessionTenantId, clientMeta);
+  }
+
+  private assertGoogleLoginStatus(
+    user: User,
+    needsGoogleOnboarding: boolean,
+  ): void {
+    if (
+      user.status?.code !== 'active' &&
+      !(user.status?.code === 'inactive' && needsGoogleOnboarding)
+    ) {
+      throw new UnauthorizedException('User account is not active');
+    }
+  }
+
+  private async syncGoogleLogin(
+    userInfo: GoogleUserInfo,
+    tenant: Tenant,
+  ): Promise<GoogleCallbackResult> {
     const emailDomain = userInfo.email.toLowerCase().split('@')[1] || '';
     const trustedGoogleEmail =
       userInfo.email_verified === true &&
@@ -832,24 +862,20 @@ export class AuthService {
     });
     const user = synced.user;
 
+    this.assertGoogleLoginStatus(user, this.canContinueGoogleOnboarding(user));
+
+    if (synced.created) {
+      // Provision on creation even if the user still needs to verify email.
+      // A later sign-in is an existing account and cannot add a guest role.
+      await this.ensureUserTenantMembership(user.id, tenant.id);
+      await this.ensureGuestRoleAssignment(user.id, tenant.id);
+    }
+
     if (!trustedGoogleEmail && !user.isEmailVerified) {
       await this.emailService.requestVerification(user.id);
       throw new UnauthorizedException(
         'Verify your email using the link sent to your address before signing in.',
       );
-    }
-
-    const needsGoogleOnboarding = this.canContinueGoogleOnboarding(user);
-    if (
-      user.status?.code !== 'active' &&
-      !(user.status?.code === 'inactive' && needsGoogleOnboarding)
-    ) {
-      throw new UnauthorizedException('User account is not active');
-    }
-
-    if (synced.created) {
-      await this.ensureUserTenantMembership(user.id, tenant.id);
-      await this.ensureGuestRoleAssignment(user.id, tenant.id);
     }
 
     return {
@@ -876,33 +902,30 @@ export class AuthService {
       if (!user) {
         throw new UnauthorizedException('User tidak ditemukan.');
       }
-      const needsGoogleOnboarding = this.canContinueGoogleOnboarding(user);
-      if (
-        user.status?.code !== 'active' &&
-        !(user.status?.code === 'inactive' && needsGoogleOnboarding)
-      ) {
-        throw new UnauthorizedException('User account is not active');
-      }
-      const sessionTenantId = payload.tenantId?.trim() || null;
-      if (needsGoogleOnboarding) {
-        return {
-          ...(await this.login(user, {
-            ...(sessionTenantId ? { activeTenantId: sessionTenantId } : {}),
-            purpose: 'google_onboarding',
-          })),
-          token_purpose: 'google_onboarding' as const,
-        };
-      }
-      return {
-        ...(await this.login(user, {
-          ...(sessionTenantId ? { activeTenantId: sessionTenantId } : {}),
-        })),
-        token_purpose: null as string | null,
-      };
+      return await this.issueGoogleSession(user, payload.tenantId);
     } catch (error) {
       this.logAuthFailure('Google login exchange failed', error);
       throw error;
     }
+  }
+
+  private async issueGoogleSession(
+    user: User,
+    tenantId: string | null,
+    clientMeta?: AuthClientMeta,
+  ) {
+    const needsGoogleOnboarding = this.canContinueGoogleOnboarding(user);
+    this.assertGoogleLoginStatus(user, needsGoogleOnboarding);
+    const sessionTenantId = tenantId?.trim();
+    const purpose = needsGoogleOnboarding ? ('google_onboarding' as const) : null;
+    return {
+      ...(await this.login(user, {
+        ...(sessionTenantId ? { activeTenantId: sessionTenantId } : {}),
+        ...(purpose ? { purpose } : {}),
+        ...(clientMeta ? { clientMeta } : {}),
+      })),
+      token_purpose: purpose,
+    };
   }
 
   /**
