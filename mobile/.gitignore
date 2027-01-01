@@ -1,3 +1,4 @@
+.DS_Store
 # Gradle, Kotlin, and Android local state
 .gradle/
 .kotlin/
