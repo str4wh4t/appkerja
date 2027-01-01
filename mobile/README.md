@@ -44,3 +44,4 @@ Di tab **Home**, panel ringkas menampilkan avatar inisial pengguna, nama, role a
 Operasi bersama ada di `shared/src/commonMain/graphql`. `schema.graphqls` adalah subset skema backend untuk operasi tersebut; saat kontrak berubah, validasi operasi terhadap `web-be/src/schema.gql` dan perbarui subsetnya.
 
 Rujukan: [struktur proyek KMP](https://kotlinlang.org/docs/multiplatform/multiplatform-project-recommended-structure.html), [ViewModel bersama](https://kotlinlang.org/docs/multiplatform/compose-viewmodel.html), dan [kontrak Google SSO backend](../web-be/docs/GOOGLE-SSO-TENANT-LOGIN.md).
+
