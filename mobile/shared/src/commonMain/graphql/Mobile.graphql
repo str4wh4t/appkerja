@@ -1,0 +1,187 @@
+mutation Login($input: AuthLoginInput!) {
+  authLogin(authLoginInput: $input) { ...FullSession }
+}
+
+mutation Refresh($input: AuthRefreshTokenInput!) {
+  authRefreshToken(authRefreshTokenInput: $input) { access_token refresh_token sessionId }
+}
+
+mutation RequestReset($input: AuthEmailInput!) {
+  authRequestPasswordReset(authEmailInput: $input)
+}
+
+mutation CompleteProfile($input: AuthCompleteSsoOnboardingInput!) {
+  authCompleteSsoOnboarding(authCompleteSsoOnboardingInput: $input) { ...FullSession }
+}
+
+mutation RevokeSession($input: AuthRevokeSessionInput!) {
+  authRevokeSession(authRevokeSessionInput: $input)
+}
+
+query Profile {
+  usersMe {
+    id
+    username
+    email
+    firstName
+    lastName
+    fullname
+    phone
+    authorProfileUrl
+    authorBio
+    authorInstagramHandle
+    authorXHandle
+    authorFacebookHandle
+    authorYouTubeHandle
+    authorTikTokHandle
+    activeRoleCode
+    activeTenantId
+    activeUnitId
+    needsGoogleProfileCompletion
+    roles {
+      code
+      name
+      permissions { code }
+      unitScopes { unitId label }
+    }
+  }
+}
+
+mutation SetActiveRole($input: AuthSetActiveRoleInput!) {
+  authSetActiveRole(authSetActiveRoleInput: $input) { ...FullSession }
+}
+
+query ActiveAndMyTenants {
+  authActiveTenant { id code name }
+  authMyTenants { id code name }
+}
+
+mutation SetActiveTenant($input: AuthSetActiveTenantInput!) {
+  authSetActiveTenant(authSetActiveTenantInput: $input) { ...FullSession }
+}
+
+mutation ImpersonateUser($targetUserId: String!) {
+  usersImpersonate(targetUserId: $targetUserId) { ...FullSession }
+}
+
+mutation ExitImpersonateUser {
+  usersExitImpersonate { ...FullSession }
+}
+
+query Users($pagination: UserPaginationInput) {
+  usersFindAllPaginated(paginationInput: $pagination) {
+    data {
+      id
+      username
+      email
+      fullname
+      isEmailVerified
+      status { name }
+      roles { id name code }
+    }
+    total
+    page
+    limit
+    totalPages
+    hasNextPage
+  }
+}
+
+query UserDetail($id: ID!, $isDeleted: Boolean = false) {
+  usersFindOne(id: $id, isDeleted: $isDeleted) {
+    id
+    username
+    email
+    firstName
+    lastName
+    fullname
+    phone
+    isEmailVerified
+    lastLoginAt
+    authorProfileUrl
+    authorBio
+    authorInstagramHandle
+    authorXHandle
+    authorFacebookHandle
+    authorYouTubeHandle
+    authorTikTokHandle
+    status { id code name }
+    roles { id code name }
+  }
+}
+
+query UserFormOptions {
+  rolesFindAll { id code name }
+  usersStatusesFindAll { id code name }
+}
+
+mutation CreateUser($input: UserCreateInput!) {
+  usersCreate(userCreateInput: $input) { id }
+}
+
+mutation UpdateUser($id: ID!, $input: UserUpdateInput!) {
+  usersUpdate(id: $id, userUpdateInput: $input) { id }
+}
+
+mutation DeleteUser($id: ID!) {
+  usersDelete(id: $id)
+}
+
+mutation RestoreUser($id: ID!) {
+  usersRestore(id: $id) { id }
+}
+
+mutation ForceDeleteUser($id: ID!) {
+  usersForceDelete(id: $id)
+}
+
+query Tenants($isDeleted: Boolean = false) {
+  tenantsFindAll(isDeleted: $isDeleted) {
+    id
+    code
+    name
+    description
+    siteName
+    publicContactEmail
+    publicContactPhone
+  }
+}
+
+mutation UpdateProfile($input: UsersOwnUpdateProfileInput!) {
+  usersOwnUpdateProfile(usersOwnUpdateProfileInput: $input) {
+    id
+    firstName
+    lastName
+    fullname
+    phone
+    authorProfileUrl
+    authorBio
+    authorInstagramHandle
+    authorXHandle
+    authorFacebookHandle
+    authorYouTubeHandle
+    authorTikTokHandle
+  }
+}
+
+query Inbox($pagination: MessageThreadPaginationInput!) {
+  messagesFindAllPaginated(paginationInput: $pagination) {
+    data { id subject preview unreadCount counterpart { username fullname } }
+    hasNextPage
+  }
+}
+
+query Dashboard($pagination: NotificationFindAllPaginationInput!) {
+  notificationsCountUnread
+  notificationsFindAllPaginated(paginationInput: $pagination) { data { id title body readAt } hasNextPage }
+}
+
+mutation ReadNotification($id: ID!) {
+  notificationsMarkAsRead(id: $id) { id readAt }
+}
+
+fragment FullSession on LoginResponse {
+  access_token
+  refresh_token
+  sessionId
+}

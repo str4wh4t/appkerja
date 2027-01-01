@@ -1,0 +1,186 @@
+# Client subset of web-be/src/schema.gql. Keep field signatures identical.
+scalar DateTime
+
+input AuthLoginInput { usernameOrEmail: String!, password: String! }
+input AuthRefreshTokenInput { refresh_token: String! }
+input AuthEmailInput { email: String! }
+input AuthCompleteSsoOnboardingInput {
+  firstName: String!
+  lastName: String
+  username: String!
+  phone: String!
+}
+input AuthRevokeSessionInput { sessionId: String! }
+input AuthSetActiveRoleInput { activeRoleCode: String!, activeUnitId: ID }
+input AuthSetActiveTenantInput { activeTenantId: ID! }
+input UsersOwnUpdateProfileInput {
+  firstName: String!
+  lastName: String
+  phone: String!
+  authorProfileUrl: String
+  authorBio: String
+  authorInstagramHandle: String
+  authorXHandle: String
+  authorFacebookHandle: String
+  authorYouTubeHandle: String
+  authorTikTokHandle: String
+}
+input UserCreateInput {
+  username: String!
+  email: String!
+  firstName: String!
+  lastName: String
+  phone: String!
+  statusId: Float = 1
+  roleIds: [Float!]
+  authorProfileUrl: String
+  authorBio: String
+  authorInstagramHandle: String
+  authorXHandle: String
+  authorFacebookHandle: String
+  authorYouTubeHandle: String
+  authorTikTokHandle: String
+}
+input UserUpdateInput {
+  username: String
+  email: String
+  firstName: String
+  lastName: String
+  phone: String
+  statusId: Float = 1
+  roleIds: [Float!]
+  authorProfileUrl: String
+  authorBio: String
+  authorInstagramHandle: String
+  authorXHandle: String
+  authorFacebookHandle: String
+  authorYouTubeHandle: String
+  authorTikTokHandle: String
+}
+input UserPaginationInput {
+  descending: Boolean = true
+  isDeleted: Boolean = false
+  limit: Int = 10
+  page: Int = 1
+  roleIds: [Int!]
+  search: String
+  sortBy: String = "createdAt"
+  userStatusIds: [Int!]
+}
+input MessageThreadPaginationInput { page: Int = 1, limit: Int = 10 }
+input NotificationFindAllPaginationInput {
+  limit: Int = 10
+  page: Int = 1
+  unreadOnly: Boolean = false
+}
+
+type LoginResponse {
+  access_token: String!
+  refresh_token: String!
+  activeRoleCode: String
+  activeTenantId: String
+  activeUnitId: String
+  sessionId: String
+}
+type RefreshTokenResponse {
+  access_token: String!
+  refresh_token: String!
+  sessionId: String
+}
+type Permission {
+  code: String!
+}
+type RoleUnitScope {
+  label: String!
+  unitId: ID!
+}
+type Role {
+  id: Int!
+  code: String!
+  name: String!
+  permissions: [Permission!]
+  unitScopes: [RoleUnitScope!]
+}
+type UserStatus {
+  id: Int!
+  code: String!
+  name: String!
+}
+type User {
+  id: ID!
+  username: String!
+  email: String!
+  firstName: String
+  lastName: String
+  fullname: String
+  phone: String
+  authorProfileUrl: String
+  authorBio: String
+  authorInstagramHandle: String
+  authorXHandle: String
+  authorFacebookHandle: String
+  authorYouTubeHandle: String
+  authorTikTokHandle: String
+  activeRoleCode: String
+  activeTenantId: String
+  activeUnitId: String
+  isEmailVerified: Boolean!
+  needsGoogleProfileCompletion: Boolean!
+  lastLoginAt: DateTime
+  roles: [Role!]!
+  status: UserStatus!
+}
+type Tenant {
+  id: ID!
+  code: String!
+  name: String!
+  description: String
+  siteName: String
+  publicContactEmail: String
+  publicContactPhone: String
+}
+type UserPaginationResponse {
+  data: [User!]!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+type Notification { id: ID!, title: String!, body: String, readAt: DateTime }
+type NotificationPaginationResponse { data: [Notification!]!, hasNextPage: Boolean! }
+type MessageParty { username: String!, fullname: String }
+type MessageThreadListItem { id: ID!, subject: String!, preview: String, unreadCount: Int!, counterpart: MessageParty! }
+type MessageThreadPaginationResponse { data: [MessageThreadListItem!]!, hasNextPage: Boolean! }
+type Query {
+  usersMe: User
+  authActiveTenant: Tenant
+  authMyTenants: [Tenant!]!
+  usersFindAllPaginated(paginationInput: UserPaginationInput): UserPaginationResponse!
+  usersFindOne(email: String, id: ID, isDeleted: Boolean = false): User
+  rolesFindAll: [Role!]!
+  usersStatusesFindAll: [UserStatus!]!
+  tenantsFindAll(isDeleted: Boolean = false): [Tenant!]!
+  messagesFindAllPaginated(paginationInput: MessageThreadPaginationInput): MessageThreadPaginationResponse!
+  notificationsCountUnread: Int!
+  notificationsFindAllPaginated(paginationInput: NotificationFindAllPaginationInput): NotificationPaginationResponse!
+}
+type Mutation {
+  authLogin(authLoginInput: AuthLoginInput!): LoginResponse!
+  authRefreshToken(authRefreshTokenInput: AuthRefreshTokenInput!): RefreshTokenResponse!
+  authRequestPasswordReset(authEmailInput: AuthEmailInput!): Boolean!
+  authCompleteSsoOnboarding(authCompleteSsoOnboardingInput: AuthCompleteSsoOnboardingInput!): LoginResponse!
+  authRevokeSession(authRevokeSessionInput: AuthRevokeSessionInput!): Boolean!
+  authSetActiveRole(authSetActiveRoleInput: AuthSetActiveRoleInput!): LoginResponse!
+  authSetActiveTenant(authSetActiveTenantInput: AuthSetActiveTenantInput!): LoginResponse!
+  usersImpersonate(targetUserId: String!): LoginResponse!
+  usersExitImpersonate: LoginResponse!
+  notificationsMarkAsRead(id: ID!): Notification!
+  usersOwnUpdateProfile(usersOwnUpdateProfileInput: UsersOwnUpdateProfileInput!): User
+  usersCreate(userCreateInput: UserCreateInput!): User!
+  usersUpdate(id: ID!, userUpdateInput: UserUpdateInput!): User
+  usersDelete(id: ID!): Boolean!
+  usersRestore(id: ID!): User
+  usersForceDelete(id: ID!): Boolean!
+}
