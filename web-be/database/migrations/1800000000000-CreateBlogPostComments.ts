@@ -1,14 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class BlogPostComments1800000000000 implements MigrationInterface {
-  name = 'BlogPostComments1800000000000';
+export class CreateBlogPostComments1800000000000 implements MigrationInterface {
+  name = 'CreateBlogPostComments1800000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`
-      ALTER TABLE "public"."blog_posts"
-        ADD COLUMN IF NOT EXISTS "commentsEnabled" boolean NOT NULL DEFAULT true
-    `);
-
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "public"."blog_post_comments" (
         "id" uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -56,9 +51,5 @@ export class BlogPostComments1800000000000 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP TABLE IF EXISTS "public"."blog_post_comments"`);
-    await queryRunner.query(`
-      ALTER TABLE "public"."blog_posts"
-        DROP COLUMN IF EXISTS "commentsEnabled"
-    `);
   }
 }
