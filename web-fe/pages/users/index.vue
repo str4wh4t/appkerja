@@ -527,9 +527,9 @@ onBeforeUnmount(() => {
                       icon
                       variant="outlined"
                       density="comfortable"
-                      class="users-filter-btn"
+                      class="list-filter-btn"
                       :class="{
-                        'users-filter-btn--active': isActive || activeFilterCount > 0,
+                        'list-filter-btn--active': isActive || activeFilterCount > 0,
                       }"
                     >
                       <v-badge
@@ -543,10 +543,10 @@ onBeforeUnmount(() => {
                       <v-icon v-else size="20">mdi-filter-outline</v-icon>
                     </v-btn>
                   </template>
-                  <v-card class="users-filter-panel" rounded="lg" elevation="8" min-width="280">
+                  <v-card class="list-filter-panel" rounded="lg" elevation="8" min-width="280">
                     <div class="d-flex align-center justify-space-between px-4 pt-4 pb-2">
                       <span class="text-subtitle-1 font-weight-bold">Filters</span>
-                      <button type="button" class="users-filter-reset" @click="resetFilters">
+                      <button type="button" class="list-filter-reset" @click="resetFilters">
                         Reset
                       </button>
                     </div>
@@ -794,34 +794,3 @@ onBeforeUnmount(() => {
     </v-col>
   </v-row>
 </template>
-
-<style scoped>
-
-.users-filter-btn {
-  border-color: rgba(var(--v-theme-on-surface), 0.22) !important;
-  color: rgba(var(--v-theme-on-surface), 0.7);
-}
-
-.users-filter-btn--active {
-  border-color: rgb(var(--v-theme-primary)) !important;
-  color: rgb(var(--v-theme-primary));
-}
-
-.users-filter-panel {
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-}
-
-.users-filter-reset {
-  border: 0;
-  background: transparent;
-  color: rgb(var(--v-theme-error));
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-}
-
-.users-filter-reset:hover {
-  text-decoration: underline;
-}
-</style>
