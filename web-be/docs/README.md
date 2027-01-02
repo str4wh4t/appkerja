@@ -44,10 +44,10 @@ Validasi input dan aturan bisnis ditegakkan di backend untuk setiap jalur API, t
    ```env
    DB_HOST=localhost
    DB_PORT=5432
-   APP_SLUG=appkerja
-   DB_USERNAME=appkerja_user
+   APP_SLUG=blackpearl
+   DB_USERNAME=blackpearl_user
    DB_PASSWORD=your_password
-   DB_NAME=appkerja
+   DB_NAME=blackpearl
    ```
 
 3. **Install dependencies (jika belum):**
@@ -185,14 +185,14 @@ Format: `[timestamp]-[MigrationName].ts` — contoh: `1738569600000-CreateUsersT
 ### Migration di Docker
 
 ```bash
-docker exec -it appkerja-be-app sh
+docker exec -it blackpearl-be-app sh
 npm run migration:run
 ```
 
 Atau:
 
 ```bash
-docker exec -it appkerja-be-app npm run migration:run
+docker exec -it blackpearl-be-app npm run migration:run
 ```
 
 ### Troubleshooting
@@ -261,7 +261,7 @@ Urutan: user statuses harus ada sebelum users (foreign key / referensi status).
 ### Seeder di Docker
 
 ```bash
-docker exec -it appkerja-be-app npm run seed -- user-statuses
+docker exec -it blackpearl-be-app npm run seed -- user-statuses
 ```
 
 ### Troubleshooting
@@ -290,35 +290,35 @@ await seedUserStatuses();
 - Object storage berjalan (container bersama `minio-container` di network `app-bridge`, port API `9000`, konsol `9001`)
 - Dari container aplikasi, `S3_ENDPOINT=http://minio-container:9000`. Dari proses backend di Mac, `S3_ENDPOINT=http://localhost:9000`
 - `S3_PUBLIC_ENDPOINT=http://localhost:9000` karena URL itu dibuka browser
-- `APP_SLUG` mengatur nama Compose `${APP_SLUG}-be` dan container `${APP_SLUG}-be-redis`, `${APP_SLUG}-be-app`, `${APP_SLUG}-be-app-dev`. Jika kosong, Compose memakai `appkerja`
-- Bucket mengikuti slug project: `${APP_SLUG}-documents` (privat) dan `${APP_SLUG}-public-documents` (publik). Starter ini memakai `appkerja-documents` dan `appkerja-public-documents`
+- `APP_SLUG` mengatur nama Compose `${APP_SLUG}-be` dan container `${APP_SLUG}-be-redis`, `${APP_SLUG}-be-app`, `${APP_SLUG}-be-app-dev`. Jika kosong, Compose memakai `blackpearl`
+- Bucket mengikuti slug project: `${APP_SLUG}-documents` (privat) dan `${APP_SLUG}-public-documents` (publik). Starter ini memakai `blackpearl-documents` dan `blackpearl-public-documents`
 
 ### Environment (contoh)
 
 ```env
-APP_SLUG=appkerja
+APP_SLUG=blackpearl
 DB_HOST=postgres-container
 DB_PORT=5432
-DB_USERNAME=appkerja_user
+DB_USERNAME=blackpearl_user
 DB_PASSWORD=your_password
-DB_NAME=appkerja
+DB_NAME=blackpearl
 
 S3_ENDPOINT=http://minio-container:9000
 S3_PUBLIC_ENDPOINT=http://localhost:9000
 S3_ACCESS_KEY=minioadmin
 S3_SECRET_KEY=your_minio_password
-S3_BUCKET=appkerja-documents
-S3_PUBLIC_BUCKET=appkerja-public-documents
+S3_BUCKET=blackpearl-documents
+S3_PUBLIC_BUCKET=blackpearl-public-documents
 # URL permanen/CDN untuk aset publik; wajib untuk website statis agar URL tidak kedaluwarsa.
-S3_PUBLIC_ASSET_BASE_URL=http://localhost:9000/appkerja-public-documents
+S3_PUBLIC_ASSET_BASE_URL=http://localhost:9000/blackpearl-public-documents
 S3_REGION=us-east-1
 # Production website: tambahkan origin situs ke CORS (development mengizinkan semua origin).
 # CORS_ORIGIN=http://localhost:8090,https://your-site.example
 ```
 
-`S3_PUBLIC_ASSET_BASE_URL` harus menunjuk ke root URL bucket `S3_PUBLIC_BUCKET` yang dapat dibaca publik, termasuk nama bucket. Untuk konfigurasi lokal di atas nilainya `http://localhost:9000/appkerja-public-documents`; production memakai root CDN/bucket, misalnya `https://cdn.example.com/appkerja-public-documents`. Backend menambahkan object key ke URL tersebut untuk aset publik (termasuk logo, favicon, dan rendisi blog/page); bucket privat tetap memakai presigned URL. Jika variabel ini kosong, semua URL S3 tetap menggunakan presigned URL sesuai TTL `S3_PRESIGNED_EXPIRES_IN_SECONDS`.
+`S3_PUBLIC_ASSET_BASE_URL` harus menunjuk ke root URL bucket `S3_PUBLIC_BUCKET` yang dapat dibaca publik, termasuk nama bucket. Untuk konfigurasi lokal di atas nilainya `http://localhost:9000/blackpearl-public-documents`; production memakai root CDN/bucket, misalnya `https://cdn.example.com/blackpearl-public-documents`. Backend menambahkan object key ke URL tersebut untuk aset publik (termasuk logo, favicon, dan rendisi blog/page); bucket privat tetap memakai presigned URL. Jika variabel ini kosong, semua URL S3 tetap menggunakan presigned URL sesuai TTL `S3_PRESIGNED_EXPIRES_IN_SECONDS`.
 
-Bucket `appkerja-public-documents` juga perlu kebijakan anonymous download agar URL tersebut dapat dibaca browser. Saat `UPLOAD_DISK=s3` dan `NODE_ENV=development`, proses backend mencoba membuat bucket yang belum ada serta menerapkan kebijakan baca publik hanya pada bucket publik (setara `mc anonymous set download`). Jika MinIO belum siap, startup tetap lanjut dan peringatan dicatat di log. Di production, tetap konfigurasi bucket/CDN secara eksplisit; jangan terapkan kebijakan anonymous ke `appkerja-documents`. Perubahan `S3_PUBLIC_ASSET_BASE_URL` perlu dimuat ulang oleh proses BE.
+Bucket `blackpearl-public-documents` juga perlu kebijakan anonymous download agar URL tersebut dapat dibaca browser. Saat `UPLOAD_DISK=s3` dan `NODE_ENV=development`, proses backend mencoba membuat bucket yang belum ada serta menerapkan kebijakan baca publik hanya pada bucket publik (setara `mc anonymous set download`). Jika MinIO belum siap, startup tetap lanjut dan peringatan dicatat di log. Di production, tetap konfigurasi bucket/CDN secara eksplisit; jangan terapkan kebijakan anonymous ke `blackpearl-documents`. Perubahan `S3_PUBLIC_ASSET_BASE_URL` perlu dimuat ulang oleh proses BE.
 
 Compose memakai **profiles** untuk memisahkan dev dan production.
 
@@ -353,13 +353,13 @@ docker compose --profile dev --profile prod up -d
 ### Verifikasi koneksi
 
 ```bash
-docker ps | grep appkerja-be
+docker ps | grep blackpearl-be
 docker compose --profile dev ps
 docker compose --profile prod ps
 docker compose --profile prod logs | grep -i "database\|postgres\|connection"
 docker compose --profile dev logs | grep -i "database\|postgres\|connection"
-docker exec -it appkerja-be-app ping postgres-container
-docker exec -it appkerja-be-app-dev ping postgres-container
+docker exec -it blackpearl-be-app ping postgres-container
+docker exec -it blackpearl-be-app-dev ping postgres-container
 ```
 
 ### Troubleshooting
@@ -391,8 +391,8 @@ docker compose --profile dev --profile prod down -v
 ### Health check
 
 ```bash
-docker inspect appkerja-be-app --format='{{.State.Health.Status}}'
-docker inspect appkerja-be-app-dev --format='{{.State.Health.Status}}'
+docker inspect blackpearl-be-app --format='{{.State.Health.Status}}'
+docker inspect blackpearl-be-app-dev --format='{{.State.Health.Status}}'
 ```
 
 ---
@@ -467,7 +467,7 @@ docker compose --profile dev up -d app-dev -e RUN_SEEDERS=false
 ### Troubleshooting entrypoint
 
 - **Timeout DB**: naikkan `DB_MAX_RETRIES` / `DB_RETRY_INTERVAL`
-- **Migration gagal**: cek koneksi, file migration, `docker compose logs app`, manual: `docker exec -it appkerja-be-app npm run migration:run`
+- **Migration gagal**: cek koneksi, file migration, `docker compose logs app`, manual: `docker exec -it blackpearl-be-app npm run migration:run`
 - **Seeder gagal**: `docker compose logs app | grep -i seeder`
 - **Debug tanpa entrypoint**: `docker run --entrypoint /bin/sh …`
 

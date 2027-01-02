@@ -25,9 +25,9 @@ definePageMeta({
 });
 
 const router = useRouter();
-const USERS_LIST_STATE_KEY = "appkerja:users-list";
-const USERS_LIST_PENDING_KEY = "appkerja:users-list-pending";
-const USERS_LIST_NOTICE_KEY = "appkerja:users-notice";
+const USERS_LIST_STATE_KEY = "blackpearl:users-list";
+const USERS_LIST_PENDING_KEY = "blackpearl:users-list-pending";
+const USERS_LIST_NOTICE_KEY = "blackpearl:users-notice";
 
 type UserRow = {
   id?: string;

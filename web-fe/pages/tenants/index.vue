@@ -41,9 +41,9 @@ const deleteDialog = ref(false);
 const forceDeleteDialog = ref(false);
 const selectedTenant = ref<TenantRow | null>(null);
 const router = useRouter();
-const TENANTS_LIST_STATE_KEY = "appkerja:tenants-list";
-const TENANTS_LIST_PENDING_KEY = "appkerja:tenants-list-pending";
-const TENANTS_LIST_NOTICE_KEY = "appkerja:tenants-notice";
+const TENANTS_LIST_STATE_KEY = "blackpearl:tenants-list";
+const TENANTS_LIST_PENDING_KEY = "blackpearl:tenants-list-pending";
+const TENANTS_LIST_NOTICE_KEY = "blackpearl:tenants-notice";
 const skipScopeReload = ref(false);
 
 const headers = ref([

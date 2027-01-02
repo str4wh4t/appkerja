@@ -13,7 +13,7 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
-const UNITS_LIST_PENDING_KEY = "appkerja:units-list-pending";
+const UNITS_LIST_PENDING_KEY = "blackpearl:units-list-pending";
 
 type UnitDetail = {
   code?: string;

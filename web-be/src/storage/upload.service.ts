@@ -569,7 +569,7 @@ export class UploadService {
       if (error instanceof BadRequestException) throw markErrorUploadStreamFullyConsumed(error);
       throw markErrorUploadStreamFullyConsumed(new BadRequestException('Logo must be a valid PNG image exactly 512x512 pixels.'));
     }
-    const tempPath = path.join(os.tmpdir(), `appkerja-tenant-brand-logo-${randomUUID()}.png`);
+    const tempPath = path.join(os.tmpdir(), `blackpearl-tenant-brand-logo-${randomUUID()}.png`);
     await fs.promises.writeFile(tempPath, buffer, { flag: 'wx', mode: 0o600 });
     return tempPath;
   }
@@ -627,7 +627,7 @@ export class UploadService {
       if (error instanceof BadRequestException) throw markErrorUploadStreamFullyConsumed(error);
       throw markErrorUploadStreamFullyConsumed(new BadRequestException('Logo horizontal must be a valid PNG image exactly 1200x300 pixels.'));
     }
-    const tempPath = path.join(os.tmpdir(), `appkerja-tenant-brand-logo-horizontal-${randomUUID()}.png`);
+    const tempPath = path.join(os.tmpdir(), `blackpearl-tenant-brand-logo-horizontal-${randomUUID()}.png`);
     await fs.promises.writeFile(tempPath, buffer, { flag: 'wx', mode: 0o600 });
     return tempPath;
   }
@@ -675,7 +675,7 @@ export class UploadService {
 
   async removeTemporaryTenantBrandLogo(tempPath: string): Promise<void> {
     const resolved = path.resolve(tempPath);
-    if (path.dirname(resolved) !== path.resolve(os.tmpdir()) || !/^appkerja-tenant-brand-logo(?:-horizontal)?-[0-9a-f-]+\.png$/i.test(path.basename(resolved))) return;
+    if (path.dirname(resolved) !== path.resolve(os.tmpdir()) || !/^blackpearl-tenant-brand-logo(?:-horizontal)?-[0-9a-f-]+\.png$/i.test(path.basename(resolved))) return;
     await fs.promises.unlink(resolved).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
     });

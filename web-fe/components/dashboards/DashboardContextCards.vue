@@ -12,7 +12,7 @@ const now = ref(new Date());
 const logoutLoading = ref(false);
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 
-const appName = computed(() => String(runtimeConfig.public.appName || "AppKerja"));
+const appName = computed(() => String(runtimeConfig.public.appName || "BlackPearl"));
 const appVersion = computed(() => {
   const version = String(runtimeConfig.public.appVersion || "").trim();
   if (!version) return "";

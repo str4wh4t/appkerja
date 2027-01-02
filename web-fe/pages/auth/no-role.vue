@@ -10,7 +10,7 @@ const router = useRouter();
 const config = useRuntimeConfig();
 const { logoutClient } = useClientAuthLogout();
 
-const appName = computed(() => String(config.public.appName || "AppKerja"));
+const appName = computed(() => String(config.public.appName || "BlackPearl"));
 const checking = ref(true);
 const backLoading = ref(false);
 

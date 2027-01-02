@@ -13,7 +13,7 @@ import {
   isSuperAdminPermissionSet,
 } from "@/services/graphql/user-permissions.service";
 
-const ROLES_LIST_NOTICE_KEY = "appkerja:roles-notice";
+const ROLES_LIST_NOTICE_KEY = "blackpearl:roles-notice";
 
 definePageMeta({
   middleware: ["auth"],
