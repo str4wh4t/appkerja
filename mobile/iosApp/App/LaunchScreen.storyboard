@@ -13,21 +13,16 @@
                         <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <stackView opaque="NO" axis="vertical" alignment="center" spacing="14" translatesAutoresizingMaskIntoConstraints="NO" id="launch-brand">
-                                <rect key="frame" x="121.5" y="357.5" width="150" height="137"/>
+                            <stackView opaque="NO" axis="vertical" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="launch-brand">
+                                <rect key="frame" x="154.5" y="384" width="84" height="84"/>
                                 <subviews>
-                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="appkerja_square.png" translatesAutoresizingMaskIntoConstraints="NO" id="launch-logo">
-                                        <rect key="frame" x="33" y="0" width="84" height="84"/>
+                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="blackpearl_square.png" translatesAutoresizingMaskIntoConstraints="NO" id="launch-logo">
+                                        <rect key="frame" x="0" y="0" width="84" height="84"/>
                                         <constraints>
                                             <constraint firstAttribute="width" constant="84" id="launch-logo-width"/>
                                             <constraint firstAttribute="height" constant="84" id="launch-logo-height"/>
                                         </constraints>
                                     </imageView>
-                                    <label opaque="NO" userInteractionEnabled="NO" text="AppKerja" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="launch-title">
-                                        <rect key="frame" x="0" y="98" width="150" height="39"/>
-                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="32"/>
-                                        <color key="textColor" red="0.9764705882" green="0.9843137255" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                    </label>
                                 </subviews>
                             </stackView>
                         </subviews>
@@ -43,6 +38,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="appkerja_square.png" width="512" height="512"/>
+        <image name="blackpearl_square.png" width="512" height="512"/>
     </resources>
 </document>

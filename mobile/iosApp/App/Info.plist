@@ -65,14 +65,14 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-#if APPKERJA_DEBUG
+#if BLACKPEARL_DEBUG
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Connect to the configured AppKerja development server.</string>
+	<string>Connect to the configured BlackPearl development server.</string>
 #endif
 </dict>
 </plist>

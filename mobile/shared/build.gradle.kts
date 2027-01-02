@@ -11,7 +11,7 @@ plugins {
 
 sentryKmp {
     autoInstall.apple.provider = AppleDependencyProvider.NONE
-    linker.xcodeprojPath = rootProject.file("iosApp/AppKerja.xcodeproj").absolutePath
+    linker.xcodeprojPath = rootProject.file("iosApp/BlackPearl.xcodeproj").absolutePath
 }
 
 kotlin {
@@ -52,7 +52,7 @@ kotlin {
 }
 
 android {
-    namespace = "id.app.mobile.shared"
+    namespace = "id.blackpearl.mobile.shared"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
@@ -65,8 +65,8 @@ android {
 }
 
 apollo {
-    service("appKerja") {
-        packageName.set("id.app.mobile.graphql")
+    service("blackPearl") {
+        packageName.set("id.blackpearl.mobile.graphql")
         srcDir("src/commonMain/graphql")
         schemaFile.set(file("src/commonMain/graphql/schema.graphqls"))
     }

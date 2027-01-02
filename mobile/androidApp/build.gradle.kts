@@ -9,14 +9,14 @@ plugins {
 // Project properties take precedence over environment variables.
 val appSlug = providers.gradleProperty("APP_SLUG")
     .orElse(providers.environmentVariable("APP_SLUG"))
-    .getOrElse("appkerja")
+    .getOrElse("blackpearl")
     .trim()
-    .ifEmpty { "appkerja" }
+    .ifEmpty { "blackpearl" }
 val appName = providers.gradleProperty("APP_NAME")
     .orElse(providers.environmentVariable("APP_NAME"))
-    .getOrElse("AppKerja")
+    .getOrElse("BlackPearl")
     .trim()
-    .ifEmpty { "AppKerja" }
+    .ifEmpty { "BlackPearl" }
 val apiBaseUrl = providers.gradleProperty("API_BASE_URL")
     .orElse(providers.environmentVariable("API_BASE_URL"))
 val googleServerClientId = providers.gradleProperty("GOOGLE_SERVER_CLIENT_ID")
@@ -25,7 +25,7 @@ val sentryDsn = providers.gradleProperty("SENTRY_DSN")
     .orElse(providers.environmentVariable("SENTRY_DSN"))
 
 android {
-    namespace = "id.app.mobile"
+    namespace = "id.blackpearl.mobile"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {

@@ -22,7 +22,7 @@ if [[ -z "$OLD_PKG" ]]; then
     OLD_PKG="$(sed -n 's/^[[:space:]]*namespace[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$MOBILE_DIR/androidApp/build.gradle.kts" | head -n 1)"
   fi
   if [[ -z "$OLD_PKG" ]]; then
-    OLD_PKG="id.appkerja.mobile"
+    OLD_PKG="id.blackpearl.mobile"
   fi
 fi
 

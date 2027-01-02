@@ -1,5 +1,5 @@
-APP_SLUG = appkerja
-APP_NAME = AppKerja
+APP_SLUG = blackpearl
+APP_NAME = BlackPearl
 APP_API_SCHEME = http
 APP_API_HOST = localhost:3000
 GOOGLE_IOS_CLIENT_ID =
