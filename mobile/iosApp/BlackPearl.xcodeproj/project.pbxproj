@@ -22,7 +22,15 @@
 		84A00000000000000000000E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000020 /* Assets.xcassets */; };
 		84A000000000000000000008 /* AppBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A00000000000000000001B /* AppBridge.swift */; };
 		84A000000000000000000009 /* AuthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A00000000000000000001C /* AuthViews.swift */; };
-		84A00000000000000000000A /* WorkspaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A00000000000000000001D /* WorkspaceViews.swift */; };
+		84A000000000000000000101 /* WorkspaceSharedComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000201 /* WorkspaceSharedComponents.swift */; };
+		84A000000000000000000102 /* WorkspaceRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000202 /* WorkspaceRootView.swift */; };
+		84A000000000000000000103 /* HomeTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000203 /* HomeTabView.swift */; };
+		84A000000000000000000104 /* NotificationsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000204 /* NotificationsTabView.swift */; };
+		84A000000000000000000105 /* MessagesTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000205 /* MessagesTabView.swift */; };
+		84A000000000000000000106 /* SettingsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000206 /* SettingsTabView.swift */; };
+		84A000000000000000000107 /* ProfileViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000207 /* ProfileViews.swift */; };
+		84A000000000000000000108 /* UserViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000208 /* UserViews.swift */; };
+		84A000000000000000000109 /* TenantsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000209 /* TenantsListView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,7 +46,15 @@
 		84A00000000000000000001A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		84A00000000000000000001B /* AppBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBridge.swift; sourceTree = "<group>"; };
 		84A00000000000000000001C /* AuthViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthViews.swift; sourceTree = "<group>"; };
-		84A00000000000000000001D /* WorkspaceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceViews.swift; sourceTree = "<group>"; };
+		84A000000000000000000201 /* WorkspaceSharedComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/WorkspaceSharedComponents.swift; sourceTree = "<group>"; };
+		84A000000000000000000202 /* WorkspaceRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/WorkspaceRootView.swift; sourceTree = "<group>"; };
+		84A000000000000000000203 /* HomeTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/HomeTabView.swift; sourceTree = "<group>"; };
+		84A000000000000000000204 /* NotificationsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Notifications/NotificationsTabView.swift; sourceTree = "<group>"; };
+		84A000000000000000000205 /* MessagesTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Messages/MessagesTabView.swift; sourceTree = "<group>"; };
+		84A000000000000000000206 /* SettingsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/SettingsTabView.swift; sourceTree = "<group>"; };
+		84A000000000000000000207 /* ProfileViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Profile/ProfileViews.swift; sourceTree = "<group>"; };
+		84A000000000000000000208 /* UserViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Users/UserViews.swift; sourceTree = "<group>"; };
+		84A000000000000000000209 /* TenantsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Tenants/TenantsListView.swift; sourceTree = "<group>"; };
 		84A00000000000000000001E /* rocket-loading.lottie */ = {isa = PBXFileReference; lastKnownFileType = file; path = "rocket-loading.lottie"; sourceTree = "<group>"; };
 		84A00000000000000000001F /* success-check.lottie */ = {isa = PBXFileReference; lastKnownFileType = file; path = "success-check.lottie"; sourceTree = "<group>"; };
 		84A000000000000000000099 /* error-connection.lottie */ = {isa = PBXFileReference; lastKnownFileType = file; path = "error-connection.lottie"; sourceTree = "<group>"; };
@@ -74,7 +90,15 @@
 				84A000000000000000000011 /* BlackPearlApp.swift */,
 				84A00000000000000000001B /* AppBridge.swift */,
 				84A00000000000000000001C /* AuthViews.swift */,
-				84A00000000000000000001D /* WorkspaceViews.swift */,
+				84A000000000000000000201 /* WorkspaceSharedComponents.swift */,
+				84A000000000000000000202 /* WorkspaceRootView.swift */,
+				84A000000000000000000203 /* HomeTabView.swift */,
+				84A000000000000000000204 /* NotificationsTabView.swift */,
+				84A000000000000000000205 /* MessagesTabView.swift */,
+				84A000000000000000000206 /* SettingsTabView.swift */,
+				84A000000000000000000207 /* ProfileViews.swift */,
+				84A000000000000000000208 /* UserViews.swift */,
+				84A000000000000000000209 /* TenantsListView.swift */,
 				84A000000000000000000012 /* NativeGoogleSignIn.swift */,
 				84A000000000000000000013 /* KeychainRefreshTokenStore.swift */,
 				84A000000000000000000014 /* LaunchScreen.storyboard */,
@@ -208,7 +232,15 @@
 				84A000000000000000000001 /* BlackPearlApp.swift in Sources */,
 				84A000000000000000000008 /* AppBridge.swift in Sources */,
 				84A000000000000000000009 /* AuthViews.swift in Sources */,
-				84A00000000000000000000A /* WorkspaceViews.swift in Sources */,
+				84A000000000000000000101 /* WorkspaceSharedComponents.swift in Sources */,
+				84A000000000000000000102 /* WorkspaceRootView.swift in Sources */,
+				84A000000000000000000103 /* HomeTabView.swift in Sources */,
+				84A000000000000000000104 /* NotificationsTabView.swift in Sources */,
+				84A000000000000000000105 /* MessagesTabView.swift in Sources */,
+				84A000000000000000000106 /* SettingsTabView.swift in Sources */,
+				84A000000000000000000107 /* ProfileViews.swift in Sources */,
+				84A000000000000000000108 /* UserViews.swift in Sources */,
+				84A000000000000000000109 /* TenantsListView.swift in Sources */,
 				84A000000000000000000002 /* NativeGoogleSignIn.swift in Sources */,
 				84A000000000000000000003 /* KeychainRefreshTokenStore.swift in Sources */,
 			);
