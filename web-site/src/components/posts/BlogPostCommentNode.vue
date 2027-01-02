@@ -199,5 +199,4 @@ const formatWhen = (value: string) => {
   cursor: pointer;
 }
 .comment-cancel:hover { border-color: var(--accent); color: var(--accent); }
-.hp-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 </style>

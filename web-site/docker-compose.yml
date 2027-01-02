@@ -1,4 +1,4 @@
-name: ${APP_SLUG:-appkerja}-site
+name: ${APP_SLUG:-blackpearl}-site
 
 services:
   app-dev:
@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    container_name: ${APP_SLUG:-appkerja}-site-dev
+    container_name: ${APP_SLUG:-blackpearl}-site-dev
     ports:
       - "8090:4321"
     volumes:
@@ -15,7 +15,7 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:8090}
       PUBLIC_GRAPHQL_ENDPOINT: ${PUBLIC_GRAPHQL_ENDPOINT:-http://localhost:3000/graphql}
       PUBLIC_BLOG_TENANT_CODE: ${PUBLIC_BLOG_TENANT_CODE:-default}
-      GRAPHQL_INTERNAL_ENDPOINT: ${GRAPHQL_INTERNAL_ENDPOINT:-http://${APP_SLUG:-appkerja}-be-app-dev:3000/graphql}
+      GRAPHQL_INTERNAL_ENDPOINT: ${GRAPHQL_INTERNAL_ENDPOINT:-http://${APP_SLUG:-blackpearl}-be-app-dev:3000/graphql}
     networks:
       - app-bridge
 
@@ -24,7 +24,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.prod
-    container_name: ${APP_SLUG:-appkerja}-site-prod
+    container_name: ${APP_SLUG:-blackpearl}-site-prod
     restart: unless-stopped
     ports:
       - "8091:80"

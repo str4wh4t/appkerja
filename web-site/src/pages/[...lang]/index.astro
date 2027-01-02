@@ -1,7 +1,7 @@
 ---
 import { getLanguage, languagePaths } from "../../i18n";
 import BlogLayout from "../../layouts/BlogLayout.astro";
-import AppKerjaBlogHome from "../../components/home/AppKerjaBlogHome.vue";
+import BlackPearlBlogHome from "../../components/home/BlackPearlBlogHome.vue";
 export const getStaticPaths = languagePaths;
 const lang = getLanguage(Astro.params.lang);
 const endpoint = import.meta.env.PUBLIC_GRAPHQL_ENDPOINT || "http://localhost:3000/graphql";
@@ -9,5 +9,5 @@ const tenantCode = import.meta.env.PUBLIC_BLOG_TENANT_CODE || "default";
 ---
 
 <BlogLayout home pageType="CollectionPage">
-  <AppKerjaBlogHome endpoint={endpoint} tenantCode={tenantCode} lang={lang} client:load />
+  <BlackPearlBlogHome endpoint={endpoint} tenantCode={tenantCode} lang={lang} client:load />
 </BlogLayout>

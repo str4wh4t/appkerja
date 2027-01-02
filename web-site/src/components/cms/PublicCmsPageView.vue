@@ -61,7 +61,7 @@ const headings = computed<PageHeading[]>(() => {
   return Array.from(matches, (match) => ({
     id: match[2],
     text: match[3].replace(/<[^>]+>/g, "").trim(),
-    level: match[1] === "3" ? 3 : 2,
+    level: (match[1] === "3" ? 3 : 2) as 2 | 3,
   })).filter((heading) => heading.text);
 });
 const heroImage = computed(() => page.value?.landscape43Url || page.value?.imageUrl || page.value?.thumbnailUrl || "");

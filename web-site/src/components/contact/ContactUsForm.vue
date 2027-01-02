@@ -243,13 +243,6 @@ onMounted(() => {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.hp-field {
-  position: absolute;
-  left: -9999px;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
 .form-error {
   color: #c62828;
   margin: 0;

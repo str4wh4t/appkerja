@@ -1,7 +1,7 @@
 ---
 import { getLanguageFromPath, useTranslations } from "../../../i18n";
 import BlogLayout from "../../../layouts/BlogLayout.astro";
-import AppKerjaBlogPostFeed from "../../../components/posts/AppKerjaBlogPostFeed.vue";
+import BlackPearlBlogPostFeed from "../../../components/posts/BlackPearlBlogPostFeed.vue";
 
 const lang = getLanguageFromPath(Astro.url.pathname);
 const t = useTranslations(lang);
@@ -14,7 +14,7 @@ const tenantCode = import.meta.env.PUBLIC_BLOG_TENANT_CODE || "default";
   heroTitle="Blogs"
   pageType="CollectionPage"
 >
-  <AppKerjaBlogPostFeed
+  <BlackPearlBlogPostFeed
     endpoint={endpoint}
     tenantCode={tenantCode}
     lang={lang}

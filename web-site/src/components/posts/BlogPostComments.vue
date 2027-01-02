@@ -216,5 +216,4 @@ watch(
 }
 .comment-success { color: var(--accent); }
 .comment-error { color: var(--danger, #d32f2f); }
-.hp-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 </style>
