@@ -21,7 +21,7 @@ Dokumen ini menjelaskan implementasi login Google SSO pada backend dengan kontek
 - `POST /auth/exchange-code`
   - Alias endpoint exchange-code untuk kompatibilitas.
 - `POST /auth/google/native`
-  - Memvalidasi Google ID token dari SDK native Android/iOS dan langsung menerbitkan sesi AppKerja. Tidak menggunakan callback, `state`, atau one-time code.
+  - Memvalidasi Google ID token dari SDK native Android/iOS dan langsung menerbitkan sesi BlackPearl. Tidak menggunakan callback, `state`, atau one-time code.
 
 ## Alur Login
 
@@ -61,7 +61,7 @@ Dokumen ini menjelaskan implementasi login Google SSO pada backend dengan kontek
 ## Kebijakan Bersama Browser dan Native
 
 - Identitas ditautkan terlebih dahulu melalui `sub` Google. Email dapat menautkan akun yang belum terhubung hanya bila `email_verified` benar dan alamatnya Gmail atau domain email cocok dengan `hd` (Google Workspace). Tautan `sub` yang sudah ada tidak dapat diganti melalui kecocokan email.
-- Alamat pihak ketiga tidak dianggap terverifikasi oleh AppKerja berdasarkan klaim Google saja. Akun baru dengan alamat tersebut harus mengikuti proses verifikasi email AppKerja. Native juga mensyaratkan `email_verified` dari Google sebelum sinkronisasi.
+- Alamat pihak ketiga tidak dianggap terverifikasi oleh BlackPearl berdasarkan klaim Google saja. Akun baru dengan alamat tersebut harus mengikuti proses verifikasi email BlackPearl. Native juga mensyaratkan `email_verified` dari Google sebelum sinkronisasi.
 - Akun Google baru dalam status `inactive` dapat memperoleh sesi terbatas untuk onboarding bila memenuhi syarat; akun nonaktif lainnya ditolak. Native menyelesaikan resolusi tenant default yang sama dengan `GET /auth/google`: akun baru memperoleh membership dan role `guest` di sana. Akun yang sudah ada tidak mendapat membership atau role baru; pemilihan tenant/role mengikuti login biasa.
 
 ## Keamanan

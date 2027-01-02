@@ -17,9 +17,9 @@ definePageMeta({ middleware: ["auth"] });
 type CommentListScope = "all" | "trash";
 
 const router = useRouter();
-const LIST_STATE_KEY = "appkerja:blog-post-comments-list";
-const LIST_PENDING_KEY = "appkerja:blog-post-comments-list-pending";
-const LIST_NOTICE_KEY = "appkerja:blog-post-comments-notice";
+const LIST_STATE_KEY = "blackpearl:blog-post-comments-list";
+const LIST_PENDING_KEY = "blackpearl:blog-post-comments-list-pending";
+const LIST_NOTICE_KEY = "blackpearl:blog-post-comments-notice";
 
 const rows = ref<BlogPostCommentRow[]>([]);
 const total = ref(0);

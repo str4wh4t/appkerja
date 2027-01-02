@@ -24,7 +24,7 @@ echo "⚙️  Configuration:"
 echo "   - RUN_MIGRATIONS: $RUN_MIGRATIONS"
 echo "   - RUN_SEEDERS: $RUN_SEEDERS"
 echo "   - DB_HOST: ${DB_HOST:-localhost}"
-echo "   - DB_NAME: ${DB_NAME:-appkerja}"
+echo "   - DB_NAME: ${DB_NAME:-blackpearl}"
 echo "   - SCRIPT_RUNNER: bun"
 
 # Bun install
@@ -43,9 +43,9 @@ wait_for_database() {
         const client = new Client({
           host: process.env.DB_HOST || 'localhost',
           port: parseInt(process.env.DB_PORT || '5432', 10),
-          user: process.env.DB_USERNAME || 'appkerja_user',
+          user: process.env.DB_USERNAME || 'blackpearl_user',
           password: process.env.DB_PASSWORD || '',
-          database: process.env.DB_NAME || 'appkerja',
+          database: process.env.DB_NAME || 'blackpearl',
           connectionTimeoutMillis: 2000,
         });
         try {

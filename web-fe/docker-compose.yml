@@ -1,4 +1,4 @@
-name: ${APP_SLUG:-appkerja}-fe
+name: ${APP_SLUG:-blackpearl}-fe
 
 services:
   app-dev:
@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    container_name: ${APP_SLUG:-appkerja}-fe-dev
+    container_name: ${APP_SLUG:-blackpearl}-fe-dev
     ports:
       - "8088:3000"
     volumes:
@@ -21,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.prod
-    container_name: ${APP_SLUG:-appkerja}-fe-prod
+    container_name: ${APP_SLUG:-blackpearl}-fe-prod
     restart: always
     ports:
       - "8089:3000"

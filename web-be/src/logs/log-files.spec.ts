@@ -16,7 +16,7 @@ import {
 const tempDirs: string[] = [];
 
 async function makeTempLogsDir(): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'appkerja-logs-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'blackpearl-logs-'));
   tempDirs.push(dir);
   return dir;
 }
