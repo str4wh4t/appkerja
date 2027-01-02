@@ -98,7 +98,7 @@ describe('POST /auth/google/native', () => {
     const answer = await post({ idToken: 'aaa.bbb.ccc' }, '203.0.113.1');
     expect(answer.statusCode).toBe(200);
     expect(answer.headers['cache-control']).toBe('no-store');
-    expect(answer.json()).toEqual({ ...session, user: publicUser });
+    expect<unknown>(answer.json()).toEqual({ ...session, user: publicUser });
     expect(loginWithNativeGoogle).toHaveBeenLastCalledWith(
       'aaa.bbb.ccc',
       expect.objectContaining({
@@ -141,7 +141,7 @@ describe('POST /auth/google/native', () => {
       '/auth/google/exchange-code',
     );
     expect(web.statusCode).toBe(201);
-    expect(web.json()).toEqual(session);
+    expect<unknown>(web.json()).toEqual(session);
     expect(exchangeGoogleLoginCode).toHaveBeenCalledWith('browser-code');
   });
 });

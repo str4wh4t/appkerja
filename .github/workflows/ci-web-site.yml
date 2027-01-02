@@ -1,0 +1,48 @@
+name: CI - web-site
+
+on:
+  push:
+    branches: [site, main]
+    paths:
+      - 'web-site/**'
+      - '.github/workflows/ci-web-site.yml'
+  pull_request:
+    branches: [site, main]
+    paths:
+      - 'web-site/**'
+      - '.github/workflows/ci-web-site.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-web-site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck & Astro Check (web-site)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-site
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.12'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Full `bun run build` prerenders public branding/content from a live GraphQL backend.
+      # Offline CI verifies Astro content sync, Astro diagnostics, and Vue TypeScript types.
+      - name: Run Astro & Vue typecheck
+        env:
+          SITE_URL: http://localhost:8090
+          PUBLIC_GRAPHQL_ENDPOINT: http://127.0.0.1:3000/graphql
+          PUBLIC_BLOG_TENANT_CODE: default
+          APP_NAME: BlackPearl
+        run: bun run check
