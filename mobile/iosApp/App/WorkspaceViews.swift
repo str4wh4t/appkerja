@@ -25,6 +25,57 @@ struct WorkspaceRootView: View {
         "\(profile.role ?? "")|\(profile.activeUnitId ?? "")"
     }
 
+    private var activeErrorOverlay: (message: String, retry: () -> Void)? {
+        guard !workspace.showProfile else { return nil }
+        switch workspace.activeTab {
+        case .home:
+            if !workspace.homePath.isEmpty {
+                if let err = workspace.users.error, !err.isEmpty {
+                    return (err, { workspace.refreshUsers(search: workspace.users.search, showOverlay: true) })
+                }
+                if let err = workspace.tenants.error, !err.isEmpty {
+                    return (err, { workspace.refreshTenants(showOverlay: true) })
+                }
+                return nil
+            }
+            if let err = workspace.dashboard.error, !err.isEmpty {
+                return (err, { workspace.refreshDashboard() })
+            }
+            return nil
+        case .notifications:
+            if let err = workspace.dashboard.error, !err.isEmpty {
+                return (err, { workspace.refreshDashboard() })
+            }
+            return nil
+        case .messages:
+            if let err = workspace.inbox.error, !err.isEmpty {
+                return (err, { workspace.refreshInbox() })
+            }
+            return nil
+        case .settings:
+            return nil
+        }
+    }
+
+    private var isInitialPageLoading: Bool {
+        guard !workspace.showProfile else { return false }
+        switch workspace.activeTab {
+        case .home:
+            if !workspace.homePath.isEmpty {
+                return (workspace.users.loading && workspace.users.items.isEmpty)
+                    || (workspace.tenants.loading && workspace.tenants.items.isEmpty)
+                    || (workspace.users.detailLoading && workspace.users.detail == nil)
+            }
+            return workspace.dashboard.loading && workspace.dashboard.overview == nil
+        case .notifications:
+            return workspace.dashboard.loading && workspace.dashboard.overview == nil
+        case .messages:
+            return workspace.inbox.loading && workspace.inbox.result == nil
+        case .settings:
+            return false
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             Group {
@@ -122,10 +173,19 @@ struct WorkspaceRootView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            if workspace.isManualRefreshing {
-                RocketLoadingOverlay(dark: dark)
+            if workspace.isManualRefreshing || isInitialPageLoading {
+                WorkspaceOverlayView(dark: dark, lottieName: "rocket-loading")
                     .transition(.opacity.combined(with: .scale(scale: 0.94)))
                     .zIndex(10)
+            } else if let errorState = activeErrorOverlay {
+                WorkspaceOverlayView(
+                    dark: dark,
+                    lottieName: "error-connection",
+                    errorMessage: errorState.message,
+                    onRetry: errorState.retry
+                )
+                .transition(.opacity)
+                .zIndex(10)
             }
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.86), value: workspace.showProfile)
@@ -349,12 +409,12 @@ private struct HomeTabView: View {
                     VStack(spacing: 0) {
                         ForEach(0..<rowCount, id: \.self) { row in
                             if row > 0 {
-                                Divider().overlay(AppPalette.workspaceOutlineVariant(dark))
+                                AppListDivider(color: AppPalette.workspaceOutlineVariant(dark))
                             }
                             HStack(spacing: 0) {
                                 ForEach(0..<3, id: \.self) { col in
                                     if col > 0 {
-                                        Divider().overlay(AppPalette.workspaceOutlineVariant(dark))
+                                        AppListDivider(color: AppPalette.workspaceOutlineVariant(dark))
                                     }
                                     let index = row * 3 + col
                                     if index < menuItems.count {
@@ -381,18 +441,6 @@ private struct HomeTabView: View {
                     }
                 }
 
-                if workspace.dashboard.loading {
-                    RocketLoadingView(
-                        size: workspace.dashboard.overview == nil ? 130 : 76,
-                        caption: workspace.dashboard.overview == nil ? "Memuat data…" : nil,
-                        dark: dark
-                    )
-                    .frame(maxWidth: .infinity)
-                }
-                if let error = workspace.dashboard.error, !error.isEmpty {
-                    Text(error).font(.footnote).foregroundStyle(.red)
-                }
-
                 if let notices = workspace.dashboard.overview?.notices {
                     let recent = Array(notices.filter { $0.unread }.prefix(3))
                     SectionHeaderView(title: "Notifikasi terbaru", dark: dark)
@@ -400,14 +448,11 @@ private struct HomeTabView: View {
 
                     VStack(spacing: 0) {
                         if recent.isEmpty {
-                            Text("Belum ada notifikasi.")
-                                .foregroundStyle(dark ? AppBrandColor.ice : AppPalette.onSurfaceVariant(false))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(18)
+                            AppEmptyStateCard(dark: dark, boxed: false)
                         } else {
                             ForEach(Array(recent.enumerated()), id: \.element.id) { index, notice in
                                 if index > 0 {
-                                    Divider().overlay(AppPalette.workspaceOutlineVariant(dark))
+                                    AppListDivider(color: AppPalette.workspaceOutlineVariant(dark))
                                 }
                                 Button {
                                     workspace.activeTab = .notifications
@@ -538,29 +583,9 @@ private struct NotificationsTabView: View {
                         .foregroundStyle(dark ? AppBrandColor.ice : AppPalette.onSurfaceVariant(false))
                 }
 
-                if let error = workspace.dashboard.error, !error.isEmpty {
-                    Text(error).font(.footnote).foregroundStyle(.red)
-                }
-
-                if workspace.dashboard.loading && workspace.dashboard.overview != nil {
-                    RocketLoadingView(size: 76, dark: dark)
-                        .frame(maxWidth: .infinity)
-                }
-
                 if let overview = workspace.dashboard.overview {
                     if overview.notices.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Belum ada notifikasi.")
-                                .font(.headline)
-                                .foregroundStyle(dark ? .white : AppPalette.onSurface(false))
-                        }
-                        .padding(18)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(AppPalette.workspaceCardSurface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(AppPalette.workspaceOutlineVariant(dark), lineWidth: 1)
-                        }
+                        AppEmptyStateCard(dark: dark)
                     } else {
                         ForEach(overview.notices, id: \.id) { notice in
                             VStack(alignment: .leading, spacing: 6) {
@@ -613,10 +638,6 @@ private struct NotificationsTabView: View {
                             workspace.loadMoreNotifications()
                         }
                     }
-                } else if workspace.dashboard.loading {
-                    RocketLoadingView(size: 140, caption: "Memuat notifikasi…", dark: dark)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
                 }
             }
             .padding(.horizontal, 20)
@@ -640,30 +661,9 @@ private struct MessagesTabView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if workspace.inbox.loading {
-                    RocketLoadingView(
-                        size: workspace.inbox.result == nil ? 140 : 76,
-                        caption: workspace.inbox.result == nil ? "Memuat pesan…" : nil,
-                        dark: dark
-                    )
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, workspace.inbox.result == nil ? 24 : 0)
-                }
-                if let error = workspace.inbox.error, !error.isEmpty {
-                    Text(error).font(.footnote).foregroundStyle(.red)
-                }
-
                 if let result = workspace.inbox.result {
                     if result.items.isEmpty {
-                        Text("Belum ada pesan di kotak masuk.")
-                            .foregroundStyle(dark ? AppBrandColor.ice : AppPalette.onSurfaceVariant(false))
-                            .padding(18)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(AppPalette.workspaceCardSurface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(AppPalette.workspaceOutlineVariant(dark), lineWidth: 1)
-                            }
+                        AppEmptyStateCard(dark: dark)
                     } else {
                         ForEach(result.items, id: \.id) { item in
                             let unread = item.unread > 0
@@ -756,7 +756,7 @@ private struct SettingsTabView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(ThemeMode.entries.enumerated()), id: \.element) { index, option in
                         if index > 0 {
-                            Divider().overlay(AppPalette.workspaceOutlineVariant(dark))
+                            AppListDivider(color: AppPalette.workspaceOutlineVariant(dark))
                         }
                         let selected = option == controller.themeMode
                         let icon = switch option {
@@ -801,26 +801,23 @@ private struct SettingsTabView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .background(AppPalette.workspaceCardSurface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(AppPalette.workspaceOutlineVariant(dark), lineWidth: 1)
-                }
+                .appGroupedCard(
+                    background: AppPalette.workspaceCardSurface(dark),
+                    border: AppPalette.workspaceOutlineVariant(dark)
+                )
 
                 SectionHeaderView(title: "Informasi aplikasi", dark: dark)
                     .padding(.top, 6)
 
                 VStack(spacing: 0) {
                     SoftwareDetailRow(icon: "tag", label: "Versi", value: controller.settingsStore.software.version, dark: dark)
-                    Divider().overlay(AppPalette.workspaceOutlineVariant(dark))
+                    AppListDivider(color: AppPalette.workspaceOutlineVariant(dark))
                     SoftwareDetailRow(icon: "number", label: "Build", value: controller.settingsStore.software.build, dark: dark)
                 }
-                .background(AppPalette.workspaceCardSurface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(AppPalette.workspaceOutlineVariant(dark), lineWidth: 1)
-                }
+                .appGroupedCard(
+                    background: AppPalette.workspaceCardSurface(dark),
+                    border: AppPalette.workspaceOutlineVariant(dark)
+                )
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -1056,61 +1053,17 @@ private struct EditProfileView: View {
                 AppOutlinedField(label: "Nama belakang (opsional)", text: $lastName, enabled: !workspace.editProfile.saving)
                 AppOutlinedField(label: "Nomor telepon", text: $phone, keyboard: .phonePad, enabled: !workspace.editProfile.saving)
 
-                SectionHeaderView(
-                    title: "Profil Penulis & Sosial Media",
+                SocialProfileFieldsSection(
                     subtitle: "Opsional. Tampilkan tautan profil dan akun media sosial Anda.",
                     dark: dark,
-                    useWorkspaceText: false
-                )
-                .padding(.top, 6)
-
-                AppOutlinedField(
-                    label: "Profile URL",
-                    text: $authorProfileUrl,
-                    keyboard: .URL,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.editProfile.saving
-                )
-                AppOutlinedField(
-                    label: "Bio",
-                    text: $authorBio,
-                    enabled: !workspace.editProfile.saving
-                )
-                AppOutlinedField(
-                    label: "Instagram",
-                    text: $authorInstagramHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.editProfile.saving
-                )
-                AppOutlinedField(
-                    label: "X",
-                    text: $authorXHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.editProfile.saving
-                )
-                AppOutlinedField(
-                    label: "Facebook",
-                    text: $authorFacebookHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.editProfile.saving
-                )
-                AppOutlinedField(
-                    label: "YouTube",
-                    text: $authorYouTubeHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.editProfile.saving
-                )
-                AppOutlinedField(
-                    label: "TikTok",
-                    text: $authorTikTokHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.editProfile.saving
+                    enabled: !workspace.editProfile.saving,
+                    authorProfileUrl: $authorProfileUrl,
+                    authorBio: $authorBio,
+                    authorInstagramHandle: $authorInstagramHandle,
+                    authorXHandle: $authorXHandle,
+                    authorFacebookHandle: $authorFacebookHandle,
+                    authorYouTubeHandle: $authorYouTubeHandle,
+                    authorTikTokHandle: $authorTikTokHandle
                 )
 
                 if let error = workspace.editProfile.error, !error.isEmpty {
@@ -1348,30 +1301,66 @@ private struct NotchedDockShape: Shape {
     }
 }
 
-private struct RocketLoadingOverlay: View {
+/// Single reusable full-screen overlay for loading and connection errors.
+struct WorkspaceOverlayView: View {
     let dark: Bool
+    let lottieName: String
+    var errorMessage: String? = nil
+    var onRetry: (() -> Void)? = nil
 
     var body: some View {
         let borderColor = AppPalette.workspaceOutlineVariant(dark)
+        let isError = errorMessage != nil
 
         ZStack {
             Color.black.opacity(dark ? 0.55 : 0.30)
                 .ignoresSafeArea()
 
-            RocketLoadingView(size: 160, dark: dark)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 32)
-                .background(AppPalette.surface(dark))
-                .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(borderColor)
-                        .frame(height: 3)
+            VStack(spacing: 16) {
+                LottieView {
+                    try await DotLottieFile.named(lottieName)
                 }
-                .overlay(alignment: .bottom) {
-                    Rectangle()
-                        .fill(borderColor)
-                        .frame(height: 3)
+                .playing(loopMode: .loop)
+                .resizable()
+                .frame(width: isError ? 180 : 160, height: isError ? 180 : 160)
+
+                if let errorMessage, !errorMessage.isEmpty {
+                    let displayMessage = errorMessage.localizedCaseInsensitiveContains("terhubung ke server")
+                        ? "Tidak bisa terhubung ke server"
+                        : errorMessage
+
+                    Text(displayMessage)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.red.opacity(0.92))
+
+                    if let onRetry {
+                        Button("Coba lagi") {
+                            onRetry()
+                        }
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(AppPalette.workspacePrimary(dark))
+                        .padding(.top, 2)
+                    }
                 }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, isError ? 28 : 32)
+            .background(AppPalette.surface(dark))
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(borderColor)
+                    .frame(height: 3)
+            }
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(borderColor)
+                    .frame(height: 3)
+            }
         }
     }
 }
@@ -1448,7 +1437,7 @@ private struct RoleSwitcherSection: View {
                 VStack(spacing: 0) {
                     ForEach(Array(roleEntries.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 {
-                            Divider().overlay(borderColor)
+                            AppListDivider(color: borderColor)
                         }
                         Button {
                             guard !entry.isSelected else { return }
@@ -1491,12 +1480,7 @@ private struct RoleSwitcherSection: View {
                         .disabled(workspace.editProfile.switchingRole)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .background(cardSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(borderColor, lineWidth: 1)
-                }
+                .appGroupedCard(background: cardSurface, border: borderColor)
             }
         }
     }
@@ -1600,12 +1584,6 @@ private struct UsersListView: View {
                         .foregroundStyle(dark ? AppBrandColor.ice : AppPalette.onSurfaceVariant(false))
                 }
 
-                if let error = workspace.users.error, !error.isEmpty {
-                    Text(error)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-
                 if let saveError = workspace.users.saveError, !saveError.isEmpty {
                     Text(saveError)
                         .font(.footnote)
@@ -1618,26 +1596,8 @@ private struct UsersListView: View {
                         .foregroundStyle(.red)
                 }
 
-                if workspace.users.loading && workspace.users.items.isEmpty {
-                    RocketLoadingView(size: 110, dark: dark)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 24)
-                } else if workspace.users.items.isEmpty && workspace.users.error == nil {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(deletedTab ? "Tidak ada user di sampah" : "Tidak ada user")
-                            .font(.headline)
-                            .foregroundStyle(dark ? .white : AppPalette.onSurface(false))
-                        Text(deletedTab ? "User yang dihapus sementara akan muncul di sini." : "Belum ada data user yang sesuai pencarian.")
-                            .font(.subheadline)
-                            .foregroundStyle(dark ? AppBrandColor.ice : AppPalette.onSurfaceVariant(false))
-                    }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppPalette.workspaceCardSurface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(AppPalette.workspaceOutlineVariant(dark), lineWidth: 1)
-                    }
+                if workspace.users.items.isEmpty && !workspace.users.loading && workspace.users.error == nil {
+                    AppEmptyStateCard(dark: dark)
                 } else {
                     ForEach(workspace.users.items, id: \.id) { user in
                         NavigationLink {
@@ -1870,7 +1830,7 @@ private struct UserDirectoryCard: View {
             }
 
             if canImpersonate || (isTrashed && (canRestore || canForceDelete)) {
-                Divider().overlay(AppPalette.workspaceOutlineVariant(dark))
+                AppListDivider(color: AppPalette.workspaceOutlineVariant(dark))
                 HStack(spacing: 8) {
                     Spacer()
                     if canImpersonate, let onImpersonate {
@@ -1982,32 +1942,8 @@ private struct TenantsListView: View {
                         .foregroundStyle(dark ? AppBrandColor.ice : AppPalette.onSurfaceVariant(false))
                 }
 
-                if let error = workspace.tenants.error, !error.isEmpty {
-                    Text(error)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-
-                if workspace.tenants.loading && workspace.tenants.items.isEmpty {
-                    RocketLoadingView(size: 110, dark: dark)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 24)
-                } else if workspace.tenants.items.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Belum ada tenant")
-                            .font(.headline)
-                            .foregroundStyle(dark ? .white : AppPalette.onSurface(false))
-                        Text("Data tenant akan muncul di sini.")
-                            .font(.subheadline)
-                            .foregroundStyle(dark ? AppBrandColor.ice : AppPalette.onSurfaceVariant(false))
-                    }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppPalette.workspaceCardSurface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(AppPalette.workspaceOutlineVariant(dark), lineWidth: 1)
-                    }
+                if workspace.tenants.items.isEmpty && !workspace.tenants.loading && workspace.tenants.error == nil {
+                    AppEmptyStateCard(dark: dark)
                 } else {
                     ForEach(workspace.tenants.items, id: \.id) { tenant in
                         TenantDirectoryCard(tenant: tenant, dark: dark)
@@ -2066,13 +2002,7 @@ private struct TenantDirectoryCard: View {
             }
             Spacer()
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppPalette.workspaceCardSurface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(AppPalette.workspaceOutlineVariant(dark), lineWidth: 1)
-        }
+        .appWorkspaceCard(dark: dark)
     }
 }
 
@@ -2130,7 +2060,7 @@ private struct SwitchTenantSheet: View {
                         VStack(spacing: 0) {
                             ForEach(Array(orderedTenants.enumerated()), id: \.element.id) { index, tenant in
                                 if index > 0 {
-                                    Divider().overlay(AppPalette.outlineVariant(dark))
+                                    AppListDivider(color: AppPalette.outlineVariant(dark))
                                 }
                                 let isCurrent = tenant.id == profile.activeTenantId
                                 HStack(spacing: 12) {
@@ -2219,6 +2149,158 @@ private struct SectionHeaderView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Crisp 1pt divider that avoids subpixel anti-aliasing disappearance in ScrollViews.
+private struct AppListDivider: View {
+    let color: Color
+
+    var body: some View {
+        Rectangle()
+            .fill(color)
+            .frame(height: 1)
+    }
+}
+
+/// Shared grouped card container ensuring background fills clip cleanly inside the border.
+private struct AppGroupedCardModifier: ViewModifier {
+    let background: Color
+    let border: Color
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .background(background)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(border, lineWidth: 1)
+            }
+    }
+}
+
+/// Shared workspace card container modifier.
+private struct AppWorkspaceCardModifier: ViewModifier {
+    let dark: Bool
+    let padding: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AppPalette.workspaceCardSurface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(AppPalette.workspaceOutlineVariant(dark), lineWidth: 1)
+            }
+    }
+}
+
+private extension View {
+    func appWorkspaceCard(dark: Bool, padding: CGFloat = 16) -> some View {
+        modifier(AppWorkspaceCardModifier(dark: dark, padding: padding))
+    }
+
+    func appGroupedCard(background: Color, border: Color, cornerRadius: CGFloat = 14) -> some View {
+        modifier(AppGroupedCardModifier(background: background, border: border, cornerRadius: cornerRadius))
+    }
+}
+
+/// Shared empty-state card used across Home, Notifications, Messages, Users, and Tenants.
+private struct AppEmptyStateCard: View {
+    var title: String = "Data tidak ditemukan"
+    var subtitle: String? = nil
+    let dark: Bool
+    var boxed: Bool = true
+
+    var body: some View {
+        let content = VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(dark ? .white : AppPalette.onSurface(false))
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(dark ? AppBrandColor.ice : AppPalette.onSurfaceVariant(false))
+            }
+        }
+        if boxed {
+            content.appWorkspaceCard(dark: dark, padding: 18)
+        } else {
+            content
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// Shared author profile and social-media fields reused across EditProfileView and UserFormView.
+private struct SocialProfileFieldsSection: View {
+    let subtitle: String
+    let dark: Bool
+    let enabled: Bool
+    @Binding var authorProfileUrl: String
+    @Binding var authorBio: String
+    @Binding var authorInstagramHandle: String
+    @Binding var authorXHandle: String
+    @Binding var authorFacebookHandle: String
+    @Binding var authorYouTubeHandle: String
+    @Binding var authorTikTokHandle: String
+
+    var body: some View {
+        SectionHeaderView(
+            title: "Profil Penulis & Sosial Media",
+            subtitle: subtitle,
+            dark: dark,
+            useWorkspaceText: false
+        )
+        .padding(.top, 6)
+
+        AppOutlinedField(
+            label: "Profile URL",
+            text: $authorProfileUrl,
+            keyboard: .URL,
+            autocapitalization: .never,
+            disableAutocorrection: true,
+            enabled: enabled
+        )
+        AppOutlinedField(label: "Bio", text: $authorBio, enabled: enabled)
+        AppOutlinedField(
+            label: "Instagram",
+            text: $authorInstagramHandle,
+            autocapitalization: .never,
+            disableAutocorrection: true,
+            enabled: enabled
+        )
+        AppOutlinedField(
+            label: "X",
+            text: $authorXHandle,
+            autocapitalization: .never,
+            disableAutocorrection: true,
+            enabled: enabled
+        )
+        AppOutlinedField(
+            label: "Facebook",
+            text: $authorFacebookHandle,
+            autocapitalization: .never,
+            disableAutocorrection: true,
+            enabled: enabled
+        )
+        AppOutlinedField(
+            label: "YouTube",
+            text: $authorYouTubeHandle,
+            autocapitalization: .never,
+            disableAutocorrection: true,
+            enabled: enabled
+        )
+        AppOutlinedField(
+            label: "TikTok",
+            text: $authorTikTokHandle,
+            autocapitalization: .never,
+            disableAutocorrection: true,
+            enabled: enabled
+        )
     }
 }
 
@@ -2536,7 +2618,7 @@ private struct UserFormView: View {
                         VStack(spacing: 0) {
                             ForEach(Array(options.statuses.enumerated()), id: \.element.id) { index, status in
                                 if index > 0 {
-                                    Divider().overlay(AppPalette.outlineVariant(dark))
+                                    AppListDivider(color: AppPalette.outlineVariant(dark))
                                 }
                                 let selected = statusId == Int(status.id)
                                 Button {
@@ -2556,11 +2638,10 @@ private struct UserFormView: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        .background(AppPalette.surface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(AppPalette.outlineVariant(dark), lineWidth: 1)
-                        }
+                        .appGroupedCard(
+                            background: AppPalette.surface(dark),
+                            border: AppPalette.outlineVariant(dark)
+                        )
                     }
 
                     if !options.roles.isEmpty {
@@ -2570,7 +2651,7 @@ private struct UserFormView: View {
                         VStack(spacing: 0) {
                             ForEach(Array(options.roles.enumerated()), id: \.element.id) { index, role in
                                 if index > 0 {
-                                    Divider().overlay(AppPalette.outlineVariant(dark))
+                                    AppListDivider(color: AppPalette.outlineVariant(dark))
                                 }
                                 let roleId = Int(role.id)
                                 let checked = selectedRoleIds.contains(roleId)
@@ -2595,65 +2676,24 @@ private struct UserFormView: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        .background(AppPalette.surface(dark), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(AppPalette.outlineVariant(dark), lineWidth: 1)
-                        }
+                        .appGroupedCard(
+                            background: AppPalette.surface(dark),
+                            border: AppPalette.outlineVariant(dark)
+                        )
                     }
                 }
 
-                SectionHeaderView(
-                    title: "Profil Penulis & Sosial Media",
+                SocialProfileFieldsSection(
                     subtitle: "Opsional.",
                     dark: dark,
-                    useWorkspaceText: false
-                )
-                .padding(.top, 6)
-
-                AppOutlinedField(
-                    label: "Profile URL",
-                    text: $authorProfileUrl,
-                    keyboard: .URL,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.users.saving
-                )
-                AppOutlinedField(label: "Bio", text: $authorBio, enabled: !workspace.users.saving)
-                AppOutlinedField(
-                    label: "Instagram",
-                    text: $authorInstagramHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.users.saving
-                )
-                AppOutlinedField(
-                    label: "X",
-                    text: $authorXHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.users.saving
-                )
-                AppOutlinedField(
-                    label: "Facebook",
-                    text: $authorFacebookHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.users.saving
-                )
-                AppOutlinedField(
-                    label: "YouTube",
-                    text: $authorYouTubeHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.users.saving
-                )
-                AppOutlinedField(
-                    label: "TikTok",
-                    text: $authorTikTokHandle,
-                    autocapitalization: .never,
-                    disableAutocorrection: true,
-                    enabled: !workspace.users.saving
+                    enabled: !workspace.users.saving,
+                    authorProfileUrl: $authorProfileUrl,
+                    authorBio: $authorBio,
+                    authorInstagramHandle: $authorInstagramHandle,
+                    authorXHandle: $authorXHandle,
+                    authorFacebookHandle: $authorFacebookHandle,
+                    authorYouTubeHandle: $authorYouTubeHandle,
+                    authorTikTokHandle: $authorTikTokHandle
                 )
 
                 if let error = workspace.users.saveError, !error.isEmpty {

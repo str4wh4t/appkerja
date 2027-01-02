@@ -1,7 +1,10 @@
-APPKERJA_API_SCHEME = http
-APPKERJA_API_HOST = localhost:3000
+APP_SLUG = blackpearl
+APP_NAME = BlackPearl
+APP_API_SCHEME = http
+APP_API_HOST = localhost:3000
 GOOGLE_IOS_CLIENT_ID =
 GOOGLE_SERVER_CLIENT_ID =
-GOOGLE_REVERSED_CLIENT_ID = id.appkerja.mobile.unconfigured-google
+GOOGLE_REVERSED_CLIENT_ID = id.$(APP_SLUG).mobile.unconfigured-google
+SENTRY_DSN =
 
 #include? "Local.xcconfig"

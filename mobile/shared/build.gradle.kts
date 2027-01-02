@@ -1,3 +1,4 @@
+import io.sentry.kotlin.multiplatform.gradle.AppleDependencyProvider
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -5,6 +6,12 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.apollo)
+    alias(libs.plugins.sentry.kmp)
+}
+
+sentryKmp {
+    autoInstall.apple.provider = AppleDependencyProvider.NONE
+    linker.xcodeprojPath = rootProject.file("iosApp/BlackPearl.xcodeproj").absolutePath
 }
 
 kotlin {
@@ -45,7 +52,7 @@ kotlin {
 }
 
 android {
-    namespace = "id.appkerja.mobile.shared"
+    namespace = "id.blackpearl.mobile.shared"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
@@ -58,8 +65,8 @@ android {
 }
 
 apollo {
-    service("appKerja") {
-        packageName.set("id.appkerja.mobile.graphql")
+    service("blackPearl") {
+        packageName.set("id.blackpearl.mobile.graphql")
         srcDir("src/commonMain/graphql")
         schemaFile.set(file("src/commonMain/graphql/schema.graphqls"))
     }

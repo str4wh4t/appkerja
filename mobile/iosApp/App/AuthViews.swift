@@ -111,12 +111,12 @@ struct AppLogoImage: View {
 
     var body: some View {
         Group {
-            if let uiImage = UIImage(named: "appkerja_square.png") ?? UIImage(named: "appkerja_square") {
+            if let uiImage = UIImage(named: "blackpearl_square.png") ?? UIImage(named: "blackpearl_square") {
                 Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFit()
             } else {
-                Image("appkerja_square")
+                Image("blackpearl_square")
                     .resizable()
                     .scaledToFit()
             }
@@ -425,7 +425,7 @@ struct AuthBannerFrame<Content: View>: View {
                 VStack(alignment: .leading, spacing: 17) {
                     HStack(spacing: 11) {
                         AppLogoImage(size: 38)
-                        Text("AppKerja")
+                        Text(AppConfiguration.appName)
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(.white)
                     }

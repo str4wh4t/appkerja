@@ -4,14 +4,14 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_appkerja"
+        android:icon="@drawable/ic_blackpearl"
         android:label="@string/app_name"
-        android:theme="@style/Theme.AppKerja"
+        android:theme="@style/Theme.BlackPearl"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <activity
-            android:name="id.appkerja.mobile.MainActivity"
+            android:name="id.blackpearl.mobile.MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.AppKerja.Starting"
+            android:theme="@style/Theme.BlackPearl.Starting"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

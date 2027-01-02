@@ -26,5 +26,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AppKerjaMobile"
+rootProject.name = "BlackPearlMobile"
 include(":shared", ":androidApp")
