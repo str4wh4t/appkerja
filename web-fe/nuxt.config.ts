@@ -39,7 +39,7 @@ export default defineNuxtConfig({
     public: {
       graphqlEndpoint: "",
       ssoLoginUrl: "",
-      appName: process.env.APP_NAME || "AppKerja",
+      appName: process.env.APP_NAME || "BlackPearl",
       appUrl: process.env.APP_URL || "http://localhost:8088",
       appVersion: process.env.NUXT_PUBLIC_APP_VERSION || packageJson.version,
       buildCommit:
@@ -52,7 +52,7 @@ export default defineNuxtConfig({
   // Application metadata
   app: {
     head: {
-      title: process.env.APP_NAME || "AppKerja",
+      title: process.env.APP_NAME || "BlackPearl",
     },
   },
 

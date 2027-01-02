@@ -22,8 +22,8 @@ const breadcrumbs = [
   { title: "Users", to: "/users", disabled: false },
   { title: "Move tenant", disabled: true },
 ];
-const USERS_LIST_PENDING_KEY = "appkerja:users-list-pending";
-const USERS_LIST_NOTICE_KEY = "appkerja:users-notice";
+const USERS_LIST_PENDING_KEY = "blackpearl:users-list-pending";
+const USERS_LIST_NOTICE_KEY = "blackpearl:users-notice";
 
 const isLoading = ref(false);
 const isSaving = ref(false);

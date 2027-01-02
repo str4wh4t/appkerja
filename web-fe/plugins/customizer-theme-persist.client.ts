@@ -1,8 +1,8 @@
 import { watch } from "vue";
 import { useCustomizerStore } from "@/stores/customizer";
 
-const STORAGE_KEY = "appkerja:theme";
-const THEME_MODE_KEY = "appkerja:themeMode";
+const STORAGE_KEY = "blackpearl:theme";
+const THEME_MODE_KEY = "blackpearl:themeMode";
 
 export default defineNuxtPlugin(() => {
   const customizer = useCustomizerStore();

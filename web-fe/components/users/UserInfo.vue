@@ -18,7 +18,7 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
-const USERS_LIST_PENDING_KEY = "appkerja:users-list-pending";
+const USERS_LIST_PENDING_KEY = "blackpearl:users-list-pending";
 
 type UserDetail = {
   id?: string;

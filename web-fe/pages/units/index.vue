@@ -32,9 +32,9 @@ const descending = ref(true);
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 const actionLoading = ref(false);
 const router = useRouter();
-const UNITS_LIST_STATE_KEY = "appkerja:units-list";
-const UNITS_LIST_PENDING_KEY = "appkerja:units-list-pending";
-const UNITS_LIST_NOTICE_KEY = "appkerja:units-notice";
+const UNITS_LIST_STATE_KEY = "blackpearl:units-list";
+const UNITS_LIST_PENDING_KEY = "blackpearl:units-list-pending";
+const UNITS_LIST_NOTICE_KEY = "blackpearl:units-notice";
 const skipScopeReload = ref(false);
 
 const successSnackbar = ref(false);
@@ -620,11 +620,3 @@ onBeforeUnmount(() => {
     </v-col>
   </v-row>
 </template>
-
-<style scoped>
-.snackbar-error-text {
-  max-width: 340px;
-  word-break: break-word;
-}
-
-</style>

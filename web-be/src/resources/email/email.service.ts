@@ -81,7 +81,7 @@ export class EmailService {
   }
 
   private getAppName(): string {
-    return this.config.get<string>('app.appName')?.trim() || 'AppKerja';
+    return this.config.get<string>('app.appName')?.trim() || 'BlackPearl';
   }
 
   private getFrom(): { name: string; address: string } {

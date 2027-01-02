@@ -1,4 +1,4 @@
-# AppKerja FE Development Notes
+# BlackPearl FE Development Notes
 
 Dokumen ini merangkum pola implementasi, service, dan keputusan teknis yang sudah diterapkan selama proses development saat ini.
 
@@ -44,8 +44,8 @@ Keputusan yang mengubah perilaku frontend dicatat di dokumen yang sesuai pada sa
 
 ### D. UI/UX Pattern
 
-- Branding aplikasi menggunakan `APP_NAME` dari runtime config untuk logo, halaman auth, judul tab, dashboard, dan copy halaman reset password. Fallback pengembangan adalah `AppKerja`; project turunan mengganti nilai environment tersebut tanpa mengedit komponen.
-- Judul tab browser memakai `APP_NAME` dari `runtimeConfig.public.appName`. Layout default memakai fallback **AppKerja** bila nilai itu kosong. Bila halaman tidak menetapkan judul sendiri, tab menampilkan `APP_NAME`. Judul halaman yang berbeda tampil sebagai `{halaman} - {APP_NAME}`.
+- Branding aplikasi menggunakan `APP_NAME` dari runtime config untuk logo, halaman auth, judul tab, dashboard, dan copy halaman reset password. Fallback pengembangan adalah `BlackPearl`; project turunan mengganti nilai environment tersebut tanpa mengedit komponen.
+- Judul tab browser memakai `APP_NAME` dari `runtimeConfig.public.appName`. Layout default memakai fallback **BlackPearl** bila nilai itu kosong. Bila halaman tidak menetapkan judul sendiri, tab menampilkan `APP_NAME`. Judul halaman yang berbeda tampil sebagai `{halaman} - {APP_NAME}`.
 - Profile area menggunakan data user login dari query `usersMe`.
 - Overlay Lottie pasca login tidak lagi dipakai untuk request GraphQL. Overlay itu hanya tampil saat pindah halaman atau refresh, sampai halaman tujuan tampil.
 - Dashboard dev panel hanya muncul pada environment development.
@@ -140,7 +140,7 @@ Runtime config yang dipakai frontend:
 - `NUXT_PUBLIC_GRAPHQL_ENDPOINT`: endpoint GraphQL untuk Apollo Client.
 - `NUXT_PUBLIC_SSO_LOGIN_URL`: URL yang dibuka saat tombol `Login SSO` ditekan.
 - `APP_NAME`: nama aplikasi untuk branding UI.
-- `APP_SLUG`: identitas teknis project untuk nama Compose `${APP_SLUG}-fe` dan container `${APP_SLUG}-fe-dev` / `${APP_SLUG}-fe-prod`. Jika kosong, Compose memakai `appkerja`.
+- `APP_SLUG`: identitas teknis project untuk nama Compose `${APP_SLUG}-fe` dan container `${APP_SLUG}-fe-dev` / `${APP_SLUG}-fe-prod`. Jika kosong, Compose memakai `blackpearl`.
 - `APP_URL`: URL aplikasi yang dipakai pada link brand/header.
 
 Catatan:
@@ -174,14 +174,14 @@ Backend dan frontend yang sudah berlaku, supaya sesi berikutnya tidak mengulang 
 
 ### Backend
 
-- Database hanya PostgreSQL, database `appkerja`, schema `public`. Isolasi tenant lewat kolom `tenantId` dan claim JWT `activeTenantId`. Detail: [`web-be/docs/TENANCY-SHARED-SCHEMA.md`](../../web-be/docs/TENANCY-SHARED-SCHEMA.md).
+- Database hanya PostgreSQL, database `blackpearl`, schema `public`. Isolasi tenant lewat kolom `tenantId` dan claim JWT `activeTenantId`. Detail: [`web-be/docs/TENANCY-SHARED-SCHEMA.md`](../../web-be/docs/TENANCY-SHARED-SCHEMA.md).
 - Katalog `roles` dan `permissions` global. Penugasan `user_roles` dan `role_permissions` unik per tenant. `units` unik per `(tenantId, code)`.
 - Katalog `user_roles` hanya `user_roles.read`. Query `userRolesFindAllPaginated` memakai izin itu. Daftar dan view user role scope memakai `user_role_scopes.read`. View adalah dialog di daftar, dengan InfoList satu kolom. Dialog create dan update memuat dropdown User — role lewat query user roles, jadi role yang boleh membuat atau mengubah scope juga perlu `user_roles.read`. Izin itu ditetapkan manual.
 - Sesi adalah satu tenant, satu role, dan satu unit bila role punya scope. Izin sidebar dan API mengikuti role itu. Role tanpa unit mengakses semua unit di tenant. Job queues dan Logs ada di section System dan hanya untuk role sesi superadmin. Query `jobQueueNames`, `jobQueueMonitor`, dan mutation `jobQueueClearHistory` memakai `RolesGuard` superadmin. Tanda tangannya tidak berubah. Query `logsFindFiles` dan `logsFindEntriesPaginated` juga memakai `RolesGuard` superadmin.
 - `usersUpdate`, `usersDelete`, `usersForceDelete`, `usersRestore`, dan `usersAssignRoles` menolak id milik pemanggil meskipun ada izin update atau delete. Profil diri sendiri tetap `usersOwnUpdateProfile`. Role `admin` hanya boleh ditambahkan oleh superadmin. User yang sudah punya role itu tidak kehilangan role tersebut saat disimpan oleh pemanggil lain. Update user boleh meninggalkan user tanpa role, sama seperti create. `usersAssignRoles` menerima daftar kosong. Role admin yang dipertahankan untuk pemanggil non-superadmin, atau role superadmin yang sudah ada, tetap tidak dihapus. Tanda tangan mutation tidak berubah.
 - Pemindahan tenant user memakai `usersMoveTenant`. Hanya role sesi superadmin. Tenant sumber adalah tenant aktif pemanggil. Tenant tujuan harus tenant yang belum dimiliki user. Role tujuan diisi oleh role yang dipilih. `removeSourceTenant` default true menghapus keanggotaan, role, dan scope unit tenant sumber. Nilai false mempertahankan tenant sumber. Record diri sendiri dan akun superadmin ditolak. User tidak boleh tersisa tanpa tenant.
 - Impersonate tetap `usersImpersonate(targetUserId)` dan keluar lewat `usersExitImpersonate`. Tanda tangan mutation tidak berubah. Sesi yang sudah impersonate ditolak dengan `Tidak dapat melakukan impersonate saat sedang dalam mode impersonate`. Tombol **Impersonate** disembunyikan selama klaim `impersonatedByUserId` ada, dan juga pada baris user yang sedang masuk.
-- Storage objek memakai container bersama `minio-container`. Folder `appkerja-storage` sudah dihapus.
+- Storage objek memakai container bersama `minio-container`. Folder `blackpearl-storage` sudah dihapus.
 - Surat internal memakai messagesFindAllPaginated, messagesFindThread, messageRecipientsFindAllPaginated, messagesSaveDraft, messagesSend, messagesDeleteDraft, dan messagesDeleteDraftAttachment. Notifikasi lonceng memakai notificationsCountUnread, notificationsFindAllPaginated dengan unreadOnly true dan limit 20, notificationsMarkAsRead, dan notificationsMarkAllAsRead. Halaman riwayat memakai notificationsFindAllPaginated. Daftar dan jumlah lonceng hanya tenant aktif. Notifikasi Contact Us dan komentar tampil bila role aktif punya izin baca terkait, atau sesi superadmin. Membuka view submission atau komentar menandai notifikasi sumber itu sudah dibaca dan menyegarkan lonceng. Kirim dibatasi MESSAGES_SEND_RATE_LIMIT_MAX dan MESSAGES_SEND_RATE_LIMIT_WINDOW_MS.
 - Seeder belum dijalankan pada sesi ini. Jangan commit kecuali diminta.
 
@@ -245,7 +245,7 @@ Catatan ini untuk melanjutkan pekerjaan keesokan harinya. Perilaku yang sudah be
 
 ### Cara lanjut
 
-- Frontend lokal `http://localhost:8088`, GraphQL `http://localhost:3000/graphql`. Container: `${APP_SLUG}-fe-dev`, `${APP_SLUG}-be-app-dev`, `postgres-container`. Starter ini memakai `appkerja`.
+- Frontend lokal `http://localhost:8088`, GraphQL `http://localhost:3000/graphql`. Container: `${APP_SLUG}-fe-dev`, `${APP_SLUG}-be-app-dev`, `postgres-container`. Starter ini memakai `blackpearl`.
 - Host tidak punya `bun` di PATH. Tes backend: `npx --yes bun@1.3.12 test` dari `web-be`.
 - Verifikasi UI login dan halaman setelah masuk dicek di browser pada `http://localhost:8088`.
 - Perubahan belum di-commit.
@@ -268,7 +268,7 @@ Catatan ini untuk melanjutkan blog domain keesokan harinya. Aturan yang sudah be
 - Gambar master ada di `blog_posts.imageUrl`, nullable varchar(500). Nama sebelumnya `blogImageUrl` sudah diganti. `blog_post_images` hanya menyimpan ukuran turunan: `thumbnail`, `seo`, `youtube`, `square`, `portrait`, `story`. Tidak ada baris master dan tidak ada jenis cover.
 - Label UI tetap **Blog image**. Mutation tetap `blogPostsImageUpdate` dan `blogPostsImageDelete`. File baru disimpan sebagai `blog-image-{uuid}.jpg`.
 - Migration yang ada hanya `CreatePublicSchema1765000000000`, `CreateMessagesAndNotifications1766300000000`, dan `CreateBlogCms1766400000000`. `CreateBlogCms` sudah membuat `blog_posts.imageUrl` dan `blog_post_images.sizeBytes` sejak awal. Tidak ada migration lanjutan untuk kolom itu.
-- Pada 22 Desember 2026 malam, nama dan tipe 20 tabel produk serta 174 kolom di database `appkerja` cocok dengan ketiga migration itu. Urutan kolom masih berbeda hanya di `blog_posts` dan `blog_post_images`. `blog_posts.imageUrl` ada di akhir tabel live. `blog_post_images.sizeBytes` ada setelah `updatedAt`.
+- Pada 22 Desember 2026 malam, nama dan tipe 20 tabel produk serta 174 kolom di database `blackpearl` cocok dengan ketiga migration itu. Urutan kolom masih berbeda hanya di `blog_posts` dan `blog_post_images`. `blog_posts.imageUrl` ada di akhir tabel live. `blog_post_images.sizeBytes` ada setelah `updatedAt`.
 - Blog contoh **Getting started with Astro Rocket**, id `95cc3b31-5a05-4092-b3a3-4f6355b455c7`, published dan featured. `imageUrl` terisi, `imageGenerateStatus` `completed`, dan ada 6 baris `blog_post_images`. File master yang tersimpan: `blog-image-4b56dcf6-fce3-41dd-bc3f-7751bdf60fff.jpg`. Jangan menimpa blog itu tanpa diminta.
 - Setelah rename, daftar `/blog-posts`, view Content dan Images, serta form edit blog contoh dicek di browser. Daftar menampilkan 1 blog. View menampilkan Link preview dan keenam ukuran turunan. Form edit menampilkan gambar blog yang tersimpan. Labelnya **Blog image**.
 - Tab **Images** tidak menampilkan chip status generate. Tombol **Generate images** ada di luar kotak gambar blog, rata tengah, di bawah header section **Generated Images**. Judul section itu memakai `EntityFormSectionHeader`.
@@ -279,7 +279,7 @@ Catatan ini untuk melanjutkan blog domain keesokan harinya. Aturan yang sudah be
 ### Cara lanjut
 
 - Frontend lokal `http://localhost:8088`. GraphQL `http://localhost:3000/graphql`.
-- Container: `${APP_SLUG}-fe-dev`, `${APP_SLUG}-be-app-dev`, `postgres-container`, `${APP_SLUG}-be-redis`, `minio-container`. Starter ini memakai `appkerja`.
+- Container: `${APP_SLUG}-fe-dev`, `${APP_SLUG}-be-app-dev`, `postgres-container`, `${APP_SLUG}-be-redis`, `minio-container`. Starter ini memakai `blackpearl`.
 - Jangan restart container backend hanya untuk memuat ulang kode. Entrypoint development menjalankan migration dan seeder.
 - Proses `nest start --watch` di `${APP_SLUG}-be-app-dev` sempat berhenti melihat perubahan file. Jika GraphQL masih memakai schema lama, compile ulang lalu jalankan ulang proses aplikasi tanpa restart container.
 - Situs publik dan aplikasi mobile belum membaca Blog ini.

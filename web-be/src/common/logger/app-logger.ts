@@ -95,7 +95,7 @@ export function createAppWinstonLogger() {
       winston.format.timestamp(),
       winston.format.ms(),
       nestWinstonModuleUtilities.format.nestLike(
-        (process.env.APP_SLUG || 'appkerja').trim() || 'appkerja',
+        (process.env.APP_SLUG || 'blackpearl').trim() || 'blackpearl',
         {
           colors: !isProduction,
           prettyPrint: true,

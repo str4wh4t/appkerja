@@ -1,6 +1,6 @@
-export const BLOG_POST_LIST_STATE_KEY = "appkerja:blogs-list";
-export const BLOG_POST_LIST_PENDING_KEY = "appkerja:blogs-list-pending";
-export const BLOG_POST_LIST_NOTICE_KEY = "appkerja:blogs-notice";
+export const BLOG_POST_LIST_STATE_KEY = "blackpearl:blogs-list";
+export const BLOG_POST_LIST_PENDING_KEY = "blackpearl:blogs-list-pending";
+export const BLOG_POST_LIST_NOTICE_KEY = "blackpearl:blogs-notice";
 
 export const getBlogPostListReturnPath = (): "/blog-posts" | "/blog-posts-grid" => {
   if (!import.meta.client) return "/blog-posts";

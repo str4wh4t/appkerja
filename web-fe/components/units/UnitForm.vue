@@ -30,8 +30,8 @@ const breadcrumbs = computed(() => [
   { title: isCreate.value ? "Create" : "Update", disabled: true },
 ]);
 
-const UNITS_LIST_PENDING_KEY = "appkerja:units-list-pending";
-const UNITS_LIST_NOTICE_KEY = "appkerja:units-notice";
+const UNITS_LIST_PENDING_KEY = "blackpearl:units-list-pending";
+const UNITS_LIST_NOTICE_KEY = "blackpearl:units-notice";
 
 const isLoading = ref(false);
 const isSaving = ref(false);
