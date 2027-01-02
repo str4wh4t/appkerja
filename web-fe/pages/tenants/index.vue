@@ -474,11 +474,3 @@ onMounted(async () => {
     </v-col>
   </v-row>
 </template>
-
-<style scoped>
-.snackbar-error-text {
-  max-width: 340px;
-  word-break: break-word;
-}
-
-</style>

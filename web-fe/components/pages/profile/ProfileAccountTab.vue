@@ -661,22 +661,3 @@ onMounted(() => {
     </v-snackbar>
   </div>
 </template>
-
-<style scoped>
-.social-prefix-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 1.25rem;
-  padding-inline-end: 0.75rem;
-  margin-inline-end: 0.25rem;
-  border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-
-.social-prefix-icon :deep(svg),
-.social-prefix-icon :deep(.v-icon) {
-  width: 1rem;
-  height: 1rem;
-  font-size: 1rem;
-}
-</style>

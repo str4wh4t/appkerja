@@ -386,14 +386,11 @@ showErrorSnack("Failed to create unit", error?.message);
 
 **Description style:** `text-body-2` + `text-medium-emphasis` so hierarchy is clear vs title.
 
-**Optional CSS** (page scoped): cap width for long text, e.g.
+**Shared CSS** (global in `assets/scss/components/_VMobile.scss`, do not duplicate in page `<style scoped>`):
 
-```css
-.snackbar-error-text {
-  max-width: 340px;
-  word-break: break-word;
-}
-```
+- `.snackbar-error-text` (`max-width: 340px; word-break: break-word;`) for snackbar error text wrapping.
+- `.social-prefix-icon` for social/website `#prepend-inner` field icons across profile, tenant, and user forms.
+- When a UI style rule appears in 2 or more pages/components, extract it into shared SCSS (`assets/scss/components/_VMobile.scss`) or a shared component under `components/common/`.
 
 ### Table / list load errors
 
