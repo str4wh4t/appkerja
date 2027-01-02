@@ -128,7 +128,7 @@ function updatePageMetadata(post: PublicBlogPost | null) {
     }
     return;
   }
-  const suffix = document.title.split(" · ").slice(1).join(" · ") || "AppKerja";
+  const suffix = document.title.split(" · ").slice(1).join(" · ") || import.meta.env.PUBLIC_APP_NAME || import.meta.env.APP_NAME || "BlackPearl";
   const title = `${post.seoTitle || post.title} · ${suffix}`;
   const description = post.seoDescription || post.excerpt || post.title;
   document.title = title;

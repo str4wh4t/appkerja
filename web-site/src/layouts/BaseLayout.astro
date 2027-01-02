@@ -55,7 +55,8 @@ const cmsFooterLinks = [...cmsNav]
     name: item.title,
     url: localizePath(lang, cmsPagePublicPath(item.path)),
   }));
-const siteName = tenantBranding?.siteName || import.meta.env.PUBLIC_BLOG_TENANT_CODE || "AppKerja";
+const fallbackSiteName = import.meta.env.PUBLIC_APP_NAME || import.meta.env.APP_NAME || "BlackPearl";
+const siteName = tenantBranding?.siteName || fallbackSiteName;
 const siteDescription = tenantBranding?.siteDescription || siteInfo.description;
 const squareLogoUrl = tenantBranding?.logoUrl ?? null;
 const publicSocialProfiles = tenantBranding?.socialProfiles ?? [];
