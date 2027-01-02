@@ -1,14 +1,14 @@
 {
-  "name": "spike-nuxtjs-pro",
+  "name": "blackpearl-web-fe",
   "version": "4.3.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare",
-    "type": "module"
+    "postinstall": "nuxt prepare"
   },
   "devDependencies": {
     "@types/chance": "^1.1.6",

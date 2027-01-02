@@ -1,5 +1,5 @@
 {
-  "name": "nestapi",
+  "name": "blackpearl-web-be",
   "version": "0.0.1",
   "description": "",
   "author": "",
@@ -8,6 +8,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "bun x @nestjs/cli build",
+    "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "bun x @nestjs/cli start",
     "start:dev": "bun x @nestjs/cli start --watch",

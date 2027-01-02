@@ -23,6 +23,9 @@ yarn-error.log*
 *.swo
 *~
 
+# Local automation / tool artifacts
+.playwright-mcp/
+
 # Monorepo app artifacts
 web-be/node_modules/
 web-be/dist/
