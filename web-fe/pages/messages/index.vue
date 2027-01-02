@@ -1095,11 +1095,6 @@ const sentMessages = computed(
 </template>
 
 <style scoped>
-.snackbar-error-text {
-  max-width: 340px;
-  word-break: break-word;
-}
-
 .messages-shell {
   display: flex;
   align-items: stretch;

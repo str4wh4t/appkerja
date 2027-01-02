@@ -1,3 +1,4 @@
+import { normalizePagination } from '../../../common/pagination/pagination.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -309,8 +310,7 @@ export class BlogPostsService {
     authorUsername?: string,
   ) {
     const tenantId = await this.blogAccess.findActiveTenantIdByCode(tenantCode);
-    const safePage = Math.max(1, Math.trunc(page));
-    const safeLimit = Math.min(50, Math.max(1, Math.trunc(limit)));
+    const { page: safePage, limit: safeLimit } = normalizePagination(page, limit, { maxLimit: 50 });
     if (!tenantId) {
       return {
         data: [], total: 0, page: safePage, limit: safeLimit,

@@ -1,3 +1,4 @@
+import { normalizePagination } from '../../../common/pagination/pagination.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -328,8 +329,7 @@ export class BlogPostCommentsService {
   ) {
     this.assertPermission(user, 'blog_post_comments.read');
     const tenantId = await this.requireTenantId(user);
-    const page = Math.max(1, Number(input?.page) || 1);
-    const limit = Math.min(250, Math.max(1, Number(input?.limit) || 10));
+    const { page, limit } = normalizePagination(input?.page, input?.limit);
     const isDeleted = input?.isDeleted === true;
     const sortBy = BLOG_POST_COMMENT_SORT_FIELDS.includes(
       (input?.sortBy || 'createdAt') as (typeof BLOG_POST_COMMENT_SORT_FIELDS)[number],

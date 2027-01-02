@@ -1,3 +1,4 @@
+import { normalizePagination } from '../../common/pagination/pagination.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -257,8 +258,7 @@ export class MessagesService {
     search?: string,
   ): Promise<MessageRecipientPaginationResponse> {
     const { tenantId } = this.requireSession(viewer);
-    const take = Math.min(Math.max(limit, 1), 250);
-    const currentPage = Math.max(page, 1);
+    const { page: currentPage, limit: take } = normalizePagination(page, limit, { defaultLimit: 100 });
     const qb = this.userRepository
       .createQueryBuilder('recipient')
       .innerJoin('recipient.status', 'status')
@@ -335,8 +335,7 @@ export class MessagesService {
     folder = MESSAGE_FOLDER_INBOX,
   ): Promise<MessageThreadPaginationResponse> {
     this.requireSession(viewer);
-    const take = Math.min(Math.max(limit, 1), 250);
-    const currentPage = Math.max(page, 1);
+    const { page: currentPage, limit: take } = normalizePagination(page, limit, { defaultLimit: 100 });
     const qb = this.threadRepository.createQueryBuilder('thread');
     if (folder === MESSAGE_FOLDER_DRAFT) {
       qb.where(
