@@ -2,6 +2,7 @@
 import { computed, ref, onBeforeMount, onMounted } from "vue";
 import { useCustomizerStore } from "@/stores/customizer";
 import { Icon } from "@iconify/vue";
+import { DotsIcon } from "vue-tabler-icons";
 
 const customizer = useCustomizerStore();
 const isDev = import.meta.dev;

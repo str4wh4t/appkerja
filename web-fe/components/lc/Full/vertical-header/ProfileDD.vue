@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { MailIcon } from "vue-tabler-icons";
-import { profileDD } from "@/_mockApis/headerData";
 import { Icon } from "@iconify/vue";
 import { isAccessTokenExpired, isAuthFailureMessage } from "@/composables/useSessionProfile";
 
@@ -24,9 +23,15 @@ const {
   exitImpersonationSession,
 } = useSessionProfile();
 
-const menu = computed(() =>
-  profileDD.filter((item) => !["My Notes", "My Tasks"].includes(item.title)),
-);
+const menu = [
+  {
+    avatar: "wallet-2-line-duotone",
+    bgcolor: "info",
+    title: "My Profile",
+    subtitle: "Account settings",
+    href: "/account/profile",
+  },
+];
 
 const menuOpen = ref(false);
 const roleDialogOpen = ref(false);

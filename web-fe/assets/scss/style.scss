@@ -19,7 +19,6 @@
 @import './components/VButtons';
 @import './components/VChip';
 @import './components/VCard';
-@import './components/VCarousel';
 @import './components/VField';
 @import './components/VList';
 @import './components/VInput';
@@ -37,23 +36,10 @@
 @import './components/VDialog';
 @import './components/VTooltip';
 @import './components/VStepper';
-@import './components/VLabs';
-
-/*Landing page css*/
-@import 'landingpage/header';
-@import 'landingpage/general';
-
-@import 'front/header';
-@import 'front/general';
 
 @import './pages/datatable';
 @import './pages/dashboards';
 @import './pages/editor';
 @import './pages/authentication';
-@import './pages/apps';
 
 @import 'vue3-perfect-scrollbar/dist/vue3-perfect-scrollbar.css';
-
-
-
-  

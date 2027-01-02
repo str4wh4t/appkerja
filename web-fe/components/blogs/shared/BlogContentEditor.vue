@@ -3,8 +3,8 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { EditorContent, useEditor } from "@tiptap/vue-3";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
-import EditorMenu from "@/components/forms/plugins/editor/EditorMenu.vue";
-import "@/components/forms/plugins/editor/EditorMenubar.vue";
+import EditorMenu from "./EditorMenu.vue";
+import "./EditorMenubar.vue";
 import {
   blogBodyToEditorContent,
   stringifyBlogBody,

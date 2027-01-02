@@ -16,7 +16,7 @@ export default defineNuxtConfig({
     shim: false,
   },
 
-  css: ['vuetify/styles'],
+  css: ["vuetify/styles"],
 
   // Vuetify build configuration
   build: {
@@ -24,7 +24,38 @@ export default defineNuxtConfig({
   },
 
   // Modules
-  modules: ["@pinia/nuxt"],
+  modules: [
+    "@pinia/nuxt",
+    (_options, nuxt) => {
+      nuxt.hooks.hook("vite:extendConfig", (config) => {
+        config.plugins?.push(vuetify({ autoImport: true }));
+      });
+    },
+  ],
+
+  vite: {
+    vue: {
+      template: {
+        transformAssetUrls,
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return;
+            if (id.includes("vuetify")) return "vendor-vuetify";
+            if (id.includes("@tiptap") || id.includes("prosemirror")) return "vendor-editor";
+            if (id.includes("@apollo") || id.includes("graphql")) return "vendor-graphql";
+            if (id.includes("lottie")) return "vendor-lottie";
+            if (id.includes("@fortawesome") || id.includes("@iconify") || id.includes("vue-tabler-icons")) {
+              return "vendor-icons";
+            }
+          },
+        },
+      },
+    },
+  },
 
   $development: {
     runtimeConfig: {
@@ -55,7 +86,6 @@ export default defineNuxtConfig({
       title: process.env.APP_NAME || "BlackPearl",
     },
   },
-
 
   // Nitro configuration
   nitro: {

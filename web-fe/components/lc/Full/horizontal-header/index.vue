@@ -1,36 +1,14 @@
 <script setup lang="ts">
-import { ref, watch, computed } from "vue";
+import { ref, watch } from "vue";
 import { useCustomizerStore } from "@/stores/customizer";
-import { useEcomStore } from "@/stores/apps/eCommerce";
-// Icon Imports
-import {
-  GridDotsIcon,
-  LanguageIcon,
-  SearchIcon,
-  Menu2Icon,
-  BellRingingIcon,
-  ShoppingCartIcon,
-} from "vue-tabler-icons";
-import Logo from "../logo/Logo.vue";
-// dropdown imports
-import RightMobileSidebar from "../vertical-header/RightMobileSidebar.vue";
+import { DotsIcon } from "vue-tabler-icons";
 import { Icon } from "@iconify/vue";
+
 const customizer = useCustomizerStore();
-const showSearch = ref(false);
-const drawer = ref(false);
-const appsdrawer = ref(false);
 const priority = ref(customizer.setHorizontalLayout ? 0 : 0);
-function searchbox() {
-  showSearch.value = !showSearch.value;
-}
+
 watch(priority, (newPriority) => {
-  // yes, console.log() is a side effect
   priority.value = newPriority;
-});
-// count items
-const store = useEcomStore();
-const getCart = computed(() => {
-  return store.cart;
 });
 </script>
 
@@ -62,75 +40,24 @@ const getCart = computed(() => {
         <Icon icon="solar:list-bold-duotone" height="24" width="24" />
       </v-btn>
 
-      <div class="hidden-md-and-up me-md-4 me-0">
-        <LcFullVerticalHeaderSearchbar />
-      </div>
-
-      <!---/Search part -->
       <v-spacer class="hidden-sm-and-down" />
 
       <div class="hidden-md-and-up w-40">
         <LcFullLogo />
       </div>
 
-      <!-- ------------------------------------------------>
-      <!-- Search part -->
-      <!-- ------------------------------------------------>
-
-      <div class="hidden-sm-and-down me-sm-4 me-4">
-        <LcFullVerticalHeaderSearchbar />
-      </div>
-
       <div class="me-sm-4 me-0 d-inline-flex align-center">
         <LcFullVerticalHeaderAppSettingsToolbarButton />
       </div>
 
-      <!-- ---------------------------------------------- -->
-      <!---right part -->
-      <!-- ---------------------------------------------- -->
-      <!-- ---------------------------------------------- -->
-      <!-- translate -->
-      <!-- ---------------------------------------------- -->
-      <div class="hidden-sm-and-down me-sm-4 me-4">
-      <LcFullVerticalHeaderLanguageDD />
-    </div>
-
-      <!-- ---------------------------------------------- -->
-      <!-- ShoppingCart -->
-      <!-- ---------------------------------------------- -->
-      <div class="hidden-sm-and-down me-sm-4 me-4">
-        <v-btn
-          icon
-          variant="text"
-          class="mr-sm-3 mr-2 custom-hover-primary"
-          to="/apps/ecommerce/checkout"
-          size="small"
-        >
-          <v-badge
-            color="primary"
-            :content="getCart?.length"
-            offset-x="-4"
-            offset-y="-6"
-          >
-            <Icon icon="solar:cart-3-line-duotone" height="24" width="24" />
-          </v-badge>
-        </v-btn>
-      </div>
-
-      <!-- ---------------------------------------------- -->
-      <!-- Notification -->
-      <!-- ---------------------------------------------- -->
       <div class="hidden-sm-and-down me-sm-6 me-4">
         <LcFullVerticalHeaderNotificationDD />
       </div>
-      <!-- ---------------------------------------------- -->
-      <!-- User Profile -->
-      <!-- ---------------------------------------------- -->
+
       <div class="me-sm-0 me-2">
         <LcFullVerticalHeaderProfileDD />
       </div>
 
-      <!-----Mobile header------>
       <v-menu :close-on-content-click="false" class="mobile_popup">
         <template v-slot:activator="{ props }">
           <v-btn
@@ -148,27 +75,7 @@ const getCart = computed(() => {
           elevation="10"
           class="mt-5 dropdown-box px-4 py-6"
         >
-          <div class="d-flex justify-space-between align-center">
-            <div class="mr-sm-3 mr-2">
-              <LcFullVerticalHeaderSearchbar />
-            </div>
-            <LcFullVerticalHeaderLanguageDD />
-            <v-btn
-              icon
-              variant="text"
-              class="mr-sm-3 mr-2 custom-hover-primary"
-              to="/apps/ecommerce/checkout"
-              size="small"
-            >
-              <v-badge
-                color="primary"
-                :content="getCart?.length"
-                offset-x="-4"
-                offset-y="-6"
-              >
-                <Icon icon="solar:cart-3-line-duotone" height="24" width="24" />
-              </v-badge>
-            </v-btn>
+          <div class="d-flex justify-space-between align-center ga-3">
             <LcFullVerticalHeaderNotificationDD />
             <LcFullVerticalHeaderProfileDD />
           </div>
