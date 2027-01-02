@@ -425,7 +425,7 @@ struct AuthBannerFrame<Content: View>: View {
                 VStack(alignment: .leading, spacing: 17) {
                     HStack(spacing: 11) {
                         AppLogoImage(size: 38)
-                        Text("AppKerja")
+                        Text(AppConfiguration.appName)
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(.white)
                     }

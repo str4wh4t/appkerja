@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>AppKerja</string>
+	<string>$(APP_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -31,14 +31,16 @@
 			</array>
 		</dict>
 	</array>
-	<key>AppKerjaApiScheme</key>
-	<string>$(APPKERJA_API_SCHEME)</string>
-	<key>AppKerjaApiHost</key>
-	<string>$(APPKERJA_API_HOST)</string>
+	<key>AppApiScheme</key>
+	<string>$(APP_API_SCHEME)</string>
+	<key>AppApiHost</key>
+	<string>$(APP_API_HOST)</string>
 	<key>GIDClientID</key>
 	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
 	<key>GIDServerClientID</key>
 	<string>$(GOOGLE_SERVER_CLIENT_ID)</string>
+	<key>SentryDsn</key>
+	<string>$(SENTRY_DSN)</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>LSRequiresIPhoneOS</key>

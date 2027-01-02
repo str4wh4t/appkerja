@@ -9,7 +9,7 @@
         android:theme="@style/Theme.AppKerja"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <activity
-            android:name="id.appkerja.mobile.MainActivity"
+            android:name="id.app.mobile.MainActivity"
             android:exported="true"
             android:theme="@style/Theme.AppKerja.Starting"
             android:windowSoftInputMode="adjustResize">

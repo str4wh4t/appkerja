@@ -7,23 +7,37 @@ plugins {
 }
 
 // Project properties take precedence over environment variables.
+val appSlug = providers.gradleProperty("APP_SLUG")
+    .orElse(providers.environmentVariable("APP_SLUG"))
+    .getOrElse("appkerja")
+    .trim()
+    .ifEmpty { "appkerja" }
+val appName = providers.gradleProperty("APP_NAME")
+    .orElse(providers.environmentVariable("APP_NAME"))
+    .getOrElse("AppKerja")
+    .trim()
+    .ifEmpty { "AppKerja" }
 val apiBaseUrl = providers.gradleProperty("API_BASE_URL")
     .orElse(providers.environmentVariable("API_BASE_URL"))
 val googleServerClientId = providers.gradleProperty("GOOGLE_SERVER_CLIENT_ID")
     .orElse(providers.environmentVariable("GOOGLE_SERVER_CLIENT_ID"))
+val sentryDsn = providers.gradleProperty("SENTRY_DSN")
+    .orElse(providers.environmentVariable("SENTRY_DSN"))
 
 android {
-    namespace = "id.appkerja.mobile"
+    namespace = "id.app.mobile"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "id.appkerja.mobile"
+        applicationId = "id.$appSlug.mobile"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
 
+        resValue("string", "app_name", appName)
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", javaString(googleServerClientId.getOrElse("")))
+        buildConfigField("String", "SENTRY_DSN", javaString(sentryDsn.getOrElse("")))
         manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
 

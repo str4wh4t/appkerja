@@ -4,6 +4,13 @@ import SwiftUI
 
 @main
 struct AppKerjaApp: App {
+    init() {
+        SentrySetupKt.initializeSentry(
+            dsn: AppConfiguration.sentryDsn,
+            isDebug: AppConfiguration.isDebug
+        )
+    }
+
     @StateObject private var controller = AppController(
         apiBaseURL: AppConfiguration.apiBaseURL,
         isDebug: AppConfiguration.isDebug
@@ -112,12 +119,18 @@ private struct PresenterResolver: UIViewControllerRepresentable {
     }
 }
 
-private enum AppConfiguration {
+enum AppConfiguration {
+    static var appName: String {
+        let raw = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? "AppKerja" : trimmed
+    }
+
     static var apiBaseURL: String? {
         let bundle = Bundle.main
         guard
-            let configuredScheme = bundle.object(forInfoDictionaryKey: "AppKerjaApiScheme") as? String,
-            let configuredHost = bundle.object(forInfoDictionaryKey: "AppKerjaApiHost") as? String,
+            let configuredScheme = bundle.object(forInfoDictionaryKey: "AppApiScheme") as? String,
+            let configuredHost = bundle.object(forInfoDictionaryKey: "AppApiHost") as? String,
             let components = URLComponents(string: "\(configuredScheme)://\(configuredHost)"),
             let host = components.host,
             !host.isEmpty,
@@ -141,5 +154,11 @@ private enum AppConfiguration {
         #else
         false
         #endif
+    }
+
+    static var sentryDsn: String? {
+        let raw = Bundle.main.object(forInfoDictionaryKey: "SentryDsn") as? String
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
     }
 }

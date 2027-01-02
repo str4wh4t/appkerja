@@ -11,6 +11,7 @@ googleid = "1.1.1"
 apollo = "4.3.3"
 coroutines = "1.10.2"
 ktor = "3.3.3"
+sentry-kmp = "0.30.0"
 serialization = "1.9.0"
 android-compileSdk = "36"
 android-minSdk = "24"
@@ -49,3 +50,4 @@ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+sentry-kmp = { id = "io.sentry.kotlin.multiplatform.gradle", version.ref = "sentry-kmp" }

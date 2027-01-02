@@ -15,6 +15,7 @@
 		84A000000000000000000006 /* appkerja_square.png in Resources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000019 /* appkerja_square.png */; };
 		84A000000000000000000007 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 84A00000000000000000001A /* PrivacyInfo.xcprivacy */; };
 		84A00000000000000000000B /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = 84A000000000000000000074 /* Lottie */; };
+		84A00000000000000000000F /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 84A000000000000000000076 /* Sentry */; };
 		84A00000000000000000000C /* rocket-loading.lottie in Resources */ = {isa = PBXBuildFile; fileRef = 84A00000000000000000001E /* rocket-loading.lottie */; };
 		84A00000000000000000000D /* success-check.lottie in Resources */ = {isa = PBXBuildFile; fileRef = 84A00000000000000000001F /* success-check.lottie */; };
 		84A00000000000000000000E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84A000000000000000000020 /* Assets.xcassets */; };
@@ -49,6 +50,7 @@
 			files = (
 				84A000000000000000000005 /* GoogleSignIn in Frameworks */,
 				84A00000000000000000000B /* Lottie in Frameworks */,
+				84A00000000000000000000F /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -121,6 +123,7 @@
 			packageProductDependencies = (
 				84A000000000000000000072 /* GoogleSignIn */,
 				84A000000000000000000074 /* Lottie */,
+				84A000000000000000000076 /* Sentry */,
 			);
 			productName = AppKerja;
 			productReference = 84A000000000000000000018 /* AppKerja.app */;
@@ -148,6 +151,7 @@
 			packageReferences = (
 				84A000000000000000000071 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 				84A000000000000000000073 /* XCRemoteSwiftPackageReference "lottie-spm" */,
+				84A000000000000000000075 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			productRefGroup = 84A000000000000000000024 /* Products */;
 			projectDirPath = "";
@@ -318,7 +322,7 @@
 					"-framework",
 					Shared,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = id.appkerja.mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = "id.$(APP_SLUG).mobile";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -351,7 +355,7 @@
 					"-framework",
 					Shared,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = id.appkerja.mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = "id.$(APP_SLUG).mobile";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -398,6 +402,14 @@
 				version = 4.6.1;
 			};
 		};
+		84A000000000000000000075 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa.git";
+			requirement = {
+				kind = exactVersion;
+				version = 9.29.2;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -410,6 +422,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 84A000000000000000000073 /* XCRemoteSwiftPackageReference "lottie-spm" */;
 			productName = Lottie;
+		};
+		84A000000000000000000076 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 84A000000000000000000075 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

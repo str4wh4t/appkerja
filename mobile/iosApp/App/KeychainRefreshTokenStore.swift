@@ -5,7 +5,7 @@ import Shared
 final class KeychainRefreshTokenStore: NSObject, IosRefreshTokenStore {
     private let itemQuery: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "\(Bundle.main.bundleIdentifier ?? "id.appkerja.mobile").session",
+        kSecAttrService as String: "\(Bundle.main.bundleIdentifier ?? "id.app.mobile").session",
         kSecAttrAccount as String: "refresh-token",
         kSecAttrSynchronizable as String: false,
     ]
