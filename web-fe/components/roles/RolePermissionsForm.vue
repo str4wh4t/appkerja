@@ -19,7 +19,7 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
-const ROLES_LIST_NOTICE_KEY = "appkerja:roles-notice";
+const ROLES_LIST_NOTICE_KEY = "blackpearl:roles-notice";
 const canManage = ref(false);
 
 const pageTitle = computed(() => (canManage.value ? "Assign permissions" : "View permissions"));

@@ -9,7 +9,7 @@ export function normalizeGraphqlPath(raw: string | undefined): string {
 
 export default registerAs('app', () => ({
   nodeEnv: process.env.NODE_ENV || 'development',
-  appName: process.env.APP_NAME || 'AppKerja',
+  appName: process.env.APP_NAME || 'BlackPearl',
   port: parseInt(process.env.PORT || '3000', 10),
   graphqlPath: normalizeGraphqlPath(process.env.GRAPHQL_PATH),
   // Default password untuk user baru
@@ -58,7 +58,7 @@ export default registerAs('app', () => ({
     password: process.env.REDIS_PASSWORD || undefined,
     keyPrefix:
       process.env.REDIS_KEY_PREFIX ||
-      `${(process.env.APP_SLUG || 'appkerja').trim() || 'appkerja'}:`,
+      `${(process.env.APP_SLUG || 'blackpearl').trim() || 'blackpearl'}:`,
     cacheTtl: parseInt(process.env.REDIS_CACHE_TTL_MS || '300000', 10), // 5 min default
   },
 }));

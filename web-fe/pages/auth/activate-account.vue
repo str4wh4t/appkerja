@@ -3,7 +3,7 @@ import CompleteEmailAction from '@/components/auth/CompleteEmailAction.vue';
 import { computed } from 'vue';
 definePageMeta({ layout: 'blank' });
 const config = useRuntimeConfig();
-const appName = computed(() => String(config.public.appName || 'AppKerja'));
+const appName = computed(() => String(config.public.appName || 'BlackPearl'));
 </script>
 
 <template>

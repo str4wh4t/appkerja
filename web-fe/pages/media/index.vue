@@ -321,5 +321,4 @@ onMounted(async () => {
 .media-path__icon { flex: none; color: rgba(var(--v-theme-on-surface), 0.55); }
 .media-path__button { min-width: 0; max-width: calc(100% - 18px); height: auto !important; min-height: 32px; text-transform: none; letter-spacing: normal; }
 .media-path__button :deep(.v-btn__content) { overflow-wrap: anywhere; white-space: normal; text-align: start; }
-.snackbar-error-text { max-width: 340px; word-break: break-word; }
 </style>

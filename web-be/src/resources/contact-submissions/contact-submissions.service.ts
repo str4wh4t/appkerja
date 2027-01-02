@@ -1,3 +1,4 @@
+import { normalizePagination } from '../../common/pagination/pagination.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -187,8 +188,7 @@ export class ContactSubmissionsService {
     if (!tenantId) {
       throw new ForbiddenException('Active tenant is required.');
     }
-    const page = Math.max(1, Number(input?.page) || 1);
-    const limit = Math.min(250, Math.max(1, Number(input?.limit) || 10));
+    const { page, limit } = normalizePagination(input?.page, input?.limit);
     const qb = this.submissionRepository
       .createQueryBuilder('submission')
       .where('submission.tenantId = :tenantId', { tenantId });

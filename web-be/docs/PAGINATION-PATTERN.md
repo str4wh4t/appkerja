@@ -49,6 +49,7 @@ export class {Module}PaginationInput {
 **Aturan:**
 - `page`: Minimal 1, default 1
 - `limit`: Minimal 1, maksimal 250, default 10. Tidak ada opsi memuat semua baris.
+- Di service layer, gunakan helper bersama `normalizePagination(page, limit, options)` dari `src/common/pagination/pagination.js` (`DEFAULT_PAGINATION_LIMIT = 10`, `MAX_PAGINATION_LIMIT = 250`) untuk clamping `page`, `limit`, dan menghitung `skip`.
 - `search`: Opsional, untuk pencarian teks
 - `sortBy`: Default 'createdAt', harus divalidasi di service dengan whitelist
 - `descending`: Default true (DESC), false untuk ASC

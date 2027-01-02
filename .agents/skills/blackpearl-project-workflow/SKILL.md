@@ -1,11 +1,11 @@
 ---
-name: appkerja-project-workflow
-description: Work on AppKerja across web-be, web-fe, web-site, and other repository channels while preserving their architecture, contracts, documentation, and Docker development workflow.
+name: blackpearl-project-workflow
+description: Work on BlackPearl across web-be, web-fe, web-site, and other repository channels while preserving their architecture, contracts, documentation, and Docker development workflow.
 ---
 
-# AppKerja project workflow
+# BlackPearl project workflow
 
-Use this guide for implementation, debugging, review, or documentation work in the AppKerja monorepo, especially when a change crosses service boundaries. It is provider-neutral Markdown: follow it whether the work is continued with Codex, Gemini, Claude, or another coding agent. Do not assume a proprietary skill loader, tool, or command is available. The repository's root `AGENTS.md` points agents to this file; if the environment has its own instruction mechanism, keep those instructions consistent with this guide.
+Use this guide for implementation, debugging, review, or documentation work in the BlackPearl monorepo, especially when a change crosses service boundaries. It is provider-neutral Markdown: follow it whether the work is continued with Codex, Gemini, Claude, or another coding agent. Do not assume a proprietary skill loader, tool, or command is available. The repository's root `AGENTS.md` points agents to this file; if the environment has its own instruction mechanism, keep those instructions consistent with this guide.
 
 ## Shared source of truth
 
@@ -22,7 +22,7 @@ Use this guide for implementation, debugging, review, or documentation work in t
 
 ## Work across service boundaries
 
-Treat `web-be` as the owner of API and business rules, `web-fe` as the authenticated AppKerja application, and `web-site` as the public Astro site. For a cross-service feature:
+Treat `web-be` as the owner of API and business rules, `web-fe` as the authenticated BlackPearl application, and `web-site` as the public Astro site. For a cross-service feature:
 
 1. Trace the existing data and operation from backend schema/service through the FE GraphQL service or the public site's API client to the rendered UI.
 2. Confirm the required contract exists before consuming it. If a required public field or query is missing, document the precise backend contract needed in the website's README and keep the consumer aligned with the current schema.
@@ -37,7 +37,7 @@ Do not silently substitute demo content, infer unavailable API fields, or expose
 Before backend changes, read `web-be/docs/README.md` and `web-be/docs/MODULE-STRUCTURE-PATTERN.md`, then read topic docs as relevant: `GRAPHQL-NAMING.md`, `TENANCY-SHARED-SCHEMA.md`, `AUTH-ACTIVE-ROLE.md`, `PAGINATION-PATTERN.md`, `FORCE-DELETE-POLICY.md`, and `VALIDATION-AUDIT.md`.
 
 - Follow the NestJS/GraphQL/TypeORM resource structure under `src/resources/`. Backend source is ESM; relative TypeScript imports use explicit `.js` extensions. Separate query and mutation resolvers and keep GraphQL names consistent with the resource naming convention.
-- Enforce business and security rules in every backend path, including create, update, upload, background jobs, and alternate mutations. Respect active tenant and role context, shared-schema isolation, soft-delete policy, pagination caps, and sort allowlists.
+- Enforce business and security rules in every backend path, including create, update, upload, background jobs, and alternate mutations. Respect active tenant and role context, shared-schema isolation, soft-delete policy, pagination caps (`normalizePagination` in `src/common/pagination/pagination.js`), and sort allowlists.
 - Make schema changes through TypeORM migrations according to `web-be/docs/README.md`. Never rewrite migrations already released to production. Avoid destructive database commands as routine checks.
 - Check queue processors, storage behavior, configuration, seeders, and generated schema when the change touches those surfaces. Do not restart backend containers without checking entrypoint effects; development startup can run migrations and seeders.
 
@@ -48,7 +48,7 @@ Read `web-fe/docs/development-notes.md` and `web-fe/docs/UI-CONVENTIONS.md`; for
 - Use the existing Nuxt 3, Vue 3, Vuetify, Pinia, and Apollo patterns. Put GraphQL calls behind `services/graphql/` and the project helpers. New polling uses `composables/useAppPolling.ts`.
 - Match existing create, update, and view flows for the same resource, including validation, loading, error handling, responsive layout, section headers, image previews, and accessibility behavior.
 - Every stored generated image on an admin view opens the same full-screen preview as Posts and Pages, including tenant favicons and horizontal-logo sizes. Click, Enter, and Space open it. A placeholder does not. Check `web-fe/docs/FORM-UI-UX.md` and `web-fe/docs/UI-CONVENTIONS.md` before changing that preview.
-- Keep UI details aligned with documented conventions. If a user clarifies a visual rule, update the relevant convention so the next change does not need to rediscover it.
+- Keep UI details aligned with documented conventions. If a user clarifies a visual rule, update the relevant convention so the next change does not need to rediscover it. Extract shared CSS rules used in 2+ pages/components (such as `.list-filter-*`, `.snackbar-error-text`, `.social-prefix-icon`) into `assets/scss/components/_VMobile.scss` instead of duplicating `<style scoped>`.
 - Post, page, and tenant form image uploads use the same dashed zone chrome, empty state, rounded preview tile, and upper-right overlay actions. The empty zone stays the full form column width. A filled preview keeps the original image size, and the filled frame wraps that preview. If the original width is wider than the form column, the preview and frame cap at 100% of that column and keep the image ratio. Check `web-fe/docs/FORM-UI-UX.md` before changing that upload box.
 - List filters follow `web-fe/docs/UI-CONVENTIONS.md` §0e. The Users list is the reference: the All/Trashed toggle stays above the table; the outlined `mdi-filter-outline` button sits before Search in the table toolbar; the Filters panel opens below that button with Reset and fields that apply immediately. Keep the filter before Search on admin lists that have both. Do not move those filters into status tabs or a labeled Filter button.
 

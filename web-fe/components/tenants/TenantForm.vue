@@ -37,8 +37,8 @@ const breadcrumbs = computed(() => [
   { title: isCreate.value ? "Create" : "Update", disabled: true },
 ]);
 
-const TENANTS_LIST_PENDING_KEY = "appkerja:tenants-list-pending";
-const TENANTS_LIST_NOTICE_KEY = "appkerja:tenants-notice";
+const TENANTS_LIST_PENDING_KEY = "blackpearl:tenants-list-pending";
+const TENANTS_LIST_NOTICE_KEY = "blackpearl:tenants-notice";
 
 const isLoading = ref(false);
 const isSaving = ref(false);
@@ -543,20 +543,5 @@ onMounted(async () => {
 
 .record-form-crumbs :deep(.v-breadcrumbs-divider) {
   padding: 0 6px;
-}
-
-.social-prefix-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 1.25rem;
-  padding-inline-end: 0.75rem;
-  margin-inline-end: 0.25rem;
-  border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-
-.social-prefix-icon :deep(svg) {
-  width: 1rem;
-  height: 1rem;
 }
 </style>

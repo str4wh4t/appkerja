@@ -11,9 +11,9 @@ import { getCurrentUserPermissionCodes, hasPermission } from '@/services/graphql
 definePageMeta({ middleware: ['auth'] });
 
 const router = useRouter();
-const LIST_STATE_KEY = 'appkerja:contact-submissions-list';
-const LIST_PENDING_KEY = 'appkerja:contact-submissions-list-pending';
-const LIST_NOTICE_KEY = 'appkerja:contact-submissions-notice';
+const LIST_STATE_KEY = 'blackpearl:contact-submissions-list';
+const LIST_PENDING_KEY = 'blackpearl:contact-submissions-list-pending';
+const LIST_NOTICE_KEY = 'blackpearl:contact-submissions-notice';
 
 const rows = ref<ContactSubmissionRow[]>([]);
 const total = ref(0);

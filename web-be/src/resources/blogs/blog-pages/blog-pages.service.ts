@@ -1,3 +1,4 @@
+import { normalizePagination } from '../../../common/pagination/pagination.js';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
@@ -133,8 +134,7 @@ export class BlogPagesService {
     options: { page?: number; limit?: number; search?: string; sortBy?: string; descending?: boolean; isDeleted?: boolean; status?: string; parentId?: string } = {},
   ) {
     const activeTenantId = await this.blogAccess.assertActiveTenant(tenantId);
-    const page = Math.max(1, Number(options.page) || 1);
-    const limit = Math.min(250, Math.max(1, Number(options.limit) || 10));
+    const { page, limit } = normalizePagination(options.page, options.limit);
     const qb = this.blogPageRepository.createQueryBuilder('page');
     if (options.isDeleted) qb.withDeleted().where('page.deletedAt IS NOT NULL');
     else qb.where('page.deletedAt IS NULL');

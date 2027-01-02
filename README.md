@@ -1,6 +1,6 @@
-# AppKerja Monorepo
+# BlackPearl Monorepo
 
-Monorepo untuk layanan utama AppKerja.
+Monorepo untuk layanan utama BlackPearl.
 
 ## Struktur Proyek
 
@@ -13,10 +13,10 @@ Monorepo untuk layanan utama AppKerja.
 ## Platform Status
 
 - **Web app**: channel utama operasional saat ini (`web-fe` + `web-be`).
-- **Public website**: theme blog Astro tersedia di `web-site`; route `/blogs/` membaca blog published tenant AppKerja dari API publik, sedangkan `/posts/` masih menyediakan konten demo Grimorio.
+- **Public website**: theme blog Astro tersedia di `web-site`; route `/blogs/` membaca blog published tenant BlackPearl dari API publik, sedangkan `/posts/` masih menyediakan konten demo Grimorio.
 - **Mobile (Development)**: lihat [setup dan arsitektur mobile](mobile/README.md).
 - **Desktop (Incoming)**: folder inisialisasi sudah tersedia (`desktop`) dan dipersiapkan sebagai channel tambahan.
-- **Object storage**: container bersama `minio-container` di network `app-bridge`. Backend memakai bucket `${APP_SLUG}-documents` dan `${APP_SLUG}-public-documents`; starter ini memakai `appkerja-documents` dan `appkerja-public-documents`.
+- **Object storage**: container bersama `minio-container` di network `app-bridge`. Backend memakai bucket `${APP_SLUG}-documents` dan `${APP_SLUG}-public-documents`; starter ini memakai `blackpearl-documents` dan `blackpearl-public-documents`.
 
 ## Tech Stack
 
@@ -39,7 +39,7 @@ Monorepo untuk layanan utama AppKerja.
 - Database, user database, dan bucket mengikuti slug yang sama: `DB_NAME`, `DB_USERNAME`, `S3_BUCKET`, `S3_PUBLIC_BUCKET`
 - Layanan bersama tetap memakai nama general: `postgres-container`, `minio-container`, `app-bridge`, MailHog
 
-Starter ini memakai `APP_SLUG=appkerja`. Project turunan mengganti `APP_SLUG`, `APP_NAME`, database, bucket, dan port host di `.env` masing-masing service. Jika `APP_SLUG` kosong, Compose memakai `appkerja`.
+Starter ini memakai `APP_SLUG=blackpearl`. Project turunan mengganti `APP_SLUG`, `APP_NAME`, database, bucket, dan port host di `.env` masing-masing service. Jika `APP_SLUG` kosong, Compose memakai `blackpearl`.
 
 ## Menjalankan Proyek
 

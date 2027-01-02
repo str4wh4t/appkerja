@@ -7,7 +7,7 @@ import { BLUE_THEME } from "@/theme/LightTheme";
 import { pl, zhHans } from "vuetify/locale";
 const customizer = useCustomizerStore();
 const runtimeConfig = useRuntimeConfig();
-const title = computed(() => String(runtimeConfig.public.appName || "AppKerja"));
+const title = computed(() => String(runtimeConfig.public.appName || "BlackPearl"));
 const { isPageOverlay } = useGraphqlLoading();
 
 useHead({

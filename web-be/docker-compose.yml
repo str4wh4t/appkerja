@@ -1,9 +1,9 @@
-name: ${APP_SLUG:-appkerja}-be
+name: ${APP_SLUG:-blackpearl}-be
 
 services:
   redis:
     image: redis:7-alpine
-    container_name: ${APP_SLUG:-appkerja}-be-redis
+    container_name: ${APP_SLUG:-blackpearl}-be-redis
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"
@@ -26,7 +26,7 @@ services:
       context: .
       dockerfile: Dockerfile.prod
       target: production
-    container_name: ${APP_SLUG:-appkerja}-be-app
+    container_name: ${APP_SLUG:-blackpearl}-be-app
     restart: unless-stopped
     env_file:
       - .env
@@ -59,7 +59,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    container_name: ${APP_SLUG:-appkerja}-be-app-dev
+    container_name: ${APP_SLUG:-blackpearl}-be-app-dev
     restart: unless-stopped
     env_file:
       - .env

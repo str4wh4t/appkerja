@@ -13,7 +13,7 @@ definePageMeta({ middleware: ['auth'] });
 
 const route = useRoute();
 const router = useRouter();
-const LIST_PENDING_KEY = 'appkerja:contact-submissions-list-pending';
+const LIST_PENDING_KEY = 'blackpearl:contact-submissions-list-pending';
 const REPLY_MAX = 10000;
 
 const id = computed(() => String(route.params.id || ''));

@@ -1,3 +1,4 @@
+import { normalizePagination } from '../../common/pagination/pagination.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -102,8 +103,7 @@ export class NotificationsService {
     limit = 10,
     unreadOnly = false,
   ): Promise<NotificationPaginationResponse> {
-    const take = Math.min(Math.max(limit, 1), 250);
-    const currentPage = Math.max(page, 1);
+    const { page: currentPage, limit: take } = normalizePagination(page, limit);
     const qb = this.visibleQuery(viewer);
     if (!qb) {
       return {

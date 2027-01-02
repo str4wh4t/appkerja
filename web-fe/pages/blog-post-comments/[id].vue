@@ -16,7 +16,7 @@ definePageMeta({ middleware: ["auth"] });
 
 const route = useRoute();
 const router = useRouter();
-const LIST_PENDING_KEY = "appkerja:blog-post-comments-list-pending";
+const LIST_PENDING_KEY = "blackpearl:blog-post-comments-list-pending";
 const BODY_MAX = 2000;
 
 const id = computed(() => String(route.params.id || ""));

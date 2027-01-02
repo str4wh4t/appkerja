@@ -6,7 +6,7 @@ definePageMeta({
 });
 
 const config = useRuntimeConfig();
-const appName = computed(() => String(config.public.appName || "AppKerja"));
+const appName = computed(() => String(config.public.appName || "BlackPearl"));
 </script>
 
 <template>
