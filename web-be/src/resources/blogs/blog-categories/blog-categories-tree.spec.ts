@@ -6,7 +6,9 @@ describe('BlogPost category hierarchy', () => {
   const setup = (category: any) => {
     const update = mock(async () => ({}));
     const remove = mock(async () => ({}));
-    const query = mock(async () => []);
+    const query = mock(
+      async (_sql: string, _params?: unknown[]) => [] as Array<{ id: string }>,
+    );
     const repo = {
       findOne: mock(async ({ where }: any) => where.isDefault ? { id: 'articles', isDefault: true } : category),
       update,

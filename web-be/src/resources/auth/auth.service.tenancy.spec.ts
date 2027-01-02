@@ -47,6 +47,7 @@ describe('AuthService tenancy context', () => {
       create: jest.fn().mockImplementation((value) => value),
       save: jest.fn().mockImplementation(async (value) => value),
     };
+    const emailService = {};
 
     const service = new AuthService(
       usersService as any,
@@ -58,6 +59,7 @@ describe('AuthService tenancy context', () => {
       userTenantRepository as any,
       userRoleRepository as any,
       authSessionRepository as any,
+      emailService as any,
     );
 
     return {
@@ -294,7 +296,7 @@ describe('AuthService tenancy context', () => {
 
     const tenants = await service.findAccessibleTenants(user);
 
-    expect(tenants).toEqual([{ id: 'tenant-ready', name: 'Ready' }]);
+    expect<unknown>(tenants).toEqual([{ id: 'tenant-ready', name: 'Ready' }]);
     expect(tenantRepository.find).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
